@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +63,7 @@ import com.sosauce.chocola.feature.playing.presentation.expand.LocalPlayerSheet
 import com.sosauce.nekobites.components.LoadingBox
 import com.sosauce.nekobites.components.NoXFound
 import com.sosauce.nekobites.components.Spacer
+import com.sosauce.sweetselect.SweetSelectState
 import com.sosauce.sweetselect.rememberSweetSelectState
 
 // https://medium.com/@gregkorossy/hacking-lazylist-in-android-jetpack-compose-38afacb3df67
@@ -200,90 +202,106 @@ fun SharedTransitionScope.MainScreen(
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.78f)))
             }
             LoadingBox(isLoading = state.isLoading) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    state = lazyState,
-                    contentPadding = PaddingValues(
-                        top = paddingValues.calculateTopPadding(),
-                        bottom = paddingValues.calculateBottomPadding() + 72.dp
-                    )
-                ) {
-                    item(key = "toolbar") {
-                        LibraryListToolbar(
-                            trackCount = state.tracks.size,
-                            onShuffle = { onHandlePlayerAction(PlayerActions.PlayFromSource(null, PlaySource.All)) },
-                            onQueue = { onNavigate(Screen.Queue) }
-                        )
-                    }
-                    if (state.tracks.isEmpty()) {
-                        item(
-                            key = "empty"
-                        ) {
-                            if (textFieldState.text.isEmpty()) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    NoXFound(
-                                        modifier = Modifier.animateItem(),
-                                        headlineText = R.string.no_music_title,
-                                        bodyText = R.string.no_music_desc,
-                                        icon = R.drawable.music_note
-                                    )
-                                    Spacer(15.dp)
-                                    Text(
-                                        text = stringResource(R.string.no_music_tip),
-                                        style = MaterialTheme.typography.bodySmallEmphasized.copy(
-                                            textAlign = TextAlign.Center,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    )
-                                }
-                            } else {
-                                NoResult(modifier = Modifier.animateItem())
-                            }
-
-                        }
-                    }
-
-
-                    if (groupByFolders) {
-                        state.categories.fastForEach { category ->
-                            item(category.path) {
-                                FolderHeader(
-                                    modifier = Modifier.animateItem(),
-                                    category = category,
-                                    isHidden = category.isHidden,
-                                    onToggleVisibility = {
-                                        onFolderToggle(category.path)
-                                    },
-                                    onHandlePlayerAction = onHandlePlayerAction
-                                )
-                            }
-                            if (!category.isHidden) {
-                                trackItems(
-                                    tracks = category.tracks,
-                                    multiSelectState = multiSelectState,
-                                    activeTrackId = activeTrackId,
-                                    source = PlaySource.ExplicitTracks(category.tracks),
-                                    onNavigate = onNavigate,
-                                    onHandlePlayerAction = onHandlePlayerAction
-                                )
-                            }
-                        }
-                    } else {
-                        trackItems(
-                            tracks = state.tracks,
-                            multiSelectState = multiSelectState,
-                            activeTrackId = activeTrackId,
-                            source = PlaySource.All,
-                            onNavigate = onNavigate,
-                            onHandlePlayerAction = onHandlePlayerAction
-                        )
-                    }
-                }
+                LibraryTrackList(
+                    state = state,
+                    lazyState = lazyState,
+                    paddingValues = paddingValues,
+                    textFieldState = textFieldState,
+                    activeTrackId = activeTrackId,
+                    multiSelectState = multiSelectState,
+                    onNavigate = onNavigate,
+                    onHandlePlayerAction = onHandlePlayerAction,
+                    onFolderToggle = onFolderToggle,
+                )
             }
         }
     }
     }
+    }
+}
+
+@Composable
+private fun LibraryTrackList(
+    state: MainState,
+    lazyState: LazyListState,
+    paddingValues: PaddingValues,
+    textFieldState: TextFieldState,
+    activeTrackId: String,
+    multiSelectState: SweetSelectState<CuteTrack>,
+    onNavigate: (Screen) -> Unit,
+    onHandlePlayerAction: (PlayerActions) -> Unit,
+    onFolderToggle: (String) -> Unit,
+) {
+    val groupByFolders = state.groupByFolders
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        state = lazyState,
+        contentPadding = PaddingValues(
+            top = paddingValues.calculateTopPadding(),
+            bottom = paddingValues.calculateBottomPadding() + 72.dp
+        )
+    ) {
+        item(key = "toolbar") {
+            LibraryListToolbar(
+                trackCount = state.tracks.size,
+                onShuffle = { onHandlePlayerAction(PlayerActions.PlayFromSource(null, PlaySource.All)) },
+                onQueue = { onNavigate(Screen.Queue) }
+            )
+        }
+        if (state.tracks.isEmpty()) {
+            item(key = "empty") {
+                if (textFieldState.text.isEmpty()) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        NoXFound(
+                            modifier = Modifier.animateItem(),
+                            headlineText = R.string.no_music_title,
+                            bodyText = R.string.no_music_desc,
+                            icon = R.drawable.music_note
+                        )
+                        Spacer(15.dp)
+                        Text(
+                            text = stringResource(R.string.no_music_tip),
+                            style = MaterialTheme.typography.bodySmallEmphasized.copy(
+                                textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                    }
+                } else {
+                    NoResult(modifier = Modifier.animateItem())
+                }
+            }
+        }
+        if (groupByFolders) {
+            state.categories.fastForEach { category ->
+                item(category.path) {
+                    FolderHeader(
+                        category = category,
+                        isHidden = category.isHidden,
+                        onToggleVisibility = { onFolderToggle(category.path) },
+                        onHandlePlayerAction = onHandlePlayerAction
+                    )
+                }
+                if (!category.isHidden) {
+                    trackItems(
+                        tracks = category.tracks,
+                        multiSelectState = multiSelectState,
+                        activeTrackId = activeTrackId,
+                        source = PlaySource.ExplicitTracks(category.tracks),
+                        onNavigate = onNavigate,
+                        onHandlePlayerAction = onHandlePlayerAction
+                    )
+                }
+            }
+        } else {
+            trackItems(
+                tracks = state.tracks,
+                multiSelectState = multiSelectState,
+                activeTrackId = activeTrackId,
+                source = PlaySource.All,
+                onNavigate = onNavigate,
+                onHandlePlayerAction = onHandlePlayerAction
+            )
+        }
     }
 }

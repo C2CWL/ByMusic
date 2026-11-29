@@ -43,8 +43,7 @@ fun LazyListScope.trackItems(
                     if (groupContainTracks) {
                         Modifier.padding(horizontal = 10.dp)
                     } else Modifier
-                )
-                .animateItem(),
+                ),
             enabled = !multiSelectState.isInSelectionMode,
             actions = trackSelectActions(
                 track = track,

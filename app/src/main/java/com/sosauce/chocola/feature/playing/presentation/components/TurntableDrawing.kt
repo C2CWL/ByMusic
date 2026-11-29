@@ -274,6 +274,8 @@ private object PortraitVinylTexture {
     val sparkleY = FloatArray(SPARKLE_COUNT)
     val sparkleRadius = FloatArray(SPARKLE_COUNT)
     val sparkleAlpha = FloatArray(SPARKLE_COUNT)
+    val sparklePhase = FloatArray(SPARKLE_COUNT)
+    val sparkleSpeed = FloatArray(SPARKLE_COUNT)
     val grooveRadius = FloatArray(GROOVE_COUNT)
     val grooveAlpha = FloatArray(GROOVE_COUNT)
 
@@ -300,12 +302,18 @@ private object PortraitVinylTexture {
             } else {
                 .16f + random.nextFloat() * .42f
             }
+            sparklePhase[index] = random.nextFloat()
+            sparkleSpeed[index] = 1f + (index % 5) * .37f
         }
     }
 }
 
 /** The body and the halo speckles share the cover's rotation layer. */
-internal fun Modifier.portraitVinyl(accent: Color, haloAlpha: () -> Float = { 1f }): Modifier = drawWithCache {
+internal fun Modifier.portraitVinyl(
+    accent: Color,
+    haloAlpha: () -> Float = { 1f },
+    sparklePhase: () -> Float = { 0f },
+): Modifier = drawWithCache {
     val radius = size.minDimension / 2f
     val tint = portraitVinylTint(accent)
     val inner = lerp(Color.Black, lerp(tint, turntableSteelShadow, .52f), .65f)
@@ -333,6 +341,7 @@ internal fun Modifier.portraitVinyl(accent: Color, haloAlpha: () -> Float = { 1f
     val particleUnit = minOf(1.dp.toPx(), radius * .006f)
     onDrawBehind {
         val haloOpacity = haloAlpha()
+        val sparkleClock = sparklePhase()
         if (haloOpacity > 0f) drawCircle(halo, haloRadius, alpha = haloOpacity)
         drawCircle(body, radius)
         val texture = PortraitVinylTexture
@@ -345,9 +354,21 @@ internal fun Modifier.portraitVinyl(accent: Color, haloAlpha: () -> Float = { 1f
             )
         }
         for (index in 0 until texture.SPARKLE_COUNT) {
-            val point = center + Offset(texture.sparkleX[index], texture.sparkleY[index]) * radius
+            val x = texture.sparkleX[index]
+            val y = texture.sparkleY[index]
+            val baseAlpha =
+                texture.sparkleAlpha[index] * if (index >= texture.HALO_START) haloOpacity else 1f
+            val animated = sparkleClock != 0f && baseAlpha > 0f
+            val wave =
+                if (animated) {
+                    sin((sparkleClock * texture.sparkleSpeed[index] + texture.sparklePhase[index]) * 2f * PI.toFloat())
+                } else 0f
+            val point =
+                center + Offset(x, y) * radius +
+                    if (animated) Offset(-y, x) * (radius * .004f * wave) else Offset.Zero
             val grain = texture.sparkleRadius[index] * particleUnit
-            val alpha = texture.sparkleAlpha[index] * if (index >= texture.HALO_START) haloOpacity else 1f
+            val alpha =
+                if (animated) (baseAlpha * (.58f + .42f * wave)).coerceIn(0f, 1f) else baseAlpha
             if (alpha <= 0f) continue
             drawCircle(sparkle, grain, point, alpha = alpha)
             if (index % 37 == 0) {
