@@ -2,22 +2,19 @@
 
 package com.sosauce.chocola.feature.playlists.presentation.components
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.dp
@@ -25,8 +22,6 @@ import androidx.compose.ui.unit.sp
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.designsystem.components.FavoriteItem
 import com.sosauce.chocola.feature.playlists.presentation.model.PlaylistUi
-import com.sosauce.nekobites.animations.bouncySpec
-import com.sosauce.nekobites.animations.rememberAnimatedShape
 
 @Composable
 fun FavoritePlaylistItem(
@@ -49,15 +44,14 @@ fun FavoritePlaylistItem(
         isInSelectionMode = isInSelectionMode,
         onClick = onClick,
         onLongClick = onLongClick
-    ) { isPressed ->
-        PlaylistVisual(playlist = playlist, isPressed = isPressed)
+    ) {
+        PlaylistVisual(playlist)
     }
 }
 
 @Composable
 private fun BoxScope.PlaylistVisual(
-    playlist: PlaylistUi,
-    isPressed: Boolean
+    playlist: PlaylistUi
 ) {
     if (!playlist.emoji.isNullOrBlank()) {
         Text(
@@ -68,21 +62,10 @@ private fun BoxScope.PlaylistVisual(
     }
 
     val accent = playlist.color ?: MaterialTheme.colorScheme.surfaceContainerHigh
-    val shapeRotation by animateFloatAsState(
-        targetValue = if (isPressed) 40f else 0f,
-        animationSpec = bouncySpec()
-    )
-    val shape = rememberAnimatedShape(
-        condition = isPressed,
-        shapeA = MaterialShapes.Cookie9Sided,
-        shapeB = MaterialShapes.Cookie12Sided
-    )
-
     Box(
         modifier = Modifier
             .matchParentSize()
-            .graphicsLayer { rotationZ = shapeRotation }
-            .clip(shape)
+            .clip(RoundedCornerShape(9.dp))
             .background(accent)
     )
     Icon(

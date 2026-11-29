@@ -2,7 +2,6 @@
 
 package com.sosauce.chocola.core.presentation.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -39,7 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,9 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import androidx.core.app.ShareCompat
 import androidx.core.net.toUri
-import coil3.compose.AsyncImage
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.designsystem.components.CuteListItem
+import com.sosauce.chocola.core.designsystem.components.ListArtwork
 import com.sosauce.chocola.core.domain.model.CuteTrack
 import com.sosauce.chocola.core.domain.player.PlayerActions
 import com.sosauce.chocola.core.domain.util.copyMutate
@@ -61,16 +59,14 @@ import com.sosauce.chocola.core.presentation.components.dialogs.tracksDetails.Tr
 import com.sosauce.chocola.core.presentation.navigation.LocalScreen
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.core.presentation.preferences.rememberHiddenTracks
-import com.sosauce.nekobites.animations.AnimatedDrawable
-import com.sosauce.nekobites.animations.AnimatedDrawableFile
 import com.sosauce.nekobites.components.AnimatedSelectedIcon
 
 @Composable
 fun MusicListItem(
     modifier: Modifier = Modifier,
     track: CuteTrack,
-    shape: Shape = RoundedCornerShape(24.dp),
-    backgroundColor: Color = MaterialTheme.colorScheme.background,
+    shape: Shape = RoundedCornerShape(8.dp),
+    backgroundColor: Color = Color.Transparent,
     onShortClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     isSelected: Boolean = false,
@@ -83,9 +79,9 @@ fun MusicListItem(
         targetValue = if (isSelected) 0.95f else 1f
     )
 
-    val background by animateColorAsState(
-        targetValue = if (isActive) MaterialTheme.colorScheme.surfaceContainerHighest else backgroundColor
-    )
+    val subtitle = remember(track.artist, track.album) {
+        listOf(track.artist, track.album).filter { it.isNotBlank() }.joinToString(" · ")
+    }
 
     CuteListItem(
         modifier = modifier
@@ -93,12 +89,12 @@ fun MusicListItem(
                 scaleX = scale
                 scaleY = scale
             },
-        verticalPadding = 9.dp,
+        verticalPadding = 3.dp,
         horizontalPadding = 10.dp,
         onClick = onShortClick,
         shape = shape,
         onLongClick = onLongClick,
-        backgroundColor = background,
+        backgroundColor = backgroundColor,
         leadingContent = {
             AnimatedSelectedIcon(
                 isSelected = isSelected
@@ -106,7 +102,7 @@ fun MusicListItem(
                 Box(
                     modifier = Modifier
                         .size(50.dp)
-                        .clip(RoundedCornerShape(5.dp))
+                        .clip(RoundedCornerShape(9.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center
                 ) {
@@ -114,11 +110,9 @@ fun MusicListItem(
                         painter = painterResource(R.drawable.music_note),
                         contentDescription = null
                     )
-                    AsyncImage(
-                        model = track.artUri,
-                        contentDescription = stringResource(R.string.artwork),
-                        contentScale = ContentScale.Crop
-                    )
+                    if (track.artUri != null) {
+                        ListArtwork(track.artUri, stringResource(R.string.artwork), Modifier.size(50.dp), 50.dp)
+                    }
                 }
             }
         },
@@ -135,7 +129,7 @@ fun MusicListItem(
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = listOf(track.artist, track.album).filter { it.isNotBlank() }.joinToString(" · "),
+            text = subtitle,
             maxLines = 1,
             style = MaterialTheme.typography.bodySmall.copy(
                 fontFamily = FontFamily.Default,
@@ -185,9 +179,9 @@ fun DefaultMusicListItemTrailingContent(
         onClick = { isDropDownExpanded = true },
         shapes = IconButtonDefaults.shapes()
     ) {
-        AnimatedDrawable(
-            drawable = AnimatedDrawableFile.MORE_VERT,
-            atEnd = isDropDownExpanded
+        Icon(
+            painterResource(R.drawable.more_vert),
+            stringResource(R.string.more_options)
         )
     }
 

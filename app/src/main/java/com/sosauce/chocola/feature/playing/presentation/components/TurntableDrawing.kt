@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -24,44 +23,22 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * Glint phase (0..1) shared by the page and the expand transition. It is read
- * only while drawing, so advancing it redraws the sheen without recomposing.
- */
-@Stable
-internal class TurntableGlintClock {
-    private val phaseState = mutableFloatStateOf(0f)
-
-    val phase: Float get() = phaseState.floatValue
-
-    fun advance(deltaSeconds: Float) {
-        if (deltaSeconds <= 0f) return
-        phaseState.floatValue = TurntableGlint.advance(phaseState.floatValue, deltaSeconds)
-    }
-}
-
-/**
  * Turntable state that outlives one composed page. The expand overlay keeps a
- * single instance so the transition can draw the record at the exact angle and
- * with the exact glints the settled page shows (and continues from).
+ * single instance so the transition can draw the record at the exact angle the settled page shows.
  */
 @Stable
 internal class TurntableSharedState {
     val rotation: Animatable<Float, AnimationVector1D> = Animatable(0f)
-    val glint: TurntableGlintClock = TurntableGlintClock()
 }
 
 internal val LocalTurntableShared = staticCompositionLocalOf<TurntableSharedState?> { null }
 
 /**
  * True while the page is composed but hidden under the expand transition. The
- * record then holds still (no spin, no glint motion), like the transition does.
+ * record then holds still (no spin), like the transition does.
  */
 internal val LocalTurntableMotionPaused = compositionLocalOf { false }
 
@@ -135,17 +112,14 @@ private fun sheenBrush(light: Color, peak: Float, halfWidth: Float, center: Offs
 
 /**
  * Fixed sheen over the grooves (does not spin): two soft fan highlights, a
- * thin lit edge on the light side, and up to three slow glints read from
- * [glint] at draw time. Place it over the record, same size, without
+ * thin lit edge on the light side. Place it over the record, same size, without
  * rotation. Brushes and strokes are built once per size and color; drawing
  * a frame allocates nothing.
  */
 internal fun Modifier.turntableSheen(
     surface: Color,
     accent: Color,
-    glint: TurntableGlintClock?,
     portrait: Boolean = false,
-    glintAlpha: () -> Float = { 1f },
 ): Modifier =
     drawWithCache {
         val radius = size.minDimension / 2f
@@ -159,33 +133,12 @@ internal fun Modifier.turntableSheen(
         val narrowCore = Stroke(radius * 0.10f)
         val narrowSoft = Stroke(radius * 0.24f)
         val rimStroke = Stroke(0.9.dp.toPx())
-        val glintRadius = radius * 0.06f
-        val glintBrush =
-            Brush.radialGradient(
-                0f to Color.White.copy(alpha = 0.85f),
-                0.35f to light.copy(alpha = 0.35f),
-                1f to light.copy(alpha = 0f),
-                center = Offset.Zero,
-                radius = glintRadius,
-            )
         onDrawBehind {
             drawCircle(wide, radius * 0.775f, style = wideStroke)
             drawCircle(narrow, radius * 0.80f, alpha = 0.5f, style = narrowSoft)
             drawCircle(narrow, radius * 0.80f, style = narrowCore)
             drawCircle(rim, radius * 0.99f, style = rimStroke)
-            val strength = glintAlpha()
-            if (glint != null && strength > 0f) {
-                val phase = glint.phase
-                for (index in 0 until TurntableGlint.COUNT) {
-                    val alpha = TurntableGlint.alpha(index, phase) * strength * k
-                    if (alpha <= 0.004f) continue
-                    val angle = TurntableGlint.angleDegrees(index, phase) * (PI.toFloat() / 180f)
-                    val r = radius * TurntableGlint.radiusFraction(index)
-                    translate(center.x + cos(angle) * r, center.y + sin(angle) * r) {
-                        drawCircle(glintBrush, glintRadius, Offset.Zero, alpha = alpha.coerceIn(0f, 1f))
-                    }
-                }
-            }
+
         }
     }
 
@@ -265,17 +218,9 @@ internal fun DrawScope.drawTurntableArm(
 
 private const val PORTRAIT_HALO_RADIUS = 1.14f
 
-/** Normalized positions keep the same speckles across sizes, colors and track swaps. */
+/** Normalized positions keep the same grooves across sizes, colors and track swaps. */
 private object PortraitVinylTexture {
-    const val HALO_START = 370
-    const val SPARKLE_COUNT = 440
     const val GROOVE_COUNT = 138
-    val sparkleX = FloatArray(SPARKLE_COUNT)
-    val sparkleY = FloatArray(SPARKLE_COUNT)
-    val sparkleRadius = FloatArray(SPARKLE_COUNT)
-    val sparkleAlpha = FloatArray(SPARKLE_COUNT)
-    val sparklePhase = FloatArray(SPARKLE_COUNT)
-    val sparkleSpeed = FloatArray(SPARKLE_COUNT)
     val grooveRadius = FloatArray(GROOVE_COUNT)
     val grooveAlpha = FloatArray(GROOVE_COUNT)
 
@@ -285,34 +230,13 @@ private object PortraitVinylTexture {
             grooveRadius[index] = .49f + (index + random.nextFloat() * .6f) / GROOVE_COUNT * .502f
             grooveAlpha[index] = if (index % 11 == 0) .19f else .035f + random.nextFloat() * .075f
         }
-        for (index in 0 until SPARKLE_COUNT) {
-            val angle = random.nextFloat() * 2f * PI.toFloat()
-            val halo = index >= HALO_START
-            val distance = if (halo) {
-                val t = random.nextFloat()
-                1f + (PORTRAIT_HALO_RADIUS - 1f) * t * t
-            } else {
-                .49f + .51f * sqrt(random.nextFloat())
-            }
-            sparkleX[index] = cos(angle) * distance
-            sparkleY[index] = sin(angle) * distance
-            sparkleRadius[index] = .18f + random.nextFloat() * if (halo) .67f else .54f
-            sparkleAlpha[index] = if (halo) {
-                .28f * (1f - (distance - 1f) / (PORTRAIT_HALO_RADIUS - 1f))
-            } else {
-                .16f + random.nextFloat() * .42f
-            }
-            sparklePhase[index] = random.nextFloat()
-            sparkleSpeed[index] = 1f + (index % 5) * .37f
-        }
     }
 }
 
-/** The body and the halo speckles share the cover's rotation layer. */
+/** The body and soft outer glow share the cover's rotation layer. */
 internal fun Modifier.portraitVinyl(
     accent: Color,
     haloAlpha: () -> Float = { 1f },
-    sparklePhase: () -> Float = { 0f },
 ): Modifier = drawWithCache {
     val radius = size.minDimension / 2f
     val tint = portraitVinylTint(accent)
@@ -337,11 +261,8 @@ internal fun Modifier.portraitVinyl(
     )
     val groove = lerp(tint, turntableLabelWhite, .52f)
     val grooveStroke = Stroke(.34.dp.toPx())
-    val sparkle = lerp(tint, turntableLabelWhite, .76f)
-    val particleUnit = minOf(1.dp.toPx(), radius * .006f)
     onDrawBehind {
         val haloOpacity = haloAlpha()
-        val sparkleClock = sparklePhase()
         if (haloOpacity > 0f) drawCircle(halo, haloRadius, alpha = haloOpacity)
         drawCircle(body, radius)
         val texture = PortraitVinylTexture
@@ -352,28 +273,6 @@ internal fun Modifier.portraitVinyl(
                 alpha = texture.grooveAlpha[index],
                 style = grooveStroke,
             )
-        }
-        for (index in 0 until texture.SPARKLE_COUNT) {
-            val x = texture.sparkleX[index]
-            val y = texture.sparkleY[index]
-            val baseAlpha =
-                texture.sparkleAlpha[index] * if (index >= texture.HALO_START) haloOpacity else 1f
-            val animated = sparkleClock != 0f && baseAlpha > 0f
-            val wave =
-                if (animated) {
-                    sin((sparkleClock * texture.sparkleSpeed[index] + texture.sparklePhase[index]) * 2f * PI.toFloat())
-                } else 0f
-            val point =
-                center + Offset(x, y) * radius +
-                    if (animated) Offset(-y, x) * (radius * .004f * wave) else Offset.Zero
-            val grain = texture.sparkleRadius[index] * particleUnit
-            val alpha =
-                if (animated) (baseAlpha * (.58f + .42f * wave)).coerceIn(0f, 1f) else baseAlpha
-            if (alpha <= 0f) continue
-            drawCircle(sparkle, grain, point, alpha = alpha)
-            if (index % 37 == 0) {
-                drawCircle(sparkle, grain * 2.2f, point, alpha = alpha * .18f)
-            }
         }
     }
 }

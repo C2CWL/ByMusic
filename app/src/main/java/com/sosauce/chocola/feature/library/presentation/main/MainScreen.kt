@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import com.sosauce.chocola.core.designsystem.components.LocalGlassBackdrop
 import com.sosauce.chocola.core.designsystem.components.glassBackdropSource
+import com.sosauce.chocola.core.designsystem.components.FreezeGlassWhileScrolling
 import com.sosauce.chocola.core.designsystem.components.rememberGlassBackdrop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -138,6 +139,7 @@ fun SharedTransitionScope.MainScreen(
     ) {
     // Liquid-glass mini player samples this screen's list (bottom bar is not recorded).
     val glassBackdrop = rememberGlassBackdrop()
+    FreezeGlassWhileScrolling(glassBackdrop) { lazyState.isScrollInProgress }
     CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -145,6 +147,7 @@ fun SharedTransitionScope.MainScreen(
             LibraryTopBar(
                 handleBack = !fullPlayerVisible,
                 textFieldState = textFieldState,
+                onOpenOnlineMusic = { onNavigate(Screen.Online) },
                 onOpenDrawer = { drawerScope.launch { drawerState.open() } }
             )
         },
@@ -241,7 +244,7 @@ private fun LibraryTrackList(
             bottom = paddingValues.calculateBottomPadding() + 72.dp
         )
     ) {
-        item(key = "toolbar") {
+        item(key = "toolbar", contentType = "toolbar") {
             LibraryListToolbar(
                 trackCount = state.tracks.size,
                 onShuffle = { onHandlePlayerAction(PlayerActions.PlayFromSource(null, PlaySource.All)) },
@@ -249,11 +252,10 @@ private fun LibraryTrackList(
             )
         }
         if (state.tracks.isEmpty()) {
-            item(key = "empty") {
+            item(key = "empty", contentType = "empty") {
                 if (textFieldState.text.isEmpty()) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         NoXFound(
-                            modifier = Modifier.animateItem(),
                             headlineText = R.string.no_music_title,
                             bodyText = R.string.no_music_desc,
                             icon = R.drawable.music_note
@@ -268,13 +270,13 @@ private fun LibraryTrackList(
                         )
                     }
                 } else {
-                    NoResult(modifier = Modifier.animateItem())
+                    NoResult()
                 }
             }
         }
         if (groupByFolders) {
             state.categories.fastForEach { category ->
-                item(category.path) {
+                item(key = category.path, contentType = "folder") {
                     FolderHeader(
                         category = category,
                         isHidden = category.isHidden,

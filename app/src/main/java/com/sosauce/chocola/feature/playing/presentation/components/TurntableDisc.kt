@@ -25,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,41 +69,25 @@ internal fun TurntableDisc(
     val accent = MaterialTheme.colorScheme.primary
     val surface = MaterialTheme.colorScheme.surface
     val metal = if (slideTracks) accent else MaterialTheme.colorScheme.secondary
-    // The sheet and its lyrics layer share the record angle and reflected light.
+    // The sheet and its lyrics layer share the record angle.
     val shared = LocalTurntableShared.current
     val rotation = shared?.rotation ?: remember { Animatable(0f) }
     val armAngle = remember {
         Animatable(TurntableMotion.playPauseArmTarget(musicState.isPlaying))
     }
-    val glint = shared?.glint ?: remember { TurntableGlintClock() }
     var seenMediaId by remember { mutableStateOf(musicState.track.mediaId) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val motionPaused = LocalTurntableMotionPaused.current
-    // "Remove animations" on: glints stay still (the sheen itself is static).
-    val glintsStill = com.sosauce.chocola.feature.playing.presentation.expand.systemAnimationsDisabled()
+    // Respect the system animation setting.
+    val animationsDisabled = com.sosauce.chocola.feature.playing.presentation.expand.systemAnimationsDisabled()
     LaunchedEffect(musicState.isPlaying, lifecycle, motionPaused) {
         // Stop producing frames when the host lifecycle leaves the foreground.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if (musicState.isPlaying && !motionPaused && !glintsStill) {
+            if (musicState.isPlaying && !motionPaused && !animationsDisabled) {
                 while (true) {
                     val start = rotation.value % 360f
                     rotation.snapTo(start)
                     rotation.animateTo(start + 360f, tween(20000, easing = LinearEasing))
-                }
-            }
-        }
-    }
-    LaunchedEffect(musicState.isPlaying, lifecycle, motionPaused) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if (musicState.isPlaying && !motionPaused && !glintsStill) {
-                var lastFrame = 0L
-                while (true) {
-                    withFrameNanos { now ->
-                        val dt = if (lastFrame == 0L) 0f else ((now - lastFrame) / 1_000_000_000f)
-                        lastFrame = now
-                        // Glints only; read at draw time, so this redraws the sheen, no recomposition.
-                        glint.advance(dt)
-                    }
                 }
             }
         }
@@ -154,18 +137,14 @@ internal fun TurntableDisc(
         Modifier.fillMaxSize(VinylLayout.PORTRAIT_COVER_IN_LABEL).clip(CircleShape)
     } else Modifier.fillMaxSize()
     val haloLayer = remember(surface, accent) { Modifier.turntableHalo(surface, accent) }
-    val vinylLayer = remember(surface, accent, glint) {
-        // Portrait and landscape now share one red/pink vinyl recipe. Only the
-        // surrounding halo stays landscape-specific; the speckles twinkle with
-        // the same draw-time glint clock as the sheen, without recomposition.
+    val vinylLayer = remember(accent, slideTracks) {
         Modifier.portraitVinyl(
             accent = accent,
             haloAlpha = if (slideTracks) ({ 1f }) else ({ 0f }),
-            sparklePhase = { glint.phase },
         )
     }
-    val sheenLayer = remember(surface, accent, glint) {
-        Modifier.turntableSheen(surface, accent, glint, portrait = true)
+    val sheenLayer = remember(surface, accent) {
+        Modifier.turntableSheen(surface, accent, portrait = true)
     }
     val currentArmOffset by rememberUpdatedState(armOffset)
     val armLayer = remember(metal, armAngle) {
@@ -242,7 +221,7 @@ internal fun TurntableDisc(
                 contentKey = { it.second.mediaId },
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
-                    if (motionPaused || glintsStill) {
+                    if (motionPaused || animationsDisabled) {
                         EnterTransition.None togetherWith ExitTransition.None
                     } else {
                         val direction = if ((targetState.first >= initialState.first) != rtl) 1 else -1

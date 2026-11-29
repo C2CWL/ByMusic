@@ -63,6 +63,37 @@ class PluginOnlineServicesTest {
     }
 
     @Test
+    fun chartDetailReceivesTheOriginalItemAndRemembersSongsForPlayback() = runBlocking {
+        install(
+            """
+            module.exports = {
+              platform: 'chart-only',
+              async getTopLists() {
+                return [{ title: 'Group', data: [{ id: 1, title: 'Daily', route: 'custom' }] }];
+              },
+              async getTopListDetail(item, page) {
+                if (item.id !== 1 || item.route !== 'custom' || page !== 1) throw new Error('wrong chart arguments');
+                return { isEnd: false, musicList: [{ id: 'song', title: 'First', token: 'abc' }] };
+              },
+              async getMediaSource(item) {
+                if (item.token !== 'abc') throw new Error('missing song data');
+                return { url: 'https://cdn.example.com/song.mp3' };
+              }
+            };
+            """.trimIndent()
+        )
+        val chart = service.topLists("chart-only").single().charts.single()
+        val result = service.topListDetail("chart-only", chart.item, page = 1)
+        val id = OnlineMediaId("chart-only", "song")
+        assertEquals(false, result.isEnd)
+        assertEquals(id.encode(), result.tracks.single().mediaId)
+        assertEquals(
+            "https://cdn.example.com/song.mp3",
+            service.mediaSource(id, "standard", timeoutMillis = 2_000)?.url
+        )
+    }
+
+    @Test
     fun mediaSourceStartsAtTopAndStepsDownOneTierAtATime() = runBlocking {
         install(fictionalPlugin)
         service.searchMusic("虚构音源", "周", 1)

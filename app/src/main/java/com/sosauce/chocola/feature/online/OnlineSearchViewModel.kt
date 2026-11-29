@@ -2,6 +2,8 @@ package com.sosauce.chocola.feature.online
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sosauce.chocola.core.data.plugin.MusicFreeChart
+import com.sosauce.chocola.core.data.plugin.MusicFreeChartGroup
 import com.sosauce.chocola.core.data.plugin.PluginManager
 import com.sosauce.chocola.core.data.plugin.PluginMusicService
 import com.sosauce.chocola.core.domain.model.CuteTrack
@@ -19,9 +21,22 @@ import kotlinx.coroutines.launch
 /** A plugin that can be searched (it exports `search` and allows music search). */
 data class SearchablePlugin(val id: String, val name: String)
 
+data class OnlineChartsState(
+    val pluginId: String? = null,
+    val groups: List<MusicFreeChartGroup> = emptyList(),
+    val chart: MusicFreeChart? = null,
+    val tracks: List<CuteTrack> = emptyList(),
+    val page: Int = 0,
+    val isEnd: Boolean = true,
+    val loading: Boolean = false,
+    val failed: Boolean = false
+)
+
 data class OnlineSearchUiState(
     /** Empty means: show the "import a plugin first" state, no search entry at all. */
     val plugins: List<SearchablePlugin> = emptyList(),
+    val chartPlugins: List<SearchablePlugin> = emptyList(),
+    val charts: OnlineChartsState = OnlineChartsState(),
     val isLoadingPlugins: Boolean = true,
     /** Imported plugins, including disabled or recognition-only plugins. */
     val hasAnyPlugin: Boolean = false,
@@ -45,6 +60,7 @@ class OnlineSearchViewModel(
 
     private val ui = MutableStateFlow(OnlineSearchUiState())
     private var job: Job? = null
+    private var chartJob: Job? = null
 
     val state: StateFlow<OnlineSearchUiState> = combine(ui, manager.plugins) { s, entries ->
         val enabled = entries.filter { it.plugin.enabled }
@@ -56,19 +72,96 @@ class OnlineSearchViewModel(
         } else {
             s
         }
-        visible.copy(plugins = searchable, hasAnyPlugin = entries.isNotEmpty())
+        val chartPlugins = enabled.filter { it.manifest.has("getTopLists") }
+            .map { SearchablePlugin(it.id, it.manifest.platform) }
+        visible.copy(
+            plugins = searchable,
+            chartPlugins = chartPlugins,
+            charts = s.charts.takeIf { charts -> chartPlugins.any { it.id == charts.pluginId } }
+                ?: OnlineChartsState(),
+            hasAnyPlugin = entries.isNotEmpty()
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OnlineSearchUiState())
 
     init {
         viewModelScope.launch {
             manager.ensureLoaded()
             ui.update { it.copy(isLoadingPlugins = false) }
-            manager.plugins.collect {
+            manager.plugins.collect { entries ->
+                val chartId = ui.value.charts.pluginId
+                if (chartId != null && entries.none { it.id == chartId && it.plugin.enabled && it.manifest.has("getTopLists") }) {
+                    chartJob?.cancel()
+                    ui.update { it.copy(charts = OnlineChartsState()) }
+                }
                 val id = ui.value.selectedId
                 if (id != null && id != currentPluginId()) {
                     job?.cancel()
                     ui.update { state -> state.clearSearch().copy(selectedId = null) }
                 }
+            }
+        }
+    }
+
+    fun showCharts(id: String) {
+        if (ui.value.charts.pluginId == id) return
+        loadChartGroups(id)
+    }
+
+    private fun loadChartGroups(id: String) {
+        val current = OnlineChartsState(pluginId = id)
+        loadCharts(current) {
+            current.copy(groups = service.topLists(id))
+        }
+    }
+
+    fun openChart(chart: MusicFreeChart) {
+        val current = ui.value.charts
+        loadChartTracks(current.copy(chart = chart, tracks = emptyList(), page = 0, isEnd = true))
+    }
+
+    fun closeChart() {
+        chartJob?.cancel()
+        ui.update { it.copy(charts = it.charts.copy(chart = null, tracks = emptyList(), loading = false, failed = false)) }
+    }
+
+    fun loadMoreChartTracks() {
+        val current = ui.value.charts
+        if (!current.loading && !current.isEnd) loadChartTracks(current)
+    }
+
+    fun retryCharts() {
+        val current = ui.value.charts
+        val id = current.pluginId ?: return
+        if (current.chart == null) loadChartGroups(id) else loadChartTracks(current)
+    }
+
+    private fun loadChartTracks(current: OnlineChartsState) {
+        val id = current.pluginId ?: return
+        val chart = current.chart ?: return
+        loadCharts(current) {
+            val page = current.page + 1
+            val result = service.topListDetail(id, chart.item, page = page)
+            val tracks = (current.tracks + result.tracks).distinctBy { it.mediaId }
+            current.copy(tracks = tracks, page = page, isEnd = result.isEnd || tracks.size == current.tracks.size)
+        }
+    }
+
+    private fun loadCharts(
+        current: OnlineChartsState,
+        fetch: suspend () -> OnlineChartsState
+    ) {
+        chartJob?.cancel()
+        ui.update { it.copy(charts = current.copy(loading = true, failed = false)) }
+        chartJob = viewModelScope.launch {
+            try {
+                val result = fetch()
+                ensureActive()
+                ui.update { it.copy(charts = result.copy(loading = false, failed = false)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ensureActive()
+                ui.update { it.copy(charts = current.copy(loading = false, failed = true)) }
             }
         }
     }

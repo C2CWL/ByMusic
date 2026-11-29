@@ -193,6 +193,12 @@ fun Nav(
                                 onRetry = onlineViewModel::retry,
                                 onSelectPlugin = onlineViewModel::select,
                                 onLoadMore = onlineViewModel::loadMore,
+                                chartsAllowed = disclaimerAccepted == true,
+                                onSelectChartPlugin = onlineViewModel::showCharts,
+                                onOpenChart = onlineViewModel::openChart,
+                                onCloseChart = onlineViewModel::closeChart,
+                                onRetryCharts = onlineViewModel::retryCharts,
+                                onLoadMoreChartTracks = onlineViewModel::loadMoreChartTracks,
                                 onPlay = { track, queue ->
                                     musicViewModel.handlePlayerActions(
                                         PlayerActions.PlayFromSource(

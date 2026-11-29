@@ -210,22 +210,21 @@ fun SharedTransitionScope.PlaylistsScreen(
                 state = lazyState
             ) {
                 if (state.favoritePlaylists.isNotEmpty()) {
-                    item(key = "favorites") {
+                    item(key = "favorites", contentType = "favorites") {
                         LazyRow(
                             modifier = Modifier
-                                .animateItem()
                                 .fillMaxWidth(),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(
                                 items = state.favoritePlaylists,
-                                key = { it.id }
+                                key = { it.id },
+                                contentType = { "playlist" }
                             ) { playlist ->
                                 val isSelected by multiSelectState.isSelectedAsState(playlist)
 
                                 SelectOverlayItem(
-                                    modifier = Modifier.animateItem(),
                                     enabled = !multiSelectState.isInSelectionMode,
                                     actions = playlistSelectActions(
                                         playlist = playlist,
@@ -259,31 +258,31 @@ fun SharedTransitionScope.PlaylistsScreen(
                 }
                 if (state.playlists.isEmpty()) {
                     item(
-                        key = "empty"
+                        key = "empty",
+                        contentType = "empty"
                     ) {
 
                         if (textFieldState.text.isEmpty()) {
                             NoXFound(
-                                modifier = Modifier.animateItem(),
                                 headlineText = R.string.no_playlists,
                                 bodyText = R.string.no_playlist_desc,
                                 icon = R.drawable.playlist
                             )
                         } else {
-                            NoResult(modifier = Modifier.animateItem())
+                            NoResult()
                         }
 
                     }
                 }
                 items(
                     items = state.nonFavoritePlaylists,
-                    key = { it.id }
+                    key = { it.id },
+                    contentType = { "playlist" }
                 ) { playlist ->
 
                     val isSelected by multiSelectState.isSelectedAsState(playlist)
 
                     SelectOverlayItem(
-                        modifier = Modifier.animateItem(),
                         enabled = !multiSelectState.isInSelectionMode,
                         actions = playlistSelectActions(
                             playlist = playlist,

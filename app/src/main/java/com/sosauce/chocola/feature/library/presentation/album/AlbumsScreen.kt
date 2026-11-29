@@ -108,23 +108,23 @@ fun SharedTransitionScope.AlbumsScreen(
                 if (state.favoriteAlbums.isNotEmpty()) {
                     item(
                         key = "favorites",
+                        contentType = "favorites",
                         span = { GridItemSpan(maxLineSpan) }
                     ) {
                         LazyRow(
                             modifier = Modifier
-                                .animateItem()
                                 .fillMaxWidth(),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(
                                 items = state.favoriteAlbums,
-                                key = { it.id }
+                                key = { it.id },
+                                contentType = { "album" }
                             ) { album ->
                                 val isSelected by multiSelectState.isSelectedAsState(album)
 
                                 SelectOverlayItem(
-                                    modifier = Modifier.animateItem(),
                                     enabled = !multiSelectState.isInSelectionMode,
                                     actions = collectionSelectActions(
                                         tracks = album.tracks,
@@ -176,18 +176,18 @@ fun SharedTransitionScope.AlbumsScreen(
                 if (state.albums.isEmpty()) {
                     item(
                         key = "empty",
+                        contentType = "empty",
                         span = { GridItemSpan(maxLineSpan) }
                     ) {
 
                         if (textFieldState.text.isEmpty()) {
                             NoXFound(
-                                modifier = Modifier.animateItem(),
                                 headlineText = R.string.no_albums_found,
                                 bodyText = R.string.no_album_desc,
                                 icon = androidx.media3.session.R.drawable.media3_icon_album
                             )
                         } else {
-                            NoResult(modifier = Modifier.animateItem())
+                            NoResult()
                         }
 
                     }
@@ -195,12 +195,12 @@ fun SharedTransitionScope.AlbumsScreen(
 
                 items(
                     items = state.nonFavoriteAlbums,
-                    key = { it.id }
+                    key = { it.id },
+                    contentType = { "album" }
                 ) { album ->
                     val isSelected by multiSelectState.isSelectedAsState(album)
 
                     SelectOverlayItem(
-                        modifier = Modifier.animateItem(),
                         enabled = !multiSelectState.isInSelectionMode,
                         actions = collectionSelectActions(
                             tracks = album.tracks,

@@ -7,7 +7,7 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.designsystem.components.CuteListItem
@@ -56,8 +57,6 @@ import com.sosauce.nekobites.components.AnimatedSelectedIcon
 import com.sosauce.nekobites.components.LoadingBox
 import com.sosauce.nekobites.components.NoXFound
 import com.sosauce.sweetselect.rememberSweetSelectState
-import sv.lib.squircleshape.CornerSmoothing
-import sv.lib.squircleshape.SquircleShape
 
 @Composable
 fun SharedTransitionScope.ArtistsScreen(
@@ -118,22 +117,21 @@ fun SharedTransitionScope.ArtistsScreen(
                 state = lazyState
             ) {
                 if (state.favoriteArtists.isNotEmpty()) {
-                    item(key = "favorites") {
+                    item(key = "favorites", contentType = "favorites") {
                         LazyRow(
                             modifier = Modifier
-                                .animateItem()
                                 .fillMaxWidth(),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(
                                 items = state.favoriteArtists,
-                                key = { it.id }
+                                key = { it.id },
+                                contentType = { "artist" }
                             ) { artist ->
                                 val isSelected by multiSelectState.isSelectedAsState(artist)
 
                                 SelectOverlayItem(
-                                    modifier = Modifier.animateItem(),
                                     enabled = !multiSelectState.isInSelectionMode,
                                     actions = collectionSelectActions(
                                         tracks = artist.tracks,
@@ -183,29 +181,29 @@ fun SharedTransitionScope.ArtistsScreen(
                 }
                 if (state.artists.isEmpty()) {
                     item(
-                        key = "empty"
+                        key = "empty",
+                        contentType = "empty"
                     ) {
                         if (textFieldState.text.isEmpty()) {
                             NoXFound(
-                                modifier = Modifier.animateItem(),
                                 headlineText = R.string.no_artists_found,
                                 bodyText = R.string.no_artist_desc,
                                 icon = R.drawable.artist_rounded
                             )
                         } else {
-                            NoResult(modifier = Modifier.animateItem())
+                            NoResult()
                         }
 
                     }
                 }
                 items(
                     items = state.nonFavoriteArtists,
-                    key = { it.id }
+                    key = { it.id },
+                    contentType = { "artist" }
                 ) { artist ->
                     val isSelected by multiSelectState.isSelectedAsState(artist)
 
                     SelectOverlayItem(
-                        modifier = Modifier.animateItem(),
                         enabled = !multiSelectState.isInSelectionMode,
                         actions = collectionSelectActions(
                             tracks = artist.tracks,
@@ -271,7 +269,8 @@ fun SharedTransitionScope.ArtistItem(
         },
         onClick = onClick,
         onLongClick = onLongClick,
-        backgroundColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(8.dp),
+        verticalPadding = 3.dp,
         leadingContent = {
             AnimatedSelectedIcon(
                 isSelected = isSelected
@@ -279,7 +278,7 @@ fun SharedTransitionScope.ArtistItem(
                 Box(
                     modifier = Modifier
                         .size(50.dp)
-                        .clip(SquircleShape(smoothing = CornerSmoothing.Full))
+                        .clip(RoundedCornerShape(9.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainer),
                     contentAlignment = Alignment.Center
                 ) {
@@ -302,14 +301,14 @@ fun SharedTransitionScope.ArtistItem(
     ) {
         Text(
             text = artist.name,
+            overflow = TextOverflow.Ellipsis,
             maxLines = 1,
-            style = MaterialTheme.typography.titleMediumEmphasized,
+            style = MaterialTheme.typography.titleSmall,
             modifier = Modifier
                 .sharedBounds(
                     sharedContentState = rememberSharedContentState(artist.name + artist.id),
                     animatedVisibilityScope = LocalNavAnimatedContentScope.current
                 )
-                .basicMarquee()
         )
         Text(
             text = buildString {
@@ -332,10 +331,10 @@ fun SharedTransitionScope.ArtistItem(
                 }
             },
             maxLines = 1,
-            style = MaterialTheme.typography.bodyMediumEmphasized.copy(
+            style = MaterialTheme.typography.bodySmall.copy(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             ),
-            modifier = Modifier.basicMarquee()
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

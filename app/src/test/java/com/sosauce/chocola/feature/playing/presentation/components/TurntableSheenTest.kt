@@ -31,43 +31,6 @@ class TurntableSheenTest {
     }
 
     @Test
-    fun glintPhaseWrapsAndTakesAboutFiveSecondsPerCycle() {
-        var phase = 0f
-        repeat(300) { phase = TurntableGlint.advance(phase, 1f / 60f) } // 5 s at 60 fps
-        assertTrue("phase=$phase", phase < 0.01f || phase > 0.99f)
-        assertTrue(TurntableGlint.advance(0.99f, 0.05f) in 0f..1f)
-        // Long frame gaps are clamped, so a resume never jumps.
-        assertEquals(TurntableGlint.advance(0f, 0.05f), TurntableGlint.advance(0f, 3f), 0f)
-        assertEquals(0.5f, TurntableGlint.advance(0.5f, 0f), 0f)
-    }
-
-    @Test
-    fun atMostThreeSoftGlintsStayOnTheirHighlightAndFadeInAndOut() {
-        assertEquals(3, TurntableGlint.COUNT)
-        for (index in 0 until TurntableGlint.COUNT) {
-            val r = TurntableGlint.radiusFraction(index)
-            assertTrue(r > TURNTABLE_LABEL_FRACTION && r < 1f)
-            var maxAlpha = 0f
-            var step = 0
-            while (step <= 100) {
-                val phase = step / 100f
-                val alpha = TurntableGlint.alpha(index, phase)
-                assertTrue(alpha in 0f..TurntableGlint.MAX_ALPHA)
-                maxAlpha = maxOf(maxAlpha, alpha)
-                val angle = TurntableGlint.angleDegrees(index, phase)
-                val nearKey = kotlin.math.abs(angle - TurntableSheen.KEY_LOBE_DEGREES) <= TurntableGlint.TRAVEL_DEGREES / 2f + 1e-3f
-                val nearFill = kotlin.math.abs(angle - TurntableSheen.FILL_LOBE_DEGREES) <= TurntableGlint.TRAVEL_DEGREES / 2f + 1e-3f
-                assertTrue("glint $index at $angle", nearKey || nearFill)
-                step++
-            }
-            assertTrue(maxAlpha > 0.1f)
-        }
-        // Each glint is invisible at the ends of its pass (no popping).
-        val atPassStart = TurntableGlint.alpha(0, 0f)
-        assertEquals(0f, atPassStart, 1e-6f)
-    }
-
-    @Test
     fun groovesAreFineUnevenAndBoundedToTheRecord() {
         val radius = TurntableGrooves.radius
         assertEquals(TurntableGrooves.COUNT, radius.size)

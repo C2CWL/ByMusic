@@ -16,6 +16,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,10 +76,12 @@ class GlassBackdrop internal constructor() {
     internal var recorded: Boolean = false
 
     /**
-     * While the player expand transition runs the backdrop stops re-recording, so
-     * the glass keeps its last sample and the list is not recorded twice per frame.
+     * Scrolling and the player transition independently keep the last recording.
+     * Sampling resumes once both have finished.
      */
-    var frozen by mutableStateOf(false)
+    internal var frozenForPlayer by mutableStateOf(false)
+    internal var frozenForScroll by mutableStateOf(false)
+    val frozen: Boolean get() = frozenForPlayer || frozenForScroll
 
     companion object {
         /** RenderEffect blur needs Android 12 (API 31). */
@@ -89,6 +93,18 @@ val LocalGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
 
 @Composable
 fun rememberGlassBackdrop(): GlassBackdrop = remember { GlassBackdrop() }
+
+@Composable
+internal fun FreezeGlassWhileScrolling(backdrop: GlassBackdrop, isScrolling: () -> Boolean) {
+    val readScrollState by rememberUpdatedState(isScrolling)
+    LaunchedEffect(backdrop) {
+        try {
+            snapshotFlow { readScrollState() }.collect { backdrop.frozenForScroll = it }
+        } finally {
+            backdrop.frozenForScroll = false
+        }
+    }
+}
 
 /**
  * Records the content this modifier wraps so a [liquidGlass] surface can blur it.

@@ -464,4 +464,10 @@
     <string name="plugins_subscriptions_title">已保存的订阅</string>
     <string name="plugins_subscription_save">保存为订阅</string>
     <string name="plugins_subscription_remove">移除</string>
+    <string name="online_charts">排行榜</string>
+    <string name="online_chart_source">榜单来源：%1$s</string>
+    <string name="online_charts_failed">加载排行榜失败</string>
+    <string name="online_charts_failed_body">请重试，或选择其他榜单来源。</string>
+    <string name="online_no_charts">暂无排行榜</string>
+    <string name="settings_preferences_heading">偏好设置</string>
 </resources>

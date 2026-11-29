@@ -14,7 +14,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -330,7 +329,6 @@ private fun SettingsHome(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier
 ) {
-    val colors = MaterialTheme.colorScheme
     var showOnlineDisclaimer by rememberSaveable { mutableStateOf(false) }
     val screens = listOf(
         SettingsEntry(
@@ -412,19 +410,19 @@ private fun SettingsHome(
             description = stringResource(R.string.bakery_desc),
             onClick = { backstack.navigate(SettingsScreen.Bakery) }
         )
-        Spacer(Modifier.height(20.dp))
-        Column(
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier
-                .border(1.dp, colors.outlineVariant, RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
-        ) {
+        Text(
+            text = stringResource(R.string.settings_preferences_heading),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp)
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             screens.forEach { screen ->
                 SettingsClickable(
                     title = screen.name,
                     description = screen.description,
                     icon = screen.icon,
-                    baseShape = RoundedCornerShape(24.dp),
+                    baseShape = RoundedCornerShape(10.dp),
                     onClick = screen.onClick,
                 )
             }

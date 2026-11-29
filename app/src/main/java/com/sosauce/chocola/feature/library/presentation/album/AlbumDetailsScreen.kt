@@ -92,7 +92,8 @@ fun SharedTransitionScope.AlbumDetailsScreen(
                 contentPadding = PaddingValues(bottom = paddingValues.calculateBottomPadding())
             ) {
                 item(
-                    key = "Header"
+                    key = "Header",
+                    contentType = "Header"
                 ) {
                     AlbumHeader(
                         album = state.album,
@@ -103,9 +104,10 @@ fun SharedTransitionScope.AlbumDetailsScreen(
 
                 if (state.album.tracks.isEmpty()) {
                     item(
-                        key = "empty"
+                        key = "empty",
+                        contentType = "empty"
                     ) {
-                        NoResult(Modifier.animateItem())
+                        NoResult()
                     }
                 }
                 trackItems(

@@ -148,11 +148,10 @@ private fun VinylLyricsFlight(
 
     val currentHaloAlpha by rememberUpdatedState(haloAlpha)
     val currentArmDegrees by rememberUpdatedState(armDegrees)
-    val vinylLayer = remember(surface, accent, turntable.glint) {
+    val vinylLayer = remember(accent, portraitVinyl) {
         Modifier.portraitVinyl(
             accent = accent,
             haloAlpha = if (portraitVinyl) ({ currentHaloAlpha }) else ({ 0f }),
-            sparklePhase = { turntable.glint.phase },
         )
     }
     val armLayer = remember(metal) { Modifier.portraitTonearm(metal) { currentArmDegrees } }
@@ -214,7 +213,7 @@ private fun VinylLyricsFlight(
                 Modifier
                     .placeRect(disc)
                     .graphicsLayer { alpha = discAlpha }
-                    .turntableSheen(surface, accent, turntable.glint, portrait = true)
+                    .turntableSheen(surface, accent, portrait = true)
             )
         }
         if (armAlpha > 0f) {

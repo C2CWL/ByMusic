@@ -54,48 +54,6 @@ internal object TurntableSheen {
 }
 
 /**
- * At most three soft glints sliding slowly along the highlights, one cycle
- * about every five seconds. Pure math; the phase is advanced by the page only
- * while the record plays, and is never advanced when animations are off.
- */
-internal object TurntableGlint {
-    const val COUNT = 3
-    const val CYCLE_SECONDS = 5f
-    const val MAX_ALPHA = 0.5f
-
-    /** How far one glint travels along its highlight, in degrees. */
-    const val TRAVEL_DEGREES = 48f
-
-    private val OFFSETS = floatArrayOf(0f, 0.37f, 0.69f)
-    private val RADII = floatArrayOf(0.70f, 0.86f, 0.78f)
-    private val LOBES = floatArrayOf(TurntableSheen.KEY_LOBE_DEGREES, TurntableSheen.KEY_LOBE_DEGREES, TurntableSheen.FILL_LOBE_DEGREES)
-    private val STRENGTH = floatArrayOf(1f, 0.75f, 0.6f)
-
-    fun advance(phase: Float, deltaSeconds: Float): Float {
-        val dt = deltaSeconds.coerceIn(0f, 0.05f)
-        val next = phase + dt / CYCLE_SECONDS
-        return next - next.toInt()
-    }
-
-    private fun local(index: Int, phase: Float): Float {
-        val t = phase + OFFSETS[index]
-        return t - t.toInt()
-    }
-
-    /** Fraction of the record radius the glint sits at. */
-    fun radiusFraction(index: Int): Float = RADII[index]
-
-    fun angleDegrees(index: Int, phase: Float): Float =
-        LOBES[index] + (local(index, phase) - 0.5f) * TRAVEL_DEGREES
-
-    /** Fades in and out over its pass, so glints never pop. */
-    fun alpha(index: Int, phase: Float): Float {
-        val s = sin(PI * local(index, phase)).toFloat()
-        return (MAX_ALPHA * STRENGTH[index] * s * s).coerceIn(0f, 1f)
-    }
-}
-
-/**
  * Fine grooves with uneven brightness, plus very faint dust. Generated once
  * from a fixed seed, so every page and the expand transition draw the same
  * record and nothing is allocated while drawing.

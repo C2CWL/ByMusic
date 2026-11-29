@@ -128,12 +128,13 @@ fun SharedTransitionScope.PlaylistDetailsScreen(
                 ) {
                     if (state.tracks.isEmpty()) {
                         item(
-                            key = "empty"
+                            key = "empty",
+                            contentType = "empty"
                         ) {
                             if (textFieldState.text.isEmpty()) {
                                 EmptyPlaylist(state.playlist.emoji.orEmpty())
                             } else {
-                                NoResult(Modifier.animateItem())
+                                NoResult()
                             }
 
                         }

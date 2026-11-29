@@ -2,6 +2,7 @@ package com.sosauce.chocola.feature.settings.presentation.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,7 +27,7 @@ internal fun SettingsClickable(
     modifier: Modifier = Modifier,
     description: String? = null,
     @DrawableRes icon: Int? = null,
-    baseShape: Shape = RoundedCornerShape(16.dp),
+    baseShape: Shape = RoundedCornerShape(10.dp),
 ) {
     SettingsRow(title, description, icon, modifier.clip(baseShape), onClick = onClick)
 }
@@ -39,7 +40,7 @@ internal fun SettingsSwitch(
     modifier: Modifier = Modifier,
     description: String? = null,
     @DrawableRes icon: Int? = null,
-    baseShape: Shape = RoundedCornerShape(16.dp),
+    baseShape: Shape = RoundedCornerShape(10.dp),
 ) {
     SettingsRow(
         title, description, icon,
@@ -59,6 +60,7 @@ private fun SettingsRow(
 ) {
     BasicComponent(
         modifier = modifier.background(MiuixTheme.colorScheme.surfaceContainer),
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         title = title,
         summary = description,
         startAction = if (icon == null) null else {

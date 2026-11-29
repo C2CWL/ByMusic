@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -99,7 +100,8 @@ fun SharedTransitionScope.ArtistDetailsScreen(
             ) {
 
                 item(
-                    key = "Header"
+                    key = "Header",
+                    contentType = "Header"
                 ) {
                     ArtistHeader(
                         artist = state.artist,
@@ -112,7 +114,8 @@ fun SharedTransitionScope.ArtistDetailsScreen(
 
                 if (state.albums.isNotEmpty()) {
                     item(
-                        key = "Albums"
+                        key = "Albums",
+                        contentType = "Albums"
                     ) {
                         HorizontalMultiBrowseCarousel(
                             state = rememberCarouselState { state.albums.size },
@@ -128,7 +131,7 @@ fun SharedTransitionScope.ArtistDetailsScreen(
                                 album = album,
                                 onClick = { onNavigate(Screen.AlbumsDetails(name = album.name)) },
                                 onHandlePlayerActions = onHandlePlayerAction,
-                                modifier = Modifier.maskClip(MaterialTheme.shapes.extraLarge)
+                                modifier = Modifier.maskClip(RoundedCornerShape(9.dp))
                             )
                         }
                     }
@@ -138,9 +141,10 @@ fun SharedTransitionScope.ArtistDetailsScreen(
                 // Don't check "is searching" considering if we're in an artist's details it means it needs to have at least 1 track
                 if (state.tracks.isEmpty()) {
                     item(
-                        key = "empty"
+                        key = "empty",
+                        contentType = "empty"
                     ) {
-                        NoResult(Modifier.animateItem())
+                        NoResult()
                     }
                 }
 

@@ -23,6 +23,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.TextButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
@@ -55,6 +56,7 @@ fun LibraryTopBar(
     handleBack: Boolean,
     textFieldState: TextFieldState,
     onOpenDrawer: () -> Unit,
+    onOpenOnlineMusic: () -> Unit,
 ) {
     var searching by rememberSaveable { mutableStateOf(textFieldState.text.isNotEmpty()) }
     val focusRequester = remember { FocusRequester() }
@@ -87,6 +89,11 @@ fun LibraryTopBar(
             }
         },
         actions = {
+            if (!searching) {
+                TextButton(onClick = onOpenOnlineMusic) {
+                    Text(stringResource(R.string.online_music))
+                }
+            }
             IconButton(onClick = { if (searching) closeSearch() else searching = true }) {
                 Icon(
                     painterResource(if (searching) R.drawable.close else R.drawable.search),

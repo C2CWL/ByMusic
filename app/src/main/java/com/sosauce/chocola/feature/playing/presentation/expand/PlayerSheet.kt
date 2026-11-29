@@ -317,8 +317,8 @@ internal fun PlayerSheet(
         val glassCovered by remember(state) { derivedStateOf { state.progress >= .25f } }
         val backdrop = dock.backdrop
         DisposableEffect(backdrop, glassCovered) {
-            backdrop?.frozen = glassCovered
-            onDispose { backdrop?.frozen = false }
+            backdrop?.frozenForPlayer = glassCovered
+            onDispose { backdrop?.frozenForPlayer = false }
         }
 
         Box(
