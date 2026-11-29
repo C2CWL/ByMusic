@@ -20,6 +20,7 @@ data class PluginEntry(
     val id: String get() = plugin.id
     val manifest: PluginManifest get() = plugin.manifest
     val isUsable: Boolean get() = plugin.enabled && loadError == null
+    val displayName: String get() = plugin.displayName
 }
 
 /** A plugin that was read and test-loaded, but not installed yet. */
@@ -203,6 +204,7 @@ class PluginManager(
                 sizeBytes = candidate.sizeBytes,
                 sourceKind = candidate.sourceKind,
                 sourceUrl = candidate.sourceUrl ?: previous?.sourceUrl,
+                customName = previous?.customName,
                 enabled = previous?.enabled ?: true,
                 installedAtMs = clock(),
                 userVariables = if (previous != null && sameSource(previous, candidate.sourceUrl)) {
@@ -227,6 +229,11 @@ class PluginManager(
         updatePlugin(id) { it.copy(enabled = enabled) }
         if (!enabled) closeRuntime(id)
         else _plugins.update { list -> list.map { if (it.id == id) it.copy(loadError = null) else it } }
+    }
+
+    suspend fun setCustomName(id: String, name: String) {
+        val clean = name.trim().take(64).takeIf { it.isNotBlank() }
+        updatePlugin(id) { it.copy(customName = clean) }
     }
 
     suspend fun setUserVariables(id: String, values: Map<String, String>) {

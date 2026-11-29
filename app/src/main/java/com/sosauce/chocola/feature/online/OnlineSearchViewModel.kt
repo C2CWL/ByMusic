@@ -66,14 +66,14 @@ class OnlineSearchViewModel(
         val enabled = entries.filter { it.plugin.enabled }
         val searchable = enabled
             .filter { it.manifest.canSearchMusic }
-            .map { SearchablePlugin(it.id, it.manifest.platform) }
+            .map { SearchablePlugin(it.id, it.displayName) }
         val visible = if (s.selectedId != null && searchable.none { it.id == s.selectedId }) {
             s.clearSearch().copy(selectedId = null)
         } else {
             s
         }
         val chartPlugins = enabled.filter { it.manifest.has("getTopLists") }
-            .map { SearchablePlugin(it.id, it.manifest.platform) }
+            .map { SearchablePlugin(it.id, it.displayName) }
         visible.copy(
             plugins = searchable,
             chartPlugins = chartPlugins,

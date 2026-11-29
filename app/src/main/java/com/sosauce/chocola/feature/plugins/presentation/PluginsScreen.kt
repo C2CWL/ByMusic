@@ -149,6 +149,7 @@ private fun PluginsScreen(
                 onViewCode = { viewModel.viewCode(entry) },
                 onCheckUpdate = { viewModel.checkUpdate(entry) },
                 onVariables = { viewModel.editVariables(entry) },
+                onRename = { viewModel.editName(entry) },
                 onDelete = { viewModel.askDelete(entry) }
             )
         }
@@ -173,11 +174,12 @@ private fun PluginsScreen(
     state.sheet?.let { sheet -> ImportSheet(sheet, viewModel) }
     state.codeViewer?.let { CodeDialog(it, viewModel::closeCode) }
     state.variablesEditor?.let { VariablesDialog(it, viewModel) }
+    state.renameEditor?.let { RenameDialog(it, viewModel) }
     state.confirmDelete?.let { entry ->
         AlertDialog(
             onDismissRequest = viewModel::dismissDelete,
             title = { Text(stringResource(R.string.plugins_delete_title)) },
-            text = { Text(stringResource(R.string.plugins_delete_body, entry.manifest.platform)) },
+            text = { Text(stringResource(R.string.plugins_delete_body, entry.displayName)) },
             confirmButton = {
                 TextButton(onClick = viewModel::confirmDelete) {
                     Text(stringResource(R.string.plugins_delete), color = MaterialTheme.colorScheme.error)
@@ -210,6 +212,7 @@ private fun PluginCard(
     onViewCode: () -> Unit,
     onCheckUpdate: () -> Unit,
     onVariables: () -> Unit,
+    onRename: () -> Unit,
     onDelete: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -243,10 +246,11 @@ private fun PluginCard(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(manifest.platform, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(plugin.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val sub = buildString {
                     append("v").append(manifest.displayVersion)
                     manifest.author?.let { append(" · 作者：").append(it) }
+                    plugin.customName?.let { append(" · ").append(manifest.platform) }
                 }
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 entry.loadError?.let {
@@ -282,6 +286,7 @@ private fun PluginCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onViewCode) { Text(stringResource(R.string.plugins_view_code)) }
+            TextButton(onClick = onRename) { Text(stringResource(R.string.plugins_rename)) }
             if (manifest.srcUrl != null || plugin.sourceUrl != null) {
                 TextButton(onClick = onCheckUpdate, enabled = !checkingUpdate) {
                     if (checkingUpdate) {
@@ -570,10 +575,27 @@ private fun CodeDialog(state: CodeViewerState, onClose: () -> Unit) {
 }
 
 @Composable
+private fun RenameDialog(state: RenameEditorState, viewModel: PluginsViewModel) {
+    AlertDialog(
+        onDismissRequest = viewModel::closeRename,
+        title = { Text(stringResource(R.string.plugins_rename_title)) },
+        text = {
+            OutlinedTextField(
+                value = state.value,
+                onValueChange = viewModel::setRenameValue,
+                label = { Text(stringResource(R.string.plugins_rename_label)) },
+                singleLine = true,
+            )
+        },
+        confirmButton = { TextButton(onClick = viewModel::saveRename) { Text(stringResource(R.string.plugins_save)) } },
+        dismissButton = { TextButton(onClick = viewModel::closeRename) { Text(stringResource(R.string.plugins_cancel)) } }
+    )
+}
+
 private fun VariablesDialog(state: VariablesEditorState, viewModel: PluginsViewModel) {
     AlertDialog(
         onDismissRequest = viewModel::closeVariables,
-        title = { Text(state.plugin.manifest.platform) },
+        title = { Text(state.plugin.displayName) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.plugins_variables_hint), style = MaterialTheme.typography.bodySmall)
