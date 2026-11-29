@@ -198,6 +198,40 @@ class PluginManagerTest {
     }
 
     @Test
+    fun obfuscatedExportsAreInspectedOffline() = runBlocking {
+        // MusicFree plugins from public catalogs are often obfuscated: the export key and
+        // the manifest values only exist after the module body runs. Text scanning alone
+        // cannot see them, so inspection must fall back to the offline sandbox.
+        val code = """
+            (function () {
+              var key = ['ex', 'ports'].join('');
+              var decode = function (s) { return s.split('').reverse().join(''); };
+              var plugin = {
+                platform: decode('源音杂混'),
+                version: '3.2.1',
+                search: async function () { return { isEnd: true, songs: [] }; }
+              };
+              module[key] = plugin;
+            })();
+        """.trimIndent()
+        val http = PluginTestSupport.FakeHttp()
+        val m = PluginManager(
+            store = PluginStore(dir),
+            host = PluginTestSupport.host(http = http),
+            fetcher = PluginSourceFetcher { error("inspection must not fetch") },
+            clock = { 1_000L }
+        )
+        val candidate = m.inspect(code, PluginSourceKind.URL, "https://plugins.example.com/obfuscated.js")
+        assertEquals("混杂音源", candidate.manifest.platform)
+        assertEquals("3.2.1", candidate.manifest.version)
+        assertTrue(candidate.manifest.has("search"))
+        assertTrue("preview must not reach the network", http.requests.isEmpty())
+        assertTrue(m.plugins.value.isEmpty())
+        m.install(candidate)
+        assertEquals("混杂音源", m.plugins.value.single().plugin.id)
+    }
+
+    @Test
     fun versionCompareIsPartByPart() {
         assertTrue(PluginVersion.compare("1.10.0", "1.9.9") > 0)
         assertTrue(PluginVersion.compare("2.0.0", "1.99.99") > 0)
