@@ -140,7 +140,7 @@ class PluginManager(
     suspend fun inspect(code: String, kind: PluginSourceKind, sourceUrl: String? = null): PluginCandidate {
         ensureLoaded()
         if (code.isBlank()) throw PluginException(PluginErrorType.LOAD, "文件是空的")
-        val manifest = withContext(Dispatchers.Default) { PluginManifestReader.read(code) }
+        val manifest = readManifest(code)
         return PluginCandidate(
             code = code,
             manifest = manifest,
@@ -150,6 +150,25 @@ class PluginManager(
             sourceUrl = sourceUrl,
             existing = _plugins.value.firstOrNull { it.id == manifest.platform }?.plugin
         )
+    }
+
+    /**
+     * Plain plugins are previewed from source text only. Obfuscated MusicFree plugins
+     * build `module.exports` with a computed key and hide their manifest strings behind
+     * decoder calls, so text scanning cannot read them. Those are loaded once in the
+     * sandbox with network access disabled: the top level runs to produce the real
+     * manifest, but cannot reach the network before the user accepts the risk sheet.
+     */
+    private suspend fun readManifest(code: String): PluginManifest = try {
+        withContext(Dispatchers.Default) { PluginManifestReader.read(code) }
+    } catch (e: PluginException) {
+        if (e.type != PluginErrorType.LOAD) throw e
+        val runtime = PluginRuntime.load(code, "plugin.js", host.withNetwork(false))
+        try {
+            runtime.manifest
+        } finally {
+            runtime.close()
+        }
     }
 
     /**
