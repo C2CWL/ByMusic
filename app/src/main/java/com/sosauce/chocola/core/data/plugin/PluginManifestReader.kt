@@ -4,9 +4,8 @@ package com.sosauce.chocola.core.data.plugin
  * Reads a MusicFree-format plugin's exported fields from source text without evaluating it.
  *
  * Preview/import must not run plugin code before the user accepts the risk sheet. The
- * CommonJS body is never executed here: only the top-level `module.exports = { ... }`
- * object literal (or the same object assigned via `Object.assign(module.exports, { ... })`)
- * is scanned for string/array fields the UI needs. Methods and `require()` usage are
+ * CommonJS body is never executed here. Exported object literals can be assigned directly,
+ * passed to `Object.assign`, or referenced through a local variable. Methods and `require()` usage are
  * inferred from the source text so the import sheet can still list declared features;
  * the real method list is confirmed later when the plugin is loaded after install.
  */
@@ -16,10 +15,21 @@ internal object PluginManifestReader {
         """Object\.assign\s*\(\s*module\.exports\s*,\s*\{""",
         RegexOption.IGNORE_CASE
     )
-    private val MODULE_EXPORTS = Regex(
-        """(?:module\.exports|exports)\s*=\s*\{""",
+    private const val IDENTIFIER_START = """\p{L}\p{Nl}_$\u2118\u212E\u309B\u309C"""
+    private const val IDENTIFIER_PART = """$IDENTIFIER_START\p{Mn}\p{Mc}\p{Nd}\p{Pc}\u00B7\u0387\u1369-\u1371\u19DA\u200C\u200D"""
+    private val EXPORT_TARGET = Regex(
+        """(?<![$IDENTIFIER_PART.])(?:module\s*\[|(?:module\s*\.\s*)?exports(?![$IDENTIFIER_PART]))""",
         RegexOption.IGNORE_CASE
     )
+    private val EXPORT_ASSIGNMENT = Regex(
+        """\s*=\s*(\{|[$IDENTIFIER_START][$IDENTIFIER_PART]*)(?![$IDENTIFIER_PART])"""
+    )
+    private val IDENTIFIER_END = Regex("""[^\S\r\n]*(?:[,;})\]]|[\r\n]|\z)""")
+    private val NON_CODE = Regex(
+        """//[^\r\n]*|/\*[\s\S]*?\*/|'(?:\\[\s\S]|[^'\\])*+'|"(?:\\[\s\S]|[^"\\])*+"|`(?:\\[\s\S]|[^`\\])*+`"""
+    )
+    private val COMMENT_CHAR = Regex("[^\\r\\n]")
+    private val FIELD_END = Regex("""\s*[,}]""")
     private val REQUIRE = Regex("""require\s*\(\s*['"]([^'"]+)['"]\s*\)""")
 
     fun read(code: String): PluginManifest {
@@ -55,11 +65,43 @@ internal object PluginManifestReader {
     }
 
     private fun findExportsObject(code: String): String? {
-        // Both patterns end on the opening `{`; extractObjectLiteral needs that index.
-        val start = OBJECT_ASSIGN.find(code)?.range?.last
-            ?: MODULE_EXPORTS.find(code)?.range?.last
-            ?: return null
-        return extractObjectLiteral(code, start)
+        // Keep source offsets while hiding tokens that can contain lookalike assignments.
+        val syntax = maskNonCode(code)
+        OBJECT_ASSIGN.find(syntax)?.let { return extractObjectLiteral(code, it.range.last) }
+        for (target in EXPORT_TARGET.findAll(syntax)) {
+            val computed = syntax[target.range.last] == '['
+            val end = if (computed) {
+                closingBracket(syntax, target.range.last) ?: continue
+            } else target.range.last
+            val assignment = EXPORT_ASSIGNMENT.matchAt(syntax, end + 1) ?: continue
+            val value = assignment.groupValues[1]
+            if (value == "{") {
+                if (computed) continue
+                return extractObjectLiteral(code, assignment.range.last)
+            }
+            if (!IDENTIFIER_END.matchesAt(syntax, assignment.range.last + 1)) continue
+            val declaration = Regex(
+                """(?<![$IDENTIFIER_PART.])(?:var|let|const)\s+${Regex.escape(value)}\s*=\s*\{"""
+            ).find(syntax) ?: continue
+            return extractObjectLiteral(code, declaration.range.last)
+        }
+        return null
+    }
+
+    private fun maskNonCode(code: String): String = NON_CODE.replace(code) { match ->
+        if (match.value.startsWith('/')) match.value.replace(COMMENT_CHAR, " ")
+        else "#".repeat(match.value.length)
+    }
+
+    private fun closingBracket(syntax: String, openBracket: Int): Int? {
+        var depth = 1
+        for (i in openBracket + 1 until syntax.length) {
+            when (syntax[i]) {
+                '[' -> depth++
+                ']' -> if (--depth == 0) return i
+            }
+        }
+        return null
     }
 
     /** [openBraceIndex] points at the `{` that opens the object literal. */
@@ -120,11 +162,28 @@ internal object PluginManifestReader {
     }
 
     private fun stringField(obj: String, name: String): String? {
-        val match = Regex(
-            """(?:^|[,{\s])$name\s*:\s*(['"`])((?:\\.|(?!\1).)*)\1""",
-            setOf(RegexOption.MULTILINE)
-        ).find(obj) ?: return null
-        return unquote(match.groupValues[2], match.groupValues[1].single())
+        val syntax = maskNonCode(obj)
+        val fields = Regex("""(?:$name|'$name'|"$name")\s*:\s*(['"`])((?:\\[\s\S]|(?!\1)[\s\S])*+)\1""")
+        var cursor = 0
+        var depth = 0
+        for (match in fields.findAll(obj)) {
+            var start = match.range.first - 1
+            while (start >= 0 && syntax[start].isWhitespace()) start--
+            if (start < 0 || syntax[start] !in "{,") continue
+            while (cursor <= start) {
+                when (syntax[cursor++]) {
+                    '{', '[', '(' -> depth++
+                    '}', ']', ')' -> depth--
+                }
+            }
+            if (depth != 1) continue
+            if (!FIELD_END.matchesAt(syntax, match.range.last + 1)) continue
+            val quote = match.groupValues[1].single()
+            val value = match.groupValues[2]
+            if (quote == '`' && "\${" in value) continue
+            return unquote(value, quote)
+        }
+        return null
     }
 
     private fun stringArrayField(obj: String, name: String): List<String>? {

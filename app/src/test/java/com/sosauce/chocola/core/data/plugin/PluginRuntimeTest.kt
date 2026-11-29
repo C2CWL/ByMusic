@@ -65,6 +65,20 @@ class PluginRuntimeTest {
     }
 
     @Test
+    fun loadsComputedExportWithDynamicAxiosRequire() = withPlugin(
+        code = """
+            function decode(value) { return value; }
+            var axios = require(decode('axios'));
+            var plugin = { platform: 'qq', version: decode('1.9.27') };
+            module[decode('exports')] = plugin;
+        """.trimIndent()
+    ) { rt ->
+        assertEquals("qq", rt.manifest.platform)
+        assertEquals("1.9.27", rt.manifest.version)
+        assertTrue("axios" in rt.manifest.requiredModules)
+    }
+
+    @Test
     fun searchGoesThroughHostHttpWithParamsAndUserVariables() {
         val http = PluginTestSupport.FakeHttp()
         withPlugin(host = PluginTestSupport.host(http), vars = mapOf("token" to "abc")) { rt ->

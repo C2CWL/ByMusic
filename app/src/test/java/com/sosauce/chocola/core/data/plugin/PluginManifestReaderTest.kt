@@ -3,6 +3,7 @@ package com.sosauce.chocola.core.data.plugin
 import com.sosauce.chocola.core.data.plugin.PluginTestSupport.fictionalPlugin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,11 +46,44 @@ class PluginManifestReaderTest {
     }
 
     @Test
+    fun readsIdentifierExports() {
+        for (target in listOf("module.exports", "exports", "module['exports']", "module[\"exports\"]")) {
+            val manifest = PluginManifestReader.read(
+                """
+                // const plugin = { platform: '假声明' };
+                const plugin = { platform: '演示', description: `} {`, /* } */ version: '1.0' };
+                $target = plugin;
+                """.trimIndent()
+            )
+            assertEquals(target, "演示", manifest.platform)
+            assertEquals(target, "1.0", manifest.version)
+        }
+    }
+
+    @Test
+    fun readsComputedExportWithoutDecodingFields() {
+        val manifest = PluginManifestReader.read(
+            """
+            function decode(value) { return value; }
+            var plugin = { 'platform': 'qq', version: decode('1.9.27') };
+            module[decode(['exports', ']'][0])] = plugin;
+            """.trimIndent()
+        )
+        assertEquals("qq", manifest.platform)
+        assertNull(manifest.version)
+    }
+
+    @Test
     fun rejectsMissingPlatformAndNonObjectExport() {
         for (code in listOf(
             "module.exports = 42;",
             "module.exports = { version: '1' };",
             "module.exports = { platform: '本地' };",
+            "module.exports = missing;",
+            "const plugin = { platform: 'demo' }; module.exports = plugin.extra;",
+            "const plugin = { platform: 'd' + 'emo' }; module.exports = plugin;",
+            "const plugin = { nested: { platform: 'qq' } }; module.exports = plugin;",
+            "const plugin = { platform: 'demo' }; // module['exports'] = plugin;",
             ""
         )) {
             try {
