@@ -11,9 +11,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -23,6 +26,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
 import kotlin.random.Random
 
 /**
@@ -233,7 +237,9 @@ private object PortraitVinylTexture {
     }
 }
 
-/** The body and soft outer glow share the cover's rotation layer. */
+private val portraitVinylSparkles = vinylSparkles()
+
+/** The body, soft outer glow and sparkles share the cover's rotation layer. */
 internal fun Modifier.portraitVinyl(
     accent: Color,
     haloAlpha: () -> Float = { 1f },
@@ -261,6 +267,25 @@ internal fun Modifier.portraitVinyl(
     )
     val groove = lerp(tint, turntableLabelWhite, .52f)
     val grooveStroke = Stroke(.34.dp.toPx())
+    // Leave room beyond the record for the halo particles and their antialiased edges.
+    val sparkleSide = ceil(radius * 2f * 1.16f).toInt().coerceAtLeast(1)
+    val sparkleSize = Size(sparkleSide.toFloat(), sparkleSide.toFloat())
+    val sparkleTint = lerp(tint, turntableLabelWhite, .65f)
+    val sparkles = ImageBitmap(sparkleSide, sparkleSide)
+    CanvasDrawScope().draw(this, layoutDirection, Canvas(sparkles), sparkleSize) {
+        for (sparkle in portraitVinylSparkles) {
+            drawCircle(
+                color = sparkleTint,
+                radius = sparkle.radiusFraction * radius,
+                center = center + Offset(sparkle.x * radius, sparkle.y * radius),
+                alpha = sparkle.alpha,
+            )
+        }
+    }
+    val sparkleOrigin = Offset(
+        (size.width - sparkleSize.width) / 2f,
+        (size.height - sparkleSize.height) / 2f,
+    )
     onDrawBehind {
         val haloOpacity = haloAlpha()
         if (haloOpacity > 0f) drawCircle(halo, haloRadius, alpha = haloOpacity)
@@ -274,6 +299,7 @@ internal fun Modifier.portraitVinyl(
                 style = grooveStroke,
             )
         }
+        drawImage(sparkles, topLeft = sparkleOrigin)
     }
 }
 
