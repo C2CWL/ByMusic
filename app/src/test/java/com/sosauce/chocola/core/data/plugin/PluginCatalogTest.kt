@@ -33,9 +33,42 @@ class PluginCatalogTest {
     }
 
     @Test
+    fun readsRootArrayWithUrlAliasesAndStrings() {
+        val source = """
+            [
+                {"srcUrl":"https://example.org/src.js","name":"源"},
+                {"href":"https://example.org/href.js","version":"1"},
+                " https://example.org/direct.js ",
+                "http://example.org/insecure.js",
+                {"srcUrl":"https://192.168.1.2/private.js"},
+                {"href":"https://user@example.org/plugin.js"}
+            ]
+        """.trimIndent()
+        val catalog = requireNotNull(PluginCatalog.readOrNull(source, expectJson = false))
+        assertEquals(
+            listOf(
+                PluginCatalogEntry("https://example.org/src.js", "源", null),
+                PluginCatalogEntry("https://example.org/href.js", null, "1"),
+                PluginCatalogEntry("https://example.org/direct.js", null, null)
+            ),
+            catalog.entries
+        )
+        assertEquals(3, catalog.skippedCount)
+    }
+
+    @Test
     fun rejectsInvalidCatalogsWithoutTreatingThemAsScripts() {
-        for (source in listOf("", "{", "{}", "[]", """{"plugins":{}}""", """{"plugins":[]}""")) {
-            assertThrows(PluginCatalogException::class.java) { PluginCatalog.readOrNull(source, expectJson = true) }
+        for ((source, error) in listOf(
+            "{" to PluginCatalogError.INVALID_JSON,
+            "{}" to PluginCatalogError.MISSING_LIST,
+            """{"plugins":{}}""" to PluginCatalogError.MISSING_LIST,
+            "[]" to PluginCatalogError.NO_VALID_LINKS,
+            """{"plugins":[]}""" to PluginCatalogError.NO_VALID_LINKS
+        )) {
+            val exception = assertThrows(PluginCatalogException::class.java) {
+                PluginCatalog.readOrNull(source, expectJson = true)
+            }
+            assertEquals(error, exception.error)
         }
         assertThrows(PluginCatalogException::class.java) {
             PluginCatalog.readOrNull("""{"plugins":[{"url":"./plugin.js"}]}""", expectJson = false)

@@ -25,24 +25,27 @@ data class PluginCatalog(val entries: List<PluginCatalogEntry>, val skippedCount
                 if (!expectJson) return null
                 throw PluginCatalogException(PluginCatalogError.INVALID_JSON)
             }
-            val plugins = (parsed as? JsonObject)?.get("plugins") as? JsonArray
+            val plugins = parsed as? JsonArray ?: (parsed as? JsonObject)?.get("plugins") as? JsonArray
                 ?: throw PluginCatalogException(PluginCatalogError.MISSING_LIST)
             val entries = linkedMapOf<String, PluginCatalogEntry>()
             for (item in plugins) {
-                val plugin = item as? JsonObject ?: continue
-                val url = plugin.stringField("url") ?: continue
+                val plugin = item as? JsonObject
+                val url = (plugin?.stringField("url") ?: plugin?.stringField("srcUrl")
+                    ?: plugin?.stringField("href") ?: (item as? JsonPrimitive)?.nonBlankString()) ?: continue
                 if (!url.startsWith("https://", ignoreCase = true) ||
                     PluginHttpPolicy.check(PluginHttpRequest(url = url)) != null ||
                     URI(url).rawUserInfo != null
                 ) continue
-                entries.putIfAbsent(url, PluginCatalogEntry(url, plugin.stringField("name"), plugin.stringField("version")))
+                entries.putIfAbsent(url, PluginCatalogEntry(url, plugin?.stringField("name"), plugin?.stringField("version")))
             }
             if (entries.isEmpty()) throw PluginCatalogException(PluginCatalogError.NO_VALID_LINKS)
             return PluginCatalog(entries.values.toList(), plugins.size - entries.size)
         }
 
-        private fun JsonObject.stringField(key: String): String? = (get(key) as? JsonPrimitive)
-            ?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
+        private fun JsonObject.stringField(key: String): String? = (get(key) as? JsonPrimitive)?.nonBlankString()
+
+        private fun JsonPrimitive.nonBlankString(): String? =
+            takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
     }
 }
 
