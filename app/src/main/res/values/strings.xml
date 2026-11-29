@@ -94,6 +94,9 @@
     <string name="emoji">表情</string>
     <string name="look_and_feel">外观风格</string>
     <string name="look_and_feel_desc">音乐是你的，为何不自定义风格呢？</string>
+    <string name="expand_player_card">展开小卡片</string>
+    <string name="collapse_player_card">收起小卡片</string>
+    <string name="open_full_player">打开全屏播放页</string>
     <string name="now_playing">正在播放</string>
     <string name="library">音乐库</string>
     <string name="library_desc">管理所有曲目，像DJ一样！</string>

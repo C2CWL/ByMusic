@@ -12,6 +12,19 @@ import org.junit.Test
 
 class PlayerSheetStateTest {
     @Test
+    fun dockSwipesRespectCardStateAndKeepFloatingToolbarDismissal() {
+        val expand = PlayerExpandMath.DockSwipe.ExpandCard
+        val open = PlayerExpandMath.DockSwipe.OpenFull
+        val collapse = PlayerExpandMath.DockSwipe.CollapseCard
+        val dismiss = PlayerExpandMath.DockSwipe.DragToolbar
+        assertEquals(expand, PlayerExpandMath.dockSwipe(up = true, cardExpanded = false, canDragToolbar = false))
+        assertEquals(open, PlayerExpandMath.dockSwipe(up = true, cardExpanded = true, canDragToolbar = false))
+        assertEquals(collapse, PlayerExpandMath.dockSwipe(up = false, cardExpanded = true, canDragToolbar = true))
+        assertEquals(dismiss, PlayerExpandMath.dockSwipe(up = false, cardExpanded = false, canDragToolbar = true))
+        assertNull(PlayerExpandMath.dockSwipe(up = false, cardExpanded = false, canDragToolbar = false))
+    }
+
+    @Test
     fun newerRouteInstanceOwnsTheDockBeforeAndAfterItMeasures() {
         val registry = PlayerDockRegistry<String>(mutableMapOf())
         val outgoing = registry.newEntry("library")

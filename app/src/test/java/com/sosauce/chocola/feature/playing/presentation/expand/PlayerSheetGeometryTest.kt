@@ -12,6 +12,22 @@ class PlayerSheetGeometryTest {
     private val classic = SheetRect(30f, 158f, 330f, 458f)
 
     @Test
+    fun fullSheetCollapsesToTheSameDockAndArtworkItOpenedFrom() {
+        val cardDock = dock.copy(top = dock.bottom - 210f)
+        val cardArt = SheetRect(14f, 14f, 90f, 90f)
+        for ((start, artwork) in listOf(dock to thumb, cardDock to cardArt)) {
+            val opened = PlayerExpandMath.containerRect(1f, start, viewport)
+            assertEquals(viewport, opened)
+            val settled = PlayerExpandMath.containerRect(PlayerExpandMath.backProgress(1f, 1f), start, viewport)
+            assertEquals(start, settled)
+            assertEquals(
+                artwork.offset(start.left, start.top),
+                PlayerExpandMath.coverRect(0f, artwork, classic, settled, 0f)
+            )
+        }
+    }
+
+    @Test
     fun cardStartsAtMeasuredDockAndReachesRootEdgesIndependently() {
         val rootInWindow = viewport.offset(27f, 43f)
         val dockInWindow = dock.offset(27f, 43f)

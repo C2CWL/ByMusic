@@ -76,10 +76,10 @@ private fun LazyListScope.folderSection(
 ) {
     if (folders.isEmpty()) return
 
-    item(key = "${key}_label") {
+    item(key = "${key}_label", contentType = "settingsLabel") {
         SettingsGroupLabel(
             text = stringResource(title),
-            modifier = Modifier.animateItem()
+            modifier = Modifier
         ) {
             FilledTonalIconButton(
                 onClick = { onMove(folders.fastMap { it.path }) },
@@ -94,14 +94,15 @@ private fun LazyListScope.folderSection(
     }
     itemsIndexed(
         items = folders,
-        key = { _, folder -> "${key}_${folder.path}" }
+        key = { _, folder -> "${key}_${folder.path}" },
+        contentType = { _, _ -> "folder" }
     ) { index, folder ->
         SettingsItem(
             baseShape = settingsItemShape(
                 isFirst = index == 0,
                 isLast = index == folders.lastIndex
             ),
-            modifier = FolderItemModifier.animateItem()
+            modifier = FolderItemModifier
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

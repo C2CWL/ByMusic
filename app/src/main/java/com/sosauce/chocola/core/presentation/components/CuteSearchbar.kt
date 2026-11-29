@@ -82,14 +82,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.designsystem.SharedTransitionKeys
@@ -159,7 +163,9 @@ fun SharedTransitionScope.CuteSearchbar(
         toolbarDragY = (toolbarDragY + delta).coerceAtLeast(0f)
         dragDown(toolbarDragY)
     }
-    val sheetOwnsBack = LocalPlayerSheet.current?.ownsBack == true
+    val sheet = LocalPlayerSheet.current
+    val sheetOwnsBack = sheet?.ownsBack == true
+    val cardExpanded = sheet?.cardExpanded == true
 
     // force 24.dp when player isn't ready because controls won't be here
     val animatedRadius by animateDpAsState(
@@ -175,7 +181,7 @@ fun SharedTransitionScope.CuteSearchbar(
             .draggable(
                 state = toolbarDrag,
                 orientation = Orientation.Vertical,
-                enabled = musicState.isPlayerReady && !isInScreenSelectionMode && !sheetOwnsBack,
+                enabled = musicState.isPlayerReady && !isInScreenSelectionMode && !sheetOwnsBack && !cardExpanded,
                 onDragStarted = { toolbarDragY = 0f },
                 onDragStopped = { stopDragDown(toolbarDragY > 0f) }
             )
@@ -198,7 +204,7 @@ fun SharedTransitionScope.CuteSearchbar(
                 visible = musicState.isPlayerReady,
                 enter = fadeIn() + slideInVertically { it }
             ) {
-                val row = Modifier.fillMaxWidth().height(MiniPlayerDefaults.FLOATING_HEIGHT_DP.dp)
+                val row = Modifier.fillMaxWidth()
                 if (musicState.isPlayerReady && !isInScreenSelectionMode) {
                     PlayerDockPlaceholder(
                         modifier = row,
@@ -208,7 +214,7 @@ fun SharedTransitionScope.CuteSearchbar(
                         stopDragDown = stopDragDown
                     )
                 } else {
-                    Box(row)
+                    Box(row.height(MiniPlayerDefaults.FLOATING_HEIGHT_DP.dp))
                 }
             }
             // Bottom content
@@ -408,7 +414,8 @@ private data class ScreenCategory(
 internal fun Modifier.drawMusicPosition(
     position: () -> Float,
     trackDuration: () -> Long,
-    color: Color
+    color: Color,
+    thickness: Dp = Dp.Unspecified
 ): Modifier = this.drawWithCache {
     onDrawBehind {
         val duration = trackDuration()
@@ -418,9 +425,12 @@ internal fun Modifier.drawMusicPosition(
             (position() / duration.toFloat()).coerceIn(0f, 1f)
         }
         val drawWidth = size.width * fraction
+        val height = if (thickness.isSpecified) thickness.toPx() else size.height
+        val left = if (thickness.isSpecified && layoutDirection == LayoutDirection.Rtl) size.width - drawWidth else 0f
         drawRect(
             color = color,
-            size = Size(drawWidth, size.height)
+            topLeft = Offset(left, size.height - height),
+            size = Size(drawWidth, height)
         )
     }
 }

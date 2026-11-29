@@ -16,8 +16,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,8 +56,7 @@ import kotlin.math.ceil
  *
  * One instance per screen: the screen marks its scrolling content with
  * [glassBackdropSource] and provides the instance through [LocalGlassBackdrop];
- * the mini player (a sibling in the bottom bar slot, never inside the recorded
- * content) samples it with [liquidGlass].
+ * a separate surface samples it with [liquidGlass].
  */
 @Stable
 class GlassBackdrop internal constructor() {
@@ -75,14 +72,6 @@ class GlassBackdrop internal constructor() {
     /** Plain field on purpose: written while drawing, must not invalidate anything. */
     internal var recorded: Boolean = false
 
-    /**
-     * Scrolling and the player transition independently keep the last recording.
-     * Sampling resumes once both have finished.
-     */
-    internal var frozenForPlayer by mutableStateOf(false)
-    internal var frozenForScroll by mutableStateOf(false)
-    val frozen: Boolean get() = frozenForPlayer || frozenForScroll
-
     companion object {
         /** RenderEffect blur needs Android 12 (API 31). */
         val isSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -93,18 +82,6 @@ val LocalGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
 
 @Composable
 fun rememberGlassBackdrop(): GlassBackdrop = remember { GlassBackdrop() }
-
-@Composable
-internal fun FreezeGlassWhileScrolling(backdrop: GlassBackdrop, isScrolling: () -> Boolean) {
-    val readScrollState by rememberUpdatedState(isScrolling)
-    LaunchedEffect(backdrop) {
-        try {
-            snapshotFlow { readScrollState() }.collect { backdrop.frozenForScroll = it }
-        } finally {
-            backdrop.frozenForScroll = false
-        }
-    }
-}
 
 /**
  * Records the content this modifier wraps so a [liquidGlass] surface can blur it.
@@ -132,14 +109,9 @@ fun Modifier.glassBackdropSource(
     return this
         .onGloballyPositioned { backdrop.sourceOffset = it.positionInWindow() }
         .drawWithContent {
-            if (backdrop.frozen && backdrop.recorded) {
-                // Keep the last recording for the glass; draw the live content directly.
-                drawContent()
-            } else {
-                layer.record { this@drawWithContent.drawContent() }
-                backdrop.recorded = true
-                drawLayer(layer)
-            }
+            layer.record { this@drawWithContent.drawContent() }
+            backdrop.recorded = true
+            drawLayer(layer)
         }
 }
 

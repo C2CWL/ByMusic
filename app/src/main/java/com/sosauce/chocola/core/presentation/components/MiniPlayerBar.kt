@@ -1,5 +1,7 @@
 package com.sosauce.chocola.core.presentation.components
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,11 +29,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.R
-import com.sosauce.chocola.core.designsystem.components.LocalGlassBackdrop
+import com.sosauce.chocola.core.designsystem.components.CuteSlider
 import com.sosauce.chocola.core.designsystem.components.PlayPauseButton
 import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.player.PlayerActions
-import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.feature.playing.presentation.expand.LocalPlayerDockEntry
 import com.sosauce.chocola.feature.playing.presentation.expand.LocalPlayerSheet
 import com.sosauce.chocola.feature.playing.presentation.expand.PlayerDock
@@ -45,50 +46,99 @@ internal object MiniPlayerDefaults {
     const val GLASS_ART_DP = 48f
     const val FLOATING_ART_DP = 42f
     const val FLOATING_HEIGHT_DP = 54f
+    const val CARD_HEIGHT_DP = 210f
+    const val CARD_ART_DP = 76f
+    const val CARD_INSET_DP = 14f
 }
 
 @Composable
 internal fun MiniPlayerFace(
     musicState: MusicState,
     onHandlePlayerActions: (PlayerActions) -> Unit,
-    onNavigate: (Screen) -> Unit,
-    modifier: Modifier = Modifier
+    glass: Boolean
 ) {
-    val colors = MaterialTheme.colorScheme
     Row(
-        modifier = modifier.padding(horizontal = 8.dp),
+        modifier = Modifier.padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Spacer(Modifier.size(MiniPlayerDefaults.GLASS_ART_DP.dp))
+        Spacer(Modifier.size((if (glass) MiniPlayerDefaults.GLASS_ART_DP else MiniPlayerDefaults.FLOATING_ART_DP).dp))
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 12.dp)
-        ) {
-            Text(
-                text = musicState.track.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = musicState.track.artist,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        DockTrackText(musicState, Modifier.weight(1f).padding(horizontal = 12.dp))
 
         PlayPauseButton(
             isPlaying = musicState.isPlaying,
             onHandlePlayerActions = onHandlePlayerActions
         )
+    }
+}
 
-        IconButton(onClick = { onNavigate(Screen.Queue) }) {
-            Icon(painterResource(R.drawable.queue), stringResource(R.string.queue))
+@Composable
+private fun DockTrackText(musicState: MusicState, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier) {
+        Text(
+            text = musicState.track.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = musicState.track.artist,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+internal fun MiniPlayerCard(
+    musicState: MusicState,
+    onAction: (PlayerActions) -> Unit,
+    onQueue: () -> Unit,
+    onCollapse: () -> Unit
+) {
+    val inset = MiniPlayerDefaults.CARD_INSET_DP.dp
+    val artSize = MiniPlayerDefaults.CARD_ART_DP.dp
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(horizontal = inset).padding(top = inset)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.size(artSize))
+            DockTrackText(musicState, Modifier.weight(1f).padding(start = 12.dp))
+            IconButton(onClick = onCollapse, modifier = Modifier.align(Alignment.Top)) {
+                Icon(painterResource(R.drawable.arrow_down), stringResource(R.string.collapse_player_card))
+            }
+        }
+        CuteSlider(musicState, onAction, compact = true)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val favorite = musicState.track.isFavorite
+            val favoriteId = musicState.track.mediaId.toLongOrNull()
+            IconButton(
+                onClick = { favoriteId?.let { onAction(PlayerActions.ToggleFavorite(it)) } },
+                enabled = favoriteId != null
+            ) {
+                Icon(
+                    painterResource(if (favorite) R.drawable.favorite_filled else R.drawable.favorite),
+                    stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite),
+                    tint = if (favorite) colors.primary else colors.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = { onAction(PlayerActions.SeekToPreviousMusic) }) {
+                Icon(painterResource(R.drawable.skip_previous), stringResource(R.string.previous_song))
+            }
+            PlayPauseButton(isPlaying = musicState.isPlaying, onHandlePlayerActions = onAction)
+            IconButton(onClick = { onAction(PlayerActions.SeekToNextMusic) }) {
+                Icon(painterResource(R.drawable.skip_next), stringResource(R.string.next_song))
+            }
+            IconButton(onClick = onQueue) {
+                Icon(painterResource(R.drawable.queue), stringResource(R.string.queue))
+            }
         }
     }
 }
@@ -102,8 +152,7 @@ internal fun MiniPlayerBarHost(
     PlayerDockPlaceholder(
         modifier = modifier.fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            .navigationBarsPadding()
-            .height(MiniPlayerDefaults.HEIGHT_DP.dp),
+            .navigationBarsPadding(),
         glass = true,
         bottomCornerDp = MiniPlayerDefaults.CORNER_DP
     )
@@ -119,19 +168,22 @@ internal fun PlayerDockPlaceholder(
 ) {
     val sheet = LocalPlayerSheet.current
     val entry = LocalPlayerDockEntry.current
-    val backdrop = LocalGlassBackdrop.current
+    val collapsedHeight = (if (glass) MiniPlayerDefaults.HEIGHT_DP else MiniPlayerDefaults.FLOATING_HEIGHT_DP).dp
+    val targetHeight = if (sheet?.isCardExpanded(entry) == true) MiniPlayerDefaults.CARD_HEIGHT_DP.dp else collapsedHeight
+    val animatedHeight = animateDpAsState(targetHeight, label = "Player dock height")
+    val height = if (sheet?.reduceMotion == true) targetHeight else animatedHeight.value
     val measured = remember(entry) { mutableStateOf<SheetRect?>(null) }
     val register: (SheetRect) -> Unit = { bounds ->
         if (sheet != null && entry != null) {
-            sheet.register(entry, PlayerDock(bounds, glass, backdrop, bottomCornerDp, dragDown, stopDragDown))
+            sheet.register(entry, PlayerDock(bounds, glass, bottomCornerDp, dragDown, stopDragDown))
         }
     }
     DisposableEffect(sheet, entry) {
         onDispose { if (entry != null) sheet?.unregister(entry) }
     }
-    // Refresh style or backdrop even when the location itself did not change.
+    // Refresh style or callbacks even when the location itself did not change.
     SideEffect { measured.value?.let(register) }
-    Box(modifier.onGloballyPositioned { coordinates ->
+    Box(modifier.height(height).onGloballyPositioned { coordinates ->
         val origin = coordinates.localToWindow(Offset.Zero)
         if (origin.x.isFinite() && origin.y.isFinite() &&
             coordinates.size.width > 0 && coordinates.size.height > 0
