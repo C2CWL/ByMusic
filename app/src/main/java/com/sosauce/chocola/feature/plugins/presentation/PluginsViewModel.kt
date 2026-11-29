@@ -53,12 +53,15 @@ data class PluginsUiState(
     val checkingUpdate: Set<String> = emptySet(),
     val codeViewer: CodeViewerState? = null,
     val variablesEditor: VariablesEditorState? = null,
+    val renameEditor: RenameEditorState? = null,
     val confirmDelete: PluginEntry? = null
 )
 
 data class CodeViewerState(val title: String, val code: String)
 
 data class VariablesEditorState(val plugin: PluginEntry, val values: Map<String, String>)
+
+data class RenameEditorState(val plugin: PluginEntry, val value: String)
 
 sealed interface PluginsEvent {
     data class Message(val text: String) : PluginsEvent
@@ -219,7 +222,7 @@ class PluginsViewModel(
         ui.update { it.copy(confirmDelete = null) }
         viewModelScope.launch {
             manager.delete(entry.id)
-            eventChannel.send(PluginsEvent.Message("已删除：${entry.manifest.platform}"))
+            eventChannel.send(PluginsEvent.Message("已删除：${entry.displayName}"))
         }
     }
 
@@ -255,12 +258,37 @@ class PluginsViewModel(
             } else {
                 // Long files are cut for display only.
                 val shown = if (code.length > MAX_CODE_CHARS) code.take(MAX_CODE_CHARS) + "\n\n……（只显示前 ${MAX_CODE_CHARS / 1000}K 字）" else code
-                ui.update { it.copy(codeViewer = CodeViewerState(entry.manifest.platform, shown)) }
+                ui.update { it.copy(codeViewer = CodeViewerState(entry.displayName, shown)) }
             }
         }
     }
 
     fun closeCode() = ui.update { it.copy(codeViewer = null) }
+
+    fun editName(entry: PluginEntry) = ui.update {
+        it.copy(renameEditor = RenameEditorState(entry, entry.displayName))
+    }
+
+    fun setRenameValue(value: String) = ui.update { s ->
+        s.renameEditor?.let { s.copy(renameEditor = it.copy(value = value)) } ?: s
+    }
+
+    fun closeRename() = ui.update { it.copy(renameEditor = null) }
+
+    fun saveRename() {
+        val editor = ui.value.renameEditor ?: return
+        ui.update { it.copy(renameEditor = null) }
+        viewModelScope.launch {
+            try {
+                manager.setCustomName(editor.plugin.id, editor.value)
+                eventChannel.send(PluginsEvent.Message("已重命名"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                eventChannel.send(PluginsEvent.Message(e.message ?: "保存失败"))
+            }
+        }
+    }
 
     fun editVariables(entry: PluginEntry) = ui.update {
         it.copy(variablesEditor = VariablesEditorState(entry, entry.plugin.userVariables))

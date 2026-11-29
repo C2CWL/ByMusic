@@ -119,22 +119,12 @@ private fun DrawerRow(
     icon: Int,
     accent: Color,
     selected: Boolean? = null,
-    featured: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val highlighted = selected == true || featured
     val shape = RoundedCornerShape(12.dp)
-    val background = when {
-        featured -> colors.primaryContainer
-        selected == true -> colors.secondaryContainer
-        else -> Color.Transparent
-    }
-    val textColor = when {
-        featured -> colors.onPrimaryContainer
-        selected == true -> colors.onSecondaryContainer
-        else -> colors.onSurface
-    }
+    val background = if (selected == true) colors.secondaryContainer else Color.Transparent
+    val textColor = if (selected == true) colors.onSecondaryContainer else colors.onSurface
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -151,7 +141,7 @@ private fun DrawerRow(
             modifier = Modifier
                 .size(32.dp)
                 .background(
-                    color = if (featured) colors.primary else accent.copy(alpha = 0.14f),
+                    color = accent.copy(alpha = 0.14f),
                     shape = RoundedCornerShape(9.dp),
                 ),
             contentAlignment = Alignment.Center,
@@ -160,14 +150,14 @@ private fun DrawerRow(
                 painter = painterResource(icon),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = if (featured) colors.onPrimary else accent,
+                tint = accent,
             )
         }
         Text(
             text = stringResource(label),
             color = textColor,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (highlighted) FontWeight.SemiBold else null,
+            fontWeight = null,
         )
     }
 }
@@ -280,7 +270,7 @@ fun LibraryDrawerSheet(
                 }
             }
             DrawerCard(cardColor) {
-                DrawerRow(R.string.online_music, R.drawable.cloud, colors.primary, featured = true) {
+                DrawerRow(R.string.online_music, R.drawable.cloud, colors.primary) {
                     open(Screen.Online)
                 }
                 DrawerRow(R.string.drawer_scan_music, R.drawable.library, colors.secondary) {

@@ -113,5 +113,9 @@ data class InstalledPlugin(
     val sourceUrl: String? = null,
     val enabled: Boolean = true,
     val installedAtMs: Long = 0,
-    val userVariables: Map<String, String> = emptyMap()
-)
+    val userVariables: Map<String, String> = emptyMap(),
+    /** Name chosen by the user; null means the plugin's own `platform` name. */
+    val customName: String? = null
+) {
+    val displayName: String get() = customName?.takeIf { it.isNotBlank() } ?: manifest.platform
+}
