@@ -1,6 +1,7 @@
 package com.sosauce.chocola.feature.playing.presentation.expand
 
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
@@ -21,7 +22,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
-import com.sosauce.chocola.core.designsystem.components.GlassBackdrop
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +33,6 @@ import kotlinx.coroutines.launch
 internal data class PlayerDock(
     val bounds: SheetRect,
     val glass: Boolean,
-    val backdrop: GlassBackdrop?,
     val bottomCornerDp: Float,
     val dragDown: ((Float) -> Unit)?,
     val stopDragDown: ((Boolean) -> Unit)?
@@ -69,6 +68,15 @@ internal class PlayerSheetState(private val scope: CoroutineScope) {
         private set
     var ownsBack by mutableStateOf(false)
         private set
+    var cardExpanded by mutableStateOf(false)
+        private set
+
+    fun isCardExpanded(entry: PlayerDockEntry?) = entry != null && entry == activeEntry && cardExpanded
+
+    fun expandDockCard(expanded: Boolean) {
+        if (settled == 0f && !ownsBack) cardExpanded = expanded
+    }
+
     var dragging by mutableStateOf(false)
         private set
     private var backGesture: Any? = null
@@ -141,6 +149,7 @@ internal class PlayerSheetState(private val scope: CoroutineScope) {
 
     private fun reset() {
         canOpen = false
+        cardExpanded = false
         pendingOpen = false
         queuedNavigation = null
         backGesture = null
@@ -237,6 +246,7 @@ internal class PlayerSheetState(private val scope: CoroutineScope) {
 
     @Composable
     fun HandleBack(enabled: Boolean) {
+        BackHandler(enabled = enabled && cardExpanded && !ownsBack) { expandDockCard(false) }
         PredictiveBackHandler(enabled = enabled && ownsBack) { events ->
             if (lyricsVisible) {
                 events.collect {}

@@ -50,11 +50,7 @@ import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import com.sosauce.chocola.core.designsystem.components.LocalGlassBackdrop
-import com.sosauce.chocola.core.designsystem.components.glassBackdropSource
-import com.sosauce.chocola.core.designsystem.components.rememberGlassBackdrop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -81,7 +77,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.await
 import com.sosauce.chocola.core.designsystem.components.ListArtwork
-import com.sosauce.chocola.core.designsystem.components.FreezeGlassWhileScrolling
 import com.sosauce.chocola.feature.playing.presentation.expand.LocalPlayerSheet
 import com.sosauce.chocola.core.data.plugin.MusicFreeChart
 import com.sosauce.chocola.R
@@ -97,7 +92,9 @@ import com.sosauce.chocola.feature.recognition.domain.RecognitionPluginInfo
 import com.sosauce.chocola.feature.recognition.presentation.RecognitionEntryButton
 import com.sosauce.chocola.feature.recognition.presentation.RecognitionEntrySection
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -154,11 +151,7 @@ fun SharedTransitionScope.OnlineMusicScreen(
             onSearch()
         }
     }
-    // Liquid-glass mini player samples the result list scrolling under it.
-    val glassBackdrop = rememberGlassBackdrop()
-    FreezeGlassWhileScrolling(glassBackdrop) { listState.isScrollInProgress }
     val layoutDirection = LocalLayoutDirection.current
-    CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
         Scaffold(
             containerColor = colors.surfaceContainerLow,
             topBar = {
@@ -206,7 +199,6 @@ fun SharedTransitionScope.OnlineMusicScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .glassBackdropSource(glassBackdrop, baseColor = colors.surfaceContainerLow)
                     .padding(
                         top = padding.calculateTopPadding(),
                         start = padding.calculateStartPadding(layoutDirection),
@@ -324,7 +316,6 @@ fun SharedTransitionScope.OnlineMusicScreen(
                     )
                 }
             }
-        }
         }
 }
 
@@ -622,20 +613,31 @@ private fun TrackDownloadButton(track: CuteTrack, id: OnlineMediaId, onlineLyric
     val active = enqueuing || work.any { !it.state.isFinished }
     // WorkManager keeps SUCCEEDED after the file is deleted. Only treat it as saved
     // when the URI written by the worker can still be opened.
-    val saved = work.any { info ->
-        info.state == WorkInfo.State.SUCCEEDED && savedUriStillExists(context, info)
+    val savedUris = remember(work) {
+        work.filter { it.state == WorkInfo.State.SUCCEEDED }
+            .mapNotNull { it.outputData.getString(OnlineDownloadWorker.KEY_SAVED_URI) }
     }
+    var saved by remember(context, id, savedUris) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(context, id, savedUris) {
+        if (savedUris.isNotEmpty()) {
+            saved = withContext(Dispatchers.IO) {
+                savedUris.any { savedUriStillExists(context, it) }
+            }
+        }
+    }
+    val isSaved = saved == true
+    val checkingSaved = saved == null && savedUris.isNotEmpty()
     val failed = work.any { it.state == WorkInfo.State.FAILED }
 
     var selectedTier by remember(id) { mutableStateOf<QualityTier?>(null) }
     var qualityMenuExpanded by remember(id) { mutableStateOf(false) }
     val label = when {
         active -> R.string.online_download_active
-        saved -> R.string.online_download_saved
+        isSaved -> R.string.online_download_saved
         failed -> R.string.online_download_retry
         else -> R.string.online_download_action
     }
-    if (failed && !active && !saved) {
+    if (failed && !active && !isSaved && !checkingSaved) {
         val error = work.firstOrNull { it.state == WorkInfo.State.FAILED }
             ?.outputData?.getString(OnlineDownloadWorker.KEY_ERROR)
         Text(
@@ -651,7 +653,7 @@ private fun TrackDownloadButton(track: CuteTrack, id: OnlineMediaId, onlineLyric
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(
             onClick = { qualityMenuExpanded = true },
-            enabled = !active && !saved
+            enabled = !active && !isSaved && !checkingSaved
         ) {
             Text(
                 stringResource(
@@ -677,7 +679,7 @@ private fun TrackDownloadButton(track: CuteTrack, id: OnlineMediaId, onlineLyric
             }
         }
         IconButton(
-            enabled = !active && !saved,
+            enabled = !active && !isSaved && !checkingSaved,
             onClick = {
                 enqueuing = true
                 scope.launch {
@@ -710,17 +712,16 @@ private fun TrackDownloadButton(track: CuteTrack, id: OnlineMediaId, onlineLyric
                 )
             } else {
                 Icon(
-                    painter = painterResource(if (saved) R.drawable.check_circle else R.drawable.down),
+                    painter = painterResource(if (isSaved) R.drawable.check_circle else R.drawable.down),
                     contentDescription = stringResource(label),
-                    tint = if (failed && !saved) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (failed && !isSaved) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
     }
 }
 
-private fun savedUriStillExists(context: Context, info: WorkInfo): Boolean {
-    val raw = info.outputData.getString(OnlineDownloadWorker.KEY_SAVED_URI) ?: return false
+private fun savedUriStillExists(context: Context, raw: String): Boolean {
     val uri = runCatching { Uri.parse(raw) }.getOrNull()?.takeUnless { it == Uri.EMPTY } ?: return false
     return runCatching {
         context.contentResolver.openFileDescriptor(uri, "r")?.use { true } == true

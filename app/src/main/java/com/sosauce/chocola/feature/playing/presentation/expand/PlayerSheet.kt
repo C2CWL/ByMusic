@@ -3,16 +3,9 @@
 package com.sosauce.chocola.feature.playing.presentation.expand
 
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -24,15 +17,9 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
@@ -42,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -98,10 +86,9 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.sosauce.chocola.R
-import com.sosauce.chocola.core.designsystem.components.PlayPauseButton
-import com.sosauce.chocola.core.designsystem.components.liquidGlass
 import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.player.PlayerActions
+import com.sosauce.chocola.core.presentation.components.MiniPlayerCard
 import com.sosauce.chocola.core.presentation.components.MiniPlayerDefaults
 import com.sosauce.chocola.core.presentation.components.MiniPlayerFace
 import com.sosauce.chocola.core.presentation.components.drawMusicPosition
@@ -109,6 +96,7 @@ import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.core.presentation.preferences.rememberArtLyrics
 import com.sosauce.chocola.core.presentation.preferences.rememberCarousel
 import com.sosauce.chocola.core.presentation.preferences.rememberIsLandscape
+import com.sosauce.chocola.core.presentation.preferences.rememberLightweightGlass
 import com.sosauce.chocola.core.presentation.preferences.rememberUseTurntable
 import com.sosauce.chocola.feature.lyrics.presentation.LyricsList
 import com.sosauce.chocola.feature.playing.presentation.NowPlaying
@@ -126,6 +114,7 @@ import com.sosauce.chocola.feature.playing.presentation.components.TURNTABLE_COL
 import com.sosauce.chocola.feature.playing.presentation.components.playerTurntableThemeState
 import com.sosauce.chocola.feature.playing.presentation.components.rememberPlayerArtworkSeed
 import com.sosauce.chocola.feature.playing.presentation.components.turntableBackdrop
+import com.sosauce.chocola.feature.playing.presentation.expand.PlayerExpandMath.DockSwipe
 import com.sosauce.chocola.feature.playing.presentation.expand.PlayerExpandMath.smoothstep
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -261,21 +250,28 @@ internal fun PlayerSheet(
             label = "Player artwork tint"
         )
         val pixelsPerDp = density.density
+        val collapsedHeight = (if (glass) MiniPlayerDefaults.HEIGHT_DP else MiniPlayerDefaults.FLOATING_HEIGHT_DP).dp
+        val cardHeight = MiniPlayerDefaults.CARD_HEIGHT_DP.dp
+        val collapsedHeightPx = with(density) { collapsedHeight.roundToPx() }
+        val cardHeightPx = with(density) { cardHeight.roundToPx() }
+        val cardFraction = PlayerExpandMath.dockCardFraction(
+            dockRect.height, collapsedHeightPx.toFloat(), cardHeightPx.toFloat()
+        )
         val startArtSize = with(density) {
             (if (glass) MiniPlayerDefaults.GLASS_ART_DP else MiniPlayerDefaults.FLOATING_ART_DP).dp.roundToPx().toFloat()
         }
-        val startArtInset = with(density) {
-            // Floating thumbnail: the row includes 6dp of vertical padding on each side.
-            8.dp.roundToPx().toFloat()
-        }
-        val startArtLeft = if (rtl) dockRect.width - startArtInset - startArtSize else startArtInset
-        val startArtTop = if (glass) {
-            ((dockRect.height - startArtSize) / 2f).roundToInt().toFloat()
-        } else {
-            with(density) { 6.dp.roundToPx().toFloat() }
-        }
-        val miniArt = remember(startArtLeft, startArtTop, startArtSize) {
-            SheetRect(startArtLeft, startArtTop, startArtLeft + startArtSize, startArtTop + startArtSize)
+        val cardArtSize = with(density) { MiniPlayerDefaults.CARD_ART_DP.dp.roundToPx().toFloat() }
+        val cardInset = with(density) { MiniPlayerDefaults.CARD_INSET_DP.dp.roundToPx().toFloat() }
+        val artSize = PlayerExpandMath.lerp(startArtSize, cardArtSize, cardFraction)
+        val inset = PlayerExpandMath.lerp(with(density) { 8.dp.roundToPx().toFloat() }, cardInset, cardFraction)
+        val startArtLeft = if (rtl) dockRect.width - inset - artSize else inset
+        val startArtTop = PlayerExpandMath.lerp(
+            ((collapsedHeightPx - startArtSize) / 2f).roundToInt().toFloat(),
+            cardInset,
+            cardFraction
+        )
+        val miniArt = remember(startArtLeft, startArtTop, artSize) {
+            SheetRect(startArtLeft, startArtTop, startArtLeft + artSize, startArtTop + artSize)
         }
         val label = remember(fullArt, miniArt, dockRect, vinyl, rtl, portraitVinyl) {
             when {
@@ -315,14 +311,11 @@ internal fun PlayerSheet(
         }
 
         val travel = PlayerExpandMath.travelPx(dockRect.top, viewport.top)
-        val openAction = stringResource(R.string.now_playing)
+        val dockActionLabel = stringResource(if (state.cardExpanded) R.string.open_full_player else R.string.expand_player_card)
         val goTo: (Screen) -> Unit = { state.navigate(it, onNavigate) }
-        val glassCovered by remember(state) { derivedStateOf { state.progress >= .25f } }
-        val backdrop = dock.backdrop
-        DisposableEffect(backdrop, glassCovered) {
-            backdrop?.frozenForPlayer = glassCovered
-            onDispose { backdrop?.frozenForPlayer = false }
-        }
+        val lightweightGlass by rememberLightweightGlass()
+        val dockOpacity = if (lightweightGlass) .87f else .95f
+        val cardReady = cardFraction >= .99f
 
         Box(
             Modifier
@@ -332,47 +325,24 @@ internal fun PlayerSheet(
                     shape = SheetOutline(
                         surface,
                         PlayerExpandMath.corner(g, topCorner).dp.toPx(),
-                        PlayerExpandMath.corner(g, dock.bottomCornerDp).dp.toPx()
+                        PlayerExpandMath.corner(g, PlayerExpandMath.lerp(dock.bottomCornerDp, topCorner, cardFraction)).dp.toPx()
                     )
-                    shadowElevation = if (glass) MiniPlayerDefaults.ELEVATION_DP.dp.toPx() * PlayerExpandMath.shadowAlpha(g) else 0f
+                    shadowElevation = MiniPlayerDefaults.ELEVATION_DP.dp.toPx() *
+                        (if (glass) 1f else cardFraction) * PlayerExpandMath.shadowAlpha(g)
                     ambientShadowColor = scrim.copy(alpha = .12f)
                     spotShadowColor = scrim.copy(alpha = .20f)
                     clip = true
                 }
-                .sheetDrag(state, entry, travel, fullArt, dock)
+                .sheetDrag(state, entry, travel, fullArt, dock, cardReady)
                 .then(if (portraitVinyl && fullInteractive && fullArt != null) {
                     Modifier.vinylTrackSwipe(fullArt, rtl, onHandlePlayerActions)
                 } else Modifier),
             contentAlignment = AbsoluteAlignment.TopLeft
         ) {
             val dockWidth = dockRect.width.roundToInt()
-            val dockHeight = dockRect.height.roundToInt()
-            val floatingColor = colors.surfaceContainer
-            val floatingPositionColor = colors.surfaceContainerHigh
-            if (glass) {
-                val shape = remember { RoundedCornerShape(MiniPlayerDefaults.CORNER_DP.dp) }
-                Box(Modifier
-                    .fixedSlot(dockWidth, dockHeight)
-                    .layout { measurable, constraints ->
-                        val glassLayer = measurable.measure(constraints)
-                        layout(glassLayer.width, glassLayer.height) {
-                            glassLayer.place(surface.left.roundToInt(), surface.top.roundToInt())
-                        }
-                    }
-                    .graphicsLayer {
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        scaleX = surface.width / size.width.coerceAtLeast(1f)
-                        scaleY = surface.height / size.height.coerceAtLeast(1f)
-                    }
-                    .drawWithContent {
-                        if (PlayerExpandMath.tintAlpha(state.progress) < 1f) drawContent()
-                    }
-                    .liquidGlass(shape, backdrop = backdrop))
-            }
             Box(Modifier.fillMaxSize().drawBehind {
                 val tint = PlayerExpandMath.tintAlpha(state.progress)
-                if (!glass) drawRect(floatingColor)
-                if (tint > 0f) drawRect(artTint.value, alpha = tint)
+                drawRect(artTint.value, alpha = PlayerExpandMath.lerp(dockOpacity, 1f, tint))
             })
 
             val fullPlayer: @Composable () -> Unit = {
@@ -452,29 +422,62 @@ internal fun PlayerSheet(
             }
             if (vinyl) TurntableColors(turntableTheme, fullPlayer) else fullPlayer()
 
-            Box(
-                Modifier.fixedSlot(dockWidth, dockHeight)
-                    .graphicsLayer {
-                        val fade = PlayerExpandMath.miniFaceAlpha(state.progress)
-                        alpha = fade
-                        translationX = surface.left
-                        translationY = surface.top - 6.dp.toPx() * (1f - fade)
+            val showDockFace by remember(state) {
+                derivedStateOf { PlayerExpandMath.miniFaceAlpha(state.progress) > 0f }
+            }
+            if (showDockFace) {
+                val barAlpha = 1f - smoothstep(0f, .6f, cardFraction)
+                val cardAlpha = smoothstep(.2f, .95f, cardFraction)
+                val barReady = !state.cardExpanded && cardFraction == 0f
+                val cardInteractive = state.cardExpanded && cardReady
+                for (cardFace in listOf(false, true)) {
+                    val faceAlpha = if (cardFace) cardAlpha else barAlpha
+                    if (faceAlpha == 0f) continue
+                    val interactive = miniInteractive && (if (cardFace) cardInteractive else barReady)
+                    key(cardFace) {
+                        Box(
+                            Modifier.fixedSlot(dockWidth, if (cardFace) cardHeightPx else collapsedHeightPx)
+                                .graphicsLayer {
+                                    val fade = PlayerExpandMath.miniFaceAlpha(state.progress)
+                                    alpha = fade * faceAlpha
+                                    translationX = surface.left
+                                    val dockOffset = if (cardFace) {
+                                        -8.dp.toPx() * (1f - cardAlpha)
+                                    } else {
+                                        (dockRect.height - collapsedHeightPx) * .35f
+                                    }
+                                    translationY = surface.top + dockOffset - 6.dp.toPx() * (1f - fade)
+                                }
+                                .sheetSemantics(interactive)
+                                .then(if (interactive) {
+                                    Modifier.focusRequester(miniFocus).clickable(onClickLabel = dockActionLabel) {
+                                        if (cardFace) state.open() else state.expandDockCard(true)
+                                    }
+                                } else Modifier)
+                                .then(if (cardFace) Modifier else Modifier.drawMusicPosition(
+                                    position = { musicState.position.toFloat() },
+                                    trackDuration = { musicState.duration },
+                                    color = colors.primary.copy(alpha = .65f),
+                                    thickness = 2.dp
+                                )),
+                            contentAlignment = if (cardFace) Alignment.TopCenter else Alignment.Center
+                        ) {
+                            if (cardFace) {
+                                MiniPlayerCard(
+                                    musicState = musicState,
+                                    onAction = onHandlePlayerActions,
+                                    onQueue = { goTo(Screen.Queue) },
+                                    onCollapse = { state.expandDockCard(false) }
+                                )
+                            } else {
+                                MiniPlayerFace(musicState, onHandlePlayerActions, glass)
+                            }
+                        }
                     }
-                    .sheetSemantics(miniInteractive)
-                    .then(if (miniInteractive) {
-                        Modifier.focusRequester(miniFocus).clickable(onClickLabel = openAction, onClick = state::open)
-                    } else Modifier)
-                    .then(if (glass) Modifier else Modifier.drawMusicPosition(
-                        position = { musicState.position.toFloat() },
-                        trackDuration = { musicState.duration },
-                        color = floatingPositionColor
-                    )),
-                contentAlignment = Alignment.Center
-            ) {
-                if (glass) {
-                    MiniPlayerFace(musicState, onHandlePlayerActions, goTo)
-                } else {
-                    FloatingPlayerFace(musicState, onHandlePlayerActions)
+                }
+                if (miniInteractive && !barReady && !cardInteractive) {
+                    // Both faces can be visible while resizing. Keep their controls out of the gesture.
+                    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = {}) })
                 }
             }
 
@@ -517,29 +520,6 @@ internal fun PlayerSheet(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun FloatingPlayerFace(musicState: MusicState, onAction: (PlayerActions) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.padding(start = 8.dp).size(MiniPlayerDefaults.FLOATING_ART_DP.dp))
-        AnimatedContent(
-            targetState = musicState.track.title,
-            transitionSpec = {
-                slideInHorizontally { it } + fadeIn() togetherWith slideOutHorizontally { -it } + fadeOut()
-            },
-            modifier = Modifier.padding(start = 12.dp).weight(1f)
-        ) {
-            Text(it, Modifier.basicMarquee())
-        }
-        IconButton(onClick = { onAction(PlayerActions.SeekToPreviousMusic) }, shapes = IconButtonDefaults.shapes()) {
-            Icon(painterResource(R.drawable.skip_previous), stringResource(R.string.previous_song))
-        }
-        PlayPauseButton(isPlaying = musicState.isPlaying, onHandlePlayerActions = onAction)
-        IconButton(onClick = { onAction(PlayerActions.SeekToNextMusic) }, shapes = IconButtonDefaults.shapes()) {
-            Icon(painterResource(R.drawable.skip_next), stringResource(R.string.next_song))
         }
     }
 }
@@ -593,14 +573,16 @@ private fun Modifier.sheetDrag(
     entry: PlayerDockEntry?,
     travel: Float,
     fullArt: SheetRect?,
-    dock: PlayerDock
+    dock: PlayerDock,
+    cardReady: Boolean
 ): Modifier {
     val currentDock by rememberUpdatedState(dock)
+    val currentCardReady by rememberUpdatedState(cardReady)
     return pointerInput(state, entry, travel, fullArt) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
             if (!state.canStartGesture()) return@awaitEachGesture
-            val atDock = state.progress == 0f
+            val atDock = state.settled == 0f && !state.ownsBack
             val atFull = state.progress == 1f
             if (atFull && fullArt != null) {
                 val margin = 24.dp.toPx()
@@ -611,25 +593,32 @@ private fun Modifier.sheetDrag(
 
             var start: Float? = null
             var displacement = 0f
-            var stoppingPlayback = false
+            var dockSwipe: DockSwipe? = null
             var dragDock: PlayerDock? = null
             val tracker = VelocityTracker()
             tracker.addPosition(down.uptimeMillis, down.position)
             val change = awaitVerticalTouchSlopOrCancellation(down.id) { event, overSlop ->
                 // The sheet's clip scopes hit testing. Children see Main pass first.
                 val movement = event.position - down.position
-                if (abs(movement.x) > abs(movement.y) ||
-                    atFull && overSlop < 0f ||
-                    atDock && overSlop > 0f && currentDock.dragDown == null
-                ) {
+                if (abs(movement.x) > abs(movement.y) || atFull && overSlop < 0f) {
                     return@awaitVerticalTouchSlopOrCancellation
                 }
-                stoppingPlayback = atDock && overSlop > 0f && currentDock.dragDown != null
-                if (stoppingPlayback) dragDock = currentDock
-                if (!stoppingPlayback) start = state.beginDrag()
-                if (stoppingPlayback || start != null) {
+                if (atDock) {
+                    dockSwipe = PlayerExpandMath.dockSwipe(
+                        up = overSlop < 0f,
+                        cardExpanded = state.cardExpanded,
+                        canDragToolbar = currentDock.dragDown != null
+                    )
+                    if (dockSwipe == null || dockSwipe == DockSwipe.OpenFull && !currentCardReady) {
+                        return@awaitVerticalTouchSlopOrCancellation
+                    }
+                    if (dockSwipe == DockSwipe.DragToolbar) dragDock = currentDock
+                } else {
+                    start = state.beginDrag()
+                }
+                if (dockSwipe != null || start != null) {
                     displacement = overSlop
-                    if (stoppingPlayback) dragDock?.dragDown?.invoke(displacement)
+                    dragDock?.dragDown?.invoke(displacement)
                     event.consume()
                     tracker.addPosition(event.uptimeMillis, event.position)
                 }
@@ -650,16 +639,24 @@ private fun Modifier.sheetDrag(
                         break
                     }
                     displacement += event.position.y - event.previousPosition.y
-                    if (stoppingPlayback) dragDock?.dragDown?.invoke(displacement)
-                    else state.dragTo(projectedProgress())
+                    dragDock?.dragDown?.invoke(displacement)
+                    if (dragStart != null) state.dragTo(projectedProgress())
                     event.consume()
                 }
-                if (!stoppingPlayback && completed && dragStart != null) {
-                    state.endDrag(projectedProgress(), tracker.calculateVelocity().y, travel, atFull)
+                if (completed) {
+                    when (dockSwipe) {
+                        DockSwipe.ExpandCard -> if (displacement < 0f) state.expandDockCard(true)
+                        DockSwipe.OpenFull -> if (displacement < 0f) state.open()
+                        DockSwipe.CollapseCard -> if (displacement > 0f) state.expandDockCard(false)
+                        DockSwipe.DragToolbar -> Unit
+                        null -> if (dragStart != null) {
+                            state.endDrag(projectedProgress(), tracker.calculateVelocity().y, travel, atFull)
+                        }
+                    }
                 }
             } finally {
-                if (stoppingPlayback) dragDock?.stopDragDown?.invoke(completed && displacement > 0f)
-                else state.cancelDrag()
+                dragDock?.stopDragDown?.invoke(completed && displacement > 0f)
+                if (dragStart != null) state.cancelDrag()
             }
         }
     }

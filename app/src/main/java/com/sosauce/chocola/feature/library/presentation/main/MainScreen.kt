@@ -25,11 +25,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import com.sosauce.chocola.core.designsystem.components.LocalGlassBackdrop
-import com.sosauce.chocola.core.designsystem.components.glassBackdropSource
-import com.sosauce.chocola.core.designsystem.components.FreezeGlassWhileScrolling
-import com.sosauce.chocola.core.designsystem.components.rememberGlassBackdrop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -147,10 +142,6 @@ fun SharedTransitionScope.MainScreen(
             )
         }
     ) {
-    // Liquid-glass mini player samples this screen's list (bottom bar is not recorded).
-    val glassBackdrop = rememberGlassBackdrop()
-    FreezeGlassWhileScrolling(glassBackdrop) { lazyState.isScrollInProgress }
-    CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
@@ -202,7 +193,6 @@ fun SharedTransitionScope.MainScreen(
         Box(
             Modifier
                 .fillMaxSize()
-                .glassBackdropSource(glassBackdrop, baseColor = MaterialTheme.colorScheme.background)
         ) {
             if (background.startsWith("content://")) {
                 coil3.compose.AsyncImage(
@@ -227,7 +217,6 @@ fun SharedTransitionScope.MainScreen(
                 )
             }
         }
-    }
     }
     }
 }

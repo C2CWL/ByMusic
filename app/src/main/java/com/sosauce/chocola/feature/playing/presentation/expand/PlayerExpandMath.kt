@@ -33,6 +33,18 @@ internal object PlayerExpandMath {
         // Move the peak speed modestly earlier while keeping both endpoint slopes at zero.
         return smoothstep(0f, 1f, t + .6f * t * (1f - t))
     }
+    fun dockCardFraction(height: Float, collapsedHeight: Float, expandedHeight: Float): Float =
+        ((height - collapsedHeight) / (expandedHeight - collapsedHeight)).coerceIn(0f, 1f)
+
+    enum class DockSwipe { ExpandCard, OpenFull, CollapseCard, DragToolbar }
+
+    fun dockSwipe(up: Boolean, cardExpanded: Boolean, canDragToolbar: Boolean): DockSwipe? = when {
+        up -> if (cardExpanded) DockSwipe.OpenFull else DockSwipe.ExpandCard
+        cardExpanded -> DockSwipe.CollapseCard
+        canDragToolbar -> DockSwipe.DragToolbar
+        else -> null
+    }
+
     fun miniFaceAlpha(g: Float) = 1f - smoothstep(0f, .12f, g)
     fun chromeAlpha(g: Float) = smoothstep(.72f, 1f, g)
     fun settleOffsetDp(g: Float) = 26f * (1f - smoothstep(.6f, 1f, g))

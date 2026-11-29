@@ -174,17 +174,17 @@ fun SettingsLibrary(
                     icon = R.drawable.hide,
                     text = stringResource(R.string.no_hidden_tracks),
                     baseShape = settingsItemShape(isFirst = true, isLast = true),
-                    modifier = LazyItemModifier.animateItem()
+                    modifier = LazyItemModifier
                 )
             }
         }
         itemsIndexed(
             items = state.hiddenTracks,
-            key = { _, track -> "hidden_${track.mediaId}" }
+            key = { _, track -> "hidden_${track.mediaId}" },
+            contentType = { _, _ -> "settingsTrack" }
         ) { index, track ->
             MusicListItem(
                 modifier = Modifier
-                    .animateItem()
                     .padding(start = 11.dp, end = 11.dp, bottom = 2.dp),
                 track = track,
                 isActive = false,
@@ -217,7 +217,7 @@ fun SettingsLibrary(
                 icon = R.drawable.open,
                 baseShape = settingsItemShape(isFirst = true, isLast = false),
                 onClick = { safAudioPicker.launch(arrayOf("audio/*")) },
-                modifier = LazyItemModifier.animateItem()
+                modifier = LazyItemModifier
             )
         }
         if (state.safTracks.isEmpty()) {
@@ -226,17 +226,17 @@ fun SettingsLibrary(
                     icon = R.drawable.db_off,
                     text = stringResource(R.string.no_saf_tracks),
                     baseShape = settingsItemShape(isFirst = false, isLast = true),
-                    modifier = LazyItemModifier.animateItem()
+                    modifier = LazyItemModifier
                 )
             }
         }
         itemsIndexed(
             items = state.safTracks,
-            key = { _, track -> "saf_${track.mediaId}" }
+            key = { _, track -> "saf_${track.mediaId}" },
+            contentType = { _, _ -> "settingsTrack" }
         ) { index, track ->
             MusicListItem(
                 modifier = Modifier
-                    .animateItem()
                     .padding(start = 11.dp, end = 11.dp, bottom = 2.dp),
                 track = track,
                 backgroundColor = MaterialTheme.colorScheme.surfaceContainer,

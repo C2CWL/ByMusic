@@ -22,6 +22,15 @@ class PlayerExpandMathTest {
     )
 
     @Test
+    fun dockCardFractionTracksMeasuredHeightIndependentlyOfFullProgress() {
+        for (collapsed in listOf(54f, 64f)) {
+            assertEquals(0f, PlayerExpandMath.dockCardFraction(collapsed - 1f, collapsed, 210f), 0f)
+            assertEquals(.5f, PlayerExpandMath.dockCardFraction((collapsed + 210f) / 2f, collapsed, 210f), 0f)
+            assertEquals(1f, PlayerExpandMath.dockCardFraction(211f, collapsed, 210f), 0f)
+        }
+    }
+
+    @Test
     fun softerTimingTracksTheExpectedFrameTable() {
         for (frame in open.indices) {
             val ns = (frame * 1_000_000_000.0 / 60).roundToLong()
