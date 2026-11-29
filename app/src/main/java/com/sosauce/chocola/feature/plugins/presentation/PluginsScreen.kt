@@ -592,6 +592,7 @@ private fun RenameDialog(state: RenameEditorState, viewModel: PluginsViewModel) 
     )
 }
 
+@Composable
 private fun VariablesDialog(state: VariablesEditorState, viewModel: PluginsViewModel) {
     AlertDialog(
         onDismissRequest = viewModel::closeVariables,
