@@ -108,11 +108,15 @@ internal class PlayerSheetState(private val scope: CoroutineScope) {
         if (backInProgress || dragging || queuedNavigation != null ||
             (ownsBack && target == 1f && !pendingOpen)
         ) return
-        ownsBack = true
         if (!canOpen) {
+            // Do not claim back ownership for a tap that cannot open yet. ownsBack
+            // drives miniInteractive, so setting it here would disable both the
+            // collapsed bar and the expanded card, and block expandDockCard().
+            // updateHost() cashes pendingOpen in once measurement lands.
             pendingOpen = true
             return
         }
+        ownsBack = true
         pendingOpen = false
         animate(1f)
     }
