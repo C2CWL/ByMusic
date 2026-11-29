@@ -73,7 +73,7 @@ internal class PlayerSheetState(private val scope: CoroutineScope) {
 
     fun isCardExpanded(entry: PlayerDockEntry?) = entry != null && entry == activeEntry && cardExpanded
 
-    fun setCardExpanded(expanded: Boolean) {
+    fun expandDockCard(expanded: Boolean) {
         if (settled == 0f && !ownsBack) cardExpanded = expanded
     }
 
@@ -246,7 +246,7 @@ internal class PlayerSheetState(private val scope: CoroutineScope) {
 
     @Composable
     fun HandleBack(enabled: Boolean) {
-        BackHandler(enabled = enabled && cardExpanded && !ownsBack) { setCardExpanded(false) }
+        BackHandler(enabled = enabled && cardExpanded && !ownsBack) { expandDockCard(false) }
         PredictiveBackHandler(enabled = enabled && ownsBack) { events ->
             if (lyricsVisible) {
                 events.collect {}

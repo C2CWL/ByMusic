@@ -451,7 +451,7 @@ internal fun PlayerSheet(
                                 .sheetSemantics(interactive)
                                 .then(if (interactive) {
                                     Modifier.focusRequester(miniFocus).clickable(onClickLabel = dockActionLabel) {
-                                        if (cardFace) state.open() else state.setCardExpanded(true)
+                                        if (cardFace) state.open() else state.expandDockCard(true)
                                     }
                                 } else Modifier)
                                 .then(if (cardFace) Modifier else Modifier.drawMusicPosition(
@@ -467,7 +467,7 @@ internal fun PlayerSheet(
                                     musicState = musicState,
                                     onAction = onHandlePlayerActions,
                                     onQueue = { goTo(Screen.Queue) },
-                                    onCollapse = { state.setCardExpanded(false) }
+                                    onCollapse = { state.expandDockCard(false) }
                                 )
                             } else {
                                 MiniPlayerFace(musicState, onHandlePlayerActions, glass)
@@ -645,9 +645,9 @@ private fun Modifier.sheetDrag(
                 }
                 if (completed) {
                     when (dockSwipe) {
-                        DockSwipe.ExpandCard -> if (displacement < 0f) state.setCardExpanded(true)
+                        DockSwipe.ExpandCard -> if (displacement < 0f) state.expandDockCard(true)
                         DockSwipe.OpenFull -> if (displacement < 0f) state.open()
-                        DockSwipe.CollapseCard -> if (displacement > 0f) state.setCardExpanded(false)
+                        DockSwipe.CollapseCard -> if (displacement > 0f) state.expandDockCard(false)
                         DockSwipe.DragToolbar -> Unit
                         null -> if (dragStart != null) {
                             state.endDrag(projectedProgress(), tracker.calculateVelocity().y, travel, atFull)
