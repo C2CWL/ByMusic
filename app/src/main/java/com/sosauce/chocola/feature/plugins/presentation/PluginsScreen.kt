@@ -575,6 +575,7 @@ private fun CodeDialog(state: CodeViewerState, onClose: () -> Unit) {
 }
 
 @Composable
+@Composable
 private fun RenameDialog(state: RenameEditorState, viewModel: PluginsViewModel) {
     AlertDialog(
         onDismissRequest = viewModel::closeRename,
