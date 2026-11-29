@@ -89,6 +89,7 @@ import com.sosauce.nekobites.components.settings.SettingsCard
 import com.sosauce.nekobites.components.settings.SettingsEntry
 import com.sosauce.nekobites.helpers.ObserveAsEvents
 import com.sosauce.nekobites.helpers.rememberInteractionSource
+import kotlinx.coroutines.flow.Flow
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -282,21 +283,7 @@ fun SettingsScreen(
                     val viewModel = koinViewModel<SettingsLibraryViewModel>()
                     val state by viewModel.state.collectAsStateWithLifecycle()
 
-                    ObserveAsEvents(viewModel.events) {
-                        when (it) {
-                            is LibraryEvents.RescanSuccessful -> Toast.makeText(
-                                context,
-                                resources.getString(R.string.success),
-                                Toast.LENGTH_SHORT
-                            ).show()
-
-                            is LibraryEvents.RescanError -> Toast.makeText(
-                                context,
-                                it.errorMessage,
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    }
+                    ObserveLibraryScanEvents(viewModel.events)
 
                     SettingsLibrary(
                         state = state,
@@ -478,4 +465,16 @@ fun FeaturedCard(
         },
         onClick = onClick,
     )
+}
+
+@Composable
+internal fun ObserveLibraryScanEvents(events: Flow<LibraryEvents>) {
+    val context = LocalContext.current
+    ObserveAsEvents(events) { event ->
+        val message = when (event) {
+            LibraryEvents.RescanSuccessful -> context.getString(R.string.success)
+            is LibraryEvents.RescanError -> event.errorMessage
+        }
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
 }
