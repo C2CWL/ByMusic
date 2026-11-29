@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -40,14 +44,19 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.sosauce.chocola.core.designsystem.components.LocalGlassBackdrop
 import com.sosauce.chocola.core.designsystem.components.glassBackdropSource
 import com.sosauce.chocola.core.designsystem.components.rememberGlassBackdrop
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,7 +65,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -72,7 +80,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.await
-import coil3.compose.AsyncImage
+import com.sosauce.chocola.core.designsystem.components.ListArtwork
+import com.sosauce.chocola.core.designsystem.components.FreezeGlassWhileScrolling
+import com.sosauce.chocola.feature.playing.presentation.expand.LocalPlayerSheet
+import com.sosauce.chocola.core.data.plugin.MusicFreeChart
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.data.download.OnlineDownloadWorker
 import com.sosauce.chocola.core.domain.model.CuteTrack
@@ -99,6 +110,12 @@ fun SharedTransitionScope.OnlineMusicScreen(
     onRetry: () -> Unit,
     onSelectPlugin: (String) -> Unit,
     onLoadMore: () -> Unit,
+    chartsAllowed: Boolean,
+    onSelectChartPlugin: (String) -> Unit,
+    onOpenChart: (MusicFreeChart) -> Unit,
+    onCloseChart: () -> Unit,
+    onRetryCharts: () -> Unit,
+    onLoadMoreChartTracks: () -> Unit,
     onPlay: (track: CuteTrack, queue: List<CuteTrack>) -> Unit,
     musicState: MusicState,
     onManagePlugins: () -> Unit,
@@ -108,6 +125,25 @@ fun SharedTransitionScope.OnlineMusicScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
+    var preferCharts by rememberSaveable { mutableStateOf(true) }
+    val chartPlugin = state.chartPlugins.firstOrNull { it.id == state.charts.pluginId }
+        ?: state.chartPlugins.firstOrNull()
+    val showCharts = preferCharts && chartPlugin != null
+    val chart = state.charts.chart.takeIf { showCharts }
+    val playerOwnsBack = LocalPlayerSheet.current?.ownsBack == true
+    BackHandler(enabled = chart != null && !playerOwnsBack, onBack = onCloseChart)
+    LaunchedEffect(showCharts, chartsAllowed, chartPlugin?.id) {
+        if (showCharts && chartsAllowed && chartPlugin != null) onSelectChartPlugin(chartPlugin.id)
+    }
+    val searchList = rememberLazyListState()
+    val chartsList = rememberLazyListState()
+    val detailList = key(chart) { rememberLazyListState() }
+    val listState = when {
+        chart != null -> detailList
+        showCharts -> chartsList
+        else -> searchList
+    }
+    val activeId = musicState.track.mediaId
     val selected = state.selected
     val submittedQuery = state.submittedQuery
     val canSearch = selected != null && state.query.isNotBlank() &&
@@ -120,153 +156,305 @@ fun SharedTransitionScope.OnlineMusicScreen(
     }
     // Liquid-glass mini player samples the result list scrolling under it.
     val glassBackdrop = rememberGlassBackdrop()
+    FreezeGlassWhileScrolling(glassBackdrop) { listState.isScrollInProgress }
     val layoutDirection = LocalLayoutDirection.current
     CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
-    Scaffold(
-        containerColor = colors.surfaceContainerLow,
-        topBar = {
-            SmallTopAppBar(
-                title = stringResource(R.string.online_music),
-                color = colors.surfaceContainerLow,
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(painterResource(R.drawable.back), stringResource(R.string.online_back))
-                    }
-                },
-                actions = {
-                    RecognitionEntryButton(recognitionPlugins, onStartRecognition)
-                    IconButton(onClick = onManagePlugins) {
-                        Icon(painterResource(R.drawable.extension), stringResource(R.string.online_manage_plugins))
-                    }
-                }
-            )
-        },
-        bottomBar = {
-            MiniPlayerBarHost(musicState = musicState)
-        }
-    ) { padding ->
-        // Bottom inset goes into contentPadding so results scroll under the glass bar.
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .glassBackdropSource(glassBackdrop, baseColor = colors.surfaceContainerLow)
-                .padding(
-                    top = padding.calculateTopPadding(),
-                    start = padding.calculateStartPadding(layoutDirection),
-                    end = padding.calculateEndPadding(layoutDirection)
-                ),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                bottom = padding.calculateBottomPadding() + 24.dp
-            ),
-            verticalArrangement = Arrangement.Top
-        ) {
-            item {
-                Text(
-                    stringResource(R.string.online_music),
-                    modifier = Modifier.padding(start = 4.dp, bottom = 16.dp).semantics { heading() },
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            when {
-                state.isLoadingPlugins -> item { SearchProgress() }
-                selected == null -> item {
-                    OnlineNotice(
-                        title = stringResource(
-                            if (state.hasAnyPlugin) R.string.online_no_search_source else R.string.online_no_plugin_title
-                        ),
-                        body = stringResource(
-                            if (state.hasAnyPlugin) R.string.online_no_search_source_body else R.string.online_setup_body
-                        )
-                    ) {
-                        Button(onClick = onManagePlugins) {
-                            Text(
-                                stringResource(
-                                    if (state.hasAnyPlugin) R.string.online_manage_plugins else R.string.online_go_import
-                                )
-                            )
+        Scaffold(
+            containerColor = colors.surfaceContainerLow,
+            topBar = {
+                Column {
+                    SmallTopAppBar(
+                        title = chart?.title ?: stringResource(R.string.online_music),
+                        color = colors.surfaceContainerLow,
+                        navigationIcon = {
+                            IconButton(onClick = if (chart == null) onNavigateBack else onCloseChart) {
+                                Icon(painterResource(R.drawable.back), stringResource(R.string.online_back))
+                            }
+                        },
+                        actions = {
+                            RecognitionEntryButton(recognitionPlugins, onStartRecognition)
+                            IconButton(onClick = onManagePlugins) {
+                                Icon(painterResource(R.drawable.extension), stringResource(R.string.online_manage_plugins))
+                            }
                         }
-                    }
-                }
-                else -> {
-                    item {
-                        SearchPanel(
-                            query = state.query,
-                            selected = selected,
-                            plugins = state.plugins,
-                            onQueryChange = onQueryChange,
-                            onSelectPlugin = { id ->
-                                focus.clearFocus()
-                                onSelectPlugin(id)
-                            },
-                            canSearch = canSearch,
-                            onSearch = submit
-                        )
-                    }
-                    if (submittedQuery != null) {
-                        item {
-                            Text(
-                                stringResource(R.string.online_results_for, submittedQuery),
-                                modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
+                    )
+                    if (chart == null && chartPlugin != null) {
+                        PrimaryTabRow(selectedTabIndex = if (showCharts) 1 else 0) {
+                            Tab(
+                                selected = !showCharts,
+                                onClick = { preferCharts = false },
+                                text = { Text(stringResource(R.string.online_search)) }
                             )
-                        }
-                        itemsIndexed(state.results, key = { _, track -> track.mediaId }) { index, track ->
-                            TrackRow(
-                                track = track,
-                                onlineLyrics = onlineLyrics,
-                                first = index == 0,
-                                last = index == state.results.lastIndex,
+                            Tab(
+                                selected = showCharts,
                                 onClick = {
                                     focus.clearFocus()
-                                    onPlay(track, state.results)
-                                }
+                                    preferCharts = true
+                                },
+                                text = { Text(stringResource(R.string.online_charts)) }
                             )
                         }
-                        when {
-                            state.isLoading -> item { SearchProgress() }
-                            state.error != null -> item {
-                                Box(Modifier.padding(top = if (state.results.isEmpty()) 0.dp else 8.dp)) {
-                                    OnlineNotice(stringResource(R.string.online_search_failed), state.error) {
-                                        Button(onClick = onRetry) {
-                                            Text(stringResource(R.string.online_retry))
+                    }
+                }
+            },
+            bottomBar = {
+                MiniPlayerBarHost(musicState = musicState)
+            }
+        ) { padding ->
+            // Bottom inset goes into contentPadding so results scroll under the glass bar.
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .glassBackdropSource(glassBackdrop, baseColor = colors.surfaceContainerLow)
+                    .padding(
+                        top = padding.calculateTopPadding(),
+                        start = padding.calculateStartPadding(layoutDirection),
+                        end = padding.calculateEndPadding(layoutDirection)
+                    ),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = padding.calculateBottomPadding() + 24.dp
+                ),
+                verticalArrangement = Arrangement.Top
+            ) {
+                if (showCharts && chartPlugin != null) {
+                    if (chartsAllowed) {
+                        chartItems(
+                            state, chartPlugin, onlineLyrics, activeId, onSelectChartPlugin,
+                            onOpenChart, onPlay, onRetryCharts, onLoadMoreChartTracks
+                        )
+                    }
+                    if (chart != null) return@LazyColumn
+                } else {
+                    when {
+                        state.isLoadingPlugins -> item(contentType = "progress") { SearchProgress() }
+                        selected == null -> item(contentType = "notice") {
+                            OnlineNotice(
+                                title = stringResource(
+                                    if (state.hasAnyPlugin) R.string.online_no_search_source else R.string.online_no_plugin_title
+                                ),
+                                body = stringResource(
+                                    if (state.hasAnyPlugin) R.string.online_no_search_source_body else R.string.online_setup_body
+                                )
+                            ) {
+                                Button(onClick = onManagePlugins) {
+                                    Text(
+                                        stringResource(
+                                            if (state.hasAnyPlugin) R.string.online_manage_plugins else R.string.online_go_import
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                        else -> {
+                            item(contentType = "search") {
+                                SearchPanel(
+                                    query = state.query,
+                                    selected = selected,
+                                    plugins = state.plugins,
+                                    onQueryChange = onQueryChange,
+                                    onSelectPlugin = { id ->
+                                        focus.clearFocus()
+                                        onSelectPlugin(id)
+                                    },
+                                    canSearch = canSearch,
+                                    onSearch = submit
+                                )
+                            }
+                            if (submittedQuery != null) {
+                                item(contentType = "heading") {
+                                    Text(
+                                        stringResource(R.string.online_results_for, submittedQuery),
+                                        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                items(state.results, key = { it.mediaId }, contentType = { "track" }) { track ->
+                                    TrackRow(
+                                        track = track,
+                                        onlineLyrics = onlineLyrics,
+                                        active = track.mediaId == activeId,
+                                        onClick = {
+                                            focus.clearFocus()
+                                            onPlay(track, state.results)
+                                        }
+                                    )
+                                }
+                                when {
+                                    state.isLoading -> item(contentType = "progress") { SearchProgress() }
+                                    state.error != null -> item(contentType = "notice") {
+                                        Box(Modifier.padding(top = if (state.results.isEmpty()) 0.dp else 8.dp)) {
+                                            OnlineNotice(stringResource(R.string.online_search_failed), state.error) {
+                                                Button(onClick = onRetry) {
+                                                    Text(stringResource(R.string.online_retry))
+                                                }
+                                            }
+                                        }
+                                    }
+                                    state.results.isEmpty() && state.isEnd -> item(contentType = "notice") {
+                                        OnlineNotice(stringResource(R.string.online_no_results), stringResource(R.string.online_no_results_body))
+                                    }
+                                    !state.isEnd -> item(contentType = "loadMore") {
+                                        Button(onClick = onLoadMore, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                            Text(stringResource(R.string.online_load_more))
                                         }
                                     }
                                 }
                             }
-                            state.results.isEmpty() && state.isEnd -> item {
-                                OnlineNotice(stringResource(R.string.online_no_results), stringResource(R.string.online_no_results_body))
-                            }
-                            !state.isEnd -> item {
-                                Button(onClick = onLoadMore, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                    Text(stringResource(R.string.online_load_more))
-                                }
-                            }
                         }
                     }
                 }
+                item(contentType = "recognition") {
+                    RecognitionEntrySection(
+                        plugins = recognitionPlugins,
+                        onStart = onStartRecognition,
+                        onOpenHistory = onOpenRecognitionHistory,
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
+                }
+                item(contentType = "footer") {
+                    Text(
+                        stringResource(if (selected == null && !showCharts) R.string.plugins_statement else R.string.online_footer),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp)
+                    )
+                }
             }
-            item {
-                RecognitionEntrySection(
-                    plugins = recognitionPlugins,
-                    onStart = onStartRecognition,
-                    onOpenHistory = onOpenRecognitionHistory,
-                    modifier = Modifier.padding(top = 16.dp)
-                )
+        }
+        }
+}
+
+private fun LazyListScope.chartItems(
+    state: OnlineSearchUiState,
+    plugin: SearchablePlugin,
+    onlineLyrics: OnlineLyricsProvider,
+    activeId: String,
+    onSelectPlugin: (String) -> Unit,
+    onOpenChart: (MusicFreeChart) -> Unit,
+    onPlay: (CuteTrack, List<CuteTrack>) -> Unit,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit
+) {
+    val charts = state.charts
+    if (charts.chart == null) {
+        item(contentType = "source") {
+            SourcePicker(state.chartPlugins, plugin, R.string.online_chart_source, onSelectPlugin)
+        }
+        charts.groups.forEachIndexed { groupIndex, group ->
+            if (group.title != null) {
+                item(key = "chart-header-$groupIndex", contentType = "heading") {
+                    Text(
+                        group.title,
+                        modifier = Modifier.padding(top = 16.dp, bottom = 6.dp).semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
             }
-            item {
-                Text(
-                    stringResource(if (selected == null) R.string.plugins_statement else R.string.online_footer),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp)
-                )
+            itemsIndexed(
+                group.charts,
+                key = { index, _ -> "chart-$groupIndex-$index" },
+                contentType = { _, _ -> "chart" }
+            ) { _, chart ->
+                ChartCard(chart, onClick = { onOpenChart(chart) })
+            }
+        }
+    } else {
+        itemsIndexed(charts.tracks, key = { _, track -> track.mediaId }, contentType = { _, _ -> "rankedTrack" }) { index, track ->
+            TrackRow(track, onlineLyrics, active = track.mediaId == activeId, rank = index + 1) {
+                onPlay(track, charts.tracks)
             }
         }
     }
+
+    when {
+        charts.loading || charts.pluginId != plugin.id -> item(contentType = "progress") { SearchProgress() }
+        charts.failed -> item(contentType = "notice") {
+            OnlineNotice(
+                stringResource(R.string.online_charts_failed),
+                stringResource(R.string.online_charts_failed_body)
+            ) {
+                Button(onClick = onRetry) { Text(stringResource(R.string.online_retry)) }
+            }
+        }
+        (if (charts.chart == null) charts.groups.isEmpty() else charts.tracks.isEmpty()) ->
+            item(contentType = "notice") {
+                Text(
+                    stringResource(if (charts.chart == null) R.string.online_no_charts else R.string.online_no_results),
+                    modifier = Modifier.padding(vertical = 16.dp)
+                )
+            }
+        charts.chart != null && !charts.isEnd -> item(contentType = "loadMore") {
+            Button(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.online_load_more))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourcePicker(
+    plugins: List<SearchablePlugin>,
+    selected: SearchablePlugin,
+    @androidx.annotation.StringRes labelRes: Int,
+    onSelect: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val label = stringResource(labelRes, selected.name)
+    if (plugins.size == 1) {
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    } else {
+        Box {
+            TextButton(onClick = { expanded = true }) {
+                Text(label, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(painterResource(R.drawable.arrow_down), null, Modifier.padding(start = 4.dp).size(16.dp))
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                plugins.forEach { plugin ->
+                    DropdownMenuItem(
+                        text = { Text(plugin.name) },
+                        trailingIcon = if (plugin.id == selected.id) {
+                            { Icon(painterResource(R.drawable.check_circle), null, tint = MaterialTheme.colorScheme.primary) }
+                        } else null,
+                        modifier = Modifier.semantics { this.selected = plugin.id == selected.id },
+                        onClick = {
+                            expanded = false
+                            onSelect(plugin.id)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChartCard(chart: MusicFreeChart, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.padding(vertical = 3.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .background(colors.surface).clickable(onClick = onClick).padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier.size(56.dp).clip(RoundedCornerShape(9.dp)).background(colors.surfaceContainerHigh),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(painterResource(R.drawable.music_note), null, tint = colors.onSurfaceVariant)
+            if (chart.artwork != null) ListArtwork(chart.artwork, null, Modifier.size(56.dp), 56.dp)
+        }
+        Text(chart.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -282,7 +470,6 @@ private fun SearchPanel(
 ) {
     val colors = MaterialTheme.colorScheme
     val searchLabel = stringResource(R.string.online_search_placeholder)
-    var expanded by remember { mutableStateOf(false) }
     Surface(color = colors.surface, shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicTextField(
@@ -326,40 +513,7 @@ private fun SearchPanel(
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f)) {
-                    if (plugins.size > 1) {
-                        TextButton(onClick = { expanded = true }) {
-                            Text(
-                                stringResource(R.string.online_search_source, selected.name),
-                                modifier = Modifier.weight(1f, fill = false),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Icon(painterResource(R.drawable.arrow_down), null, modifier = Modifier.padding(start = 4.dp).size(16.dp))
-                        }
-                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            plugins.forEach { plugin ->
-                                DropdownMenuItem(
-                                    text = { Text(plugin.name) },
-                                    trailingIcon = if (plugin.id == selected.id) {
-                                        { Icon(painterResource(R.drawable.check_circle), null, tint = colors.primary) }
-                                    } else null,
-                                    modifier = Modifier.semantics { this.selected = plugin.id == selected.id },
-                                    onClick = {
-                                        expanded = false
-                                        onSelectPlugin(plugin.id)
-                                    }
-                                )
-                            }
-                        }
-                    } else {
-                        Text(
-                            stringResource(R.string.online_search_source, selected.name),
-                            modifier = Modifier.padding(start = 8.dp),
-                            color = colors.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    SourcePicker(plugins, selected, R.string.online_search_source, onSelectPlugin)
                 }
                 Button(onClick = onSearch, enabled = canSearch) { Text(stringResource(R.string.online_search)) }
             }
@@ -386,25 +540,30 @@ private fun SearchProgress() {
 }
 
 @Composable
-private fun TrackRow(track: CuteTrack, onlineLyrics: OnlineLyricsProvider, first: Boolean, last: Boolean, onClick: () -> Unit) {
+private fun TrackRow(
+    track: CuteTrack,
+    onlineLyrics: OnlineLyricsProvider,
+    active: Boolean,
+    rank: Int? = null,
+    onClick: () -> Unit
+) {
     val colors = MaterialTheme.colorScheme
-    val top = if (first) 20.dp else 0.dp
-    val bottom = if (last) 20.dp else 0.dp
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
-            .background(colors.surface)
-            .padding(end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
             modifier = Modifier
                 .weight(1f)
                 .clickable(onClick = onClick)
-                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (rank != null) {
+                Text(
+                    rank.toString(),
+                    modifier = Modifier.width(30.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (active) colors.primary else colors.onSurfaceVariant
+                )
+            }
             Box(
                 modifier = Modifier
                     .size(48.dp)
@@ -414,27 +573,33 @@ private fun TrackRow(track: CuteTrack, onlineLyrics: OnlineLyricsProvider, first
             ) {
                 Icon(painterResource(R.drawable.music_note), null, tint = colors.onSurfaceVariant)
                 if (track.artUri != null) {
-                    AsyncImage(
-                        model = track.artUri,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    ListArtwork(track.artUri, null, Modifier.size(48.dp), 48.dp)
                 }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(track.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val sub = listOf(track.artist, track.album).filter { it.isNotBlank() }.joinToString(" · ")
+                Text(
+                    track.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (active) colors.primary else colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val sub = remember(track.artist, track.album) {
+                    listOf(track.artist, track.album).filter { it.isNotBlank() }.joinToString(" · ")
+                }
                 if (sub.isNotEmpty()) {
                     Text(sub, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (track.durationMillis > 0) {
                 Spacer(Modifier.width(8.dp))
-                val total = track.durationMillis / 1000
+                val duration = remember(track.durationMillis) {
+                    val total = track.durationMillis / 1000
+                    "%d:%02d".format(total / 60, total % 60)
+                }
                 Text(
-                    "%d:%02d".format(total / 60, total % 60),
+                    duration,
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant
                 )

@@ -144,11 +144,10 @@ private fun SelectOverlayLiftedPreview() {
                 isInSelectionMode = false,
                 onClick = {},
                 onLongClick = {}
-            ) { isPressed ->
+            ) {
                 FavoriteArtwork(
                     model = null,
-                    placeholderIcon = R.drawable.music_note,
-                    isPressed = isPressed
+                    placeholderIcon = R.drawable.music_note
                 )
             }
         }

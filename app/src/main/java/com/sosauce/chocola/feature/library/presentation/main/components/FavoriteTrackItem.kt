@@ -26,11 +26,10 @@ fun FavoriteTrackItem(
         onClick = onClick,
         onLongClick = onLongClick,
         onUnfavorite = onUnfavorite
-    ) { isPressed ->
+    ) {
         FavoriteArtwork(
             model = track.artUri,
-            placeholderIcon = R.drawable.music_note,
-            isPressed = isPressed
+            placeholderIcon = R.drawable.music_note
         )
     }
 }

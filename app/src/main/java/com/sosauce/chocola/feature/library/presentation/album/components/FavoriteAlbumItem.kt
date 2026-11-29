@@ -26,11 +26,10 @@ fun FavoriteAlbumItem(
         onClick = onClick,
         onLongClick = onLongClick,
         onUnfavorite = onUnfavorite
-    ) { isPressed ->
+    ) {
         FavoriteArtwork(
             model = album.art,
-            placeholderIcon = R.drawable.album_filled,
-            isPressed = isPressed
+            placeholderIcon = R.drawable.album_filled
         )
     }
 }

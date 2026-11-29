@@ -7,11 +7,10 @@ package com.sosauce.chocola.feature.playlists.presentation.components
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenuGroup
@@ -42,6 +41,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEachIndexed
 import com.sosauce.chocola.R
@@ -51,8 +51,6 @@ import com.sosauce.chocola.core.presentation.components.dialogs.PlaylistDeletion
 import com.sosauce.chocola.feature.playlists.presentation.PlaylistActions
 import com.sosauce.chocola.feature.playlists.presentation.model.PlaylistUi
 import com.sosauce.nekobites.components.AnimatedSelectedIcon
-import sv.lib.squircleshape.CornerSmoothing
-import sv.lib.squircleshape.SquircleShape
 
 @Composable
 fun PlaylistItem(
@@ -152,6 +150,8 @@ fun PlaylistItem(
                     scaleX = scale
                     scaleY = scale
                 },
+            shape = RoundedCornerShape(8.dp),
+            verticalPadding = 3.dp,
             onClick = onClickPlaylist,
             onLongClick = onLongClick,
             leadingContent = {
@@ -161,7 +161,7 @@ fun PlaylistItem(
                     Box(
                         modifier = Modifier
                             .size(50.dp)
-                            .clip(SquircleShape(smoothing = CornerSmoothing.Full))
+                            .clip(RoundedCornerShape(9.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainer),
                         contentAlignment = Alignment.Center
                     ) {
@@ -196,19 +196,10 @@ fun PlaylistItem(
                     shapes = IconButtonDefaults.shapes(),
                     enabled = enabled
                 ) {
-                    AnimatedContent(isDropdownExpanded) {
-                        if (it) {
-                            Icon(
-                                painter = painterResource(R.drawable.close),
-                                contentDescription = null
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(R.drawable.more_vert),
-                                contentDescription = null
-                            )
-                        }
-                    }
+                    Icon(
+                        painter = painterResource(R.drawable.more_vert),
+                        contentDescription = stringResource(R.string.more_options)
+                    )
                 }
 
                 DropdownMenuPopup(
@@ -248,7 +239,8 @@ fun PlaylistItem(
             Text(
                 text = playlist.name,
                 maxLines = 1,
-                modifier = Modifier.basicMarquee()
+                style = MaterialTheme.typography.titleSmall,
+                overflow = TextOverflow.Ellipsis
             )
 
             val bottomText = if (enabled) {
@@ -263,6 +255,8 @@ fun PlaylistItem(
 
             Text(
                 text = bottomText,
+                style = MaterialTheme.typography.bodySmall,
+                overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
                 color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface.copy(
                     0.38f

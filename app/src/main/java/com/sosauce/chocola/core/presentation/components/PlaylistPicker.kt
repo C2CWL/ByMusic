@@ -57,7 +57,7 @@ fun PlaylistPicker(
         dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.secondary) }
     ) {
         LazyColumn {
-            item {
+            item(contentType = "createPlaylist") {
                 Button(
                     onClick = { showPlaylistCreatorDialog = true },
                     modifier = Modifier.selfAlignHorizontally(),
@@ -78,7 +78,8 @@ fun PlaylistPicker(
 
             items(
                 items = state.playlists,
-                key = { it.id }
+                key = { it.id },
+                contentType = { "playlist" }
             ) { playlist ->
                 PlaylistItem(
                     playlist = playlist,

@@ -330,10 +330,10 @@ fun EditPlaylist(
                         contentPadding = PaddingValues(10.dp)
                     ) {
                         item(
-                            key = "Add tag"
+                            key = "Add tag",
+                            contentType = "addTag"
                         ) {
                             Button(
-                                modifier = Modifier.animateItem(),
                                 onClick = { showNewTagDialog = true },
                                 shapes = ButtonDefaults.shapes(),
                                 colors = ButtonDefaults.buttonColors(
@@ -349,7 +349,8 @@ fun EditPlaylist(
                         }
                         items(
                             items = newPlaylist.tags.toList(),
-                            key = { it }
+                            key = { it },
+                            contentType = { "tag" }
                         ) { tag ->
                             val interactionSource = rememberInteractionSource()
                             val isPressed by interactionSource.collectIsPressedAsState()
@@ -373,7 +374,6 @@ fun EditPlaylist(
 
 
                             Button(
-                                modifier = Modifier.animateItem(),
                                 onClick = {
                                     if (canDelete) {
                                         newPlaylist = newPlaylist.copy(

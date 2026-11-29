@@ -34,7 +34,7 @@ object MusicFreeProtocol {
     )
 
     /** Methods ByMusic's UI calls in this version. */
-    val UI_WIRED = setOf("search", "getMediaSource", "getLyric", "getMusicInfo")
+    val UI_WIRED = setOf("search", "getMediaSource", "getLyric", "getMusicInfo", "getTopLists", "getTopListDetail")
 
     /** Libraries a plugin may `require()`; everything else is reported as missing. */
     val SUPPORTED_MODULES = listOf(

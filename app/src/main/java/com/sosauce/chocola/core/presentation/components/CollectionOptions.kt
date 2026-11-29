@@ -27,8 +27,6 @@ import com.sosauce.chocola.core.domain.model.CuteTrack
 import com.sosauce.chocola.core.domain.player.PlaySource
 import com.sosauce.chocola.core.domain.player.PlayerActions
 import com.sosauce.chocola.core.presentation.components.dialogs.DeletionDialog
-import com.sosauce.nekobites.animations.AnimatedDrawable
-import com.sosauce.nekobites.animations.AnimatedDrawableFile
 
 @Composable
 fun collectionSelectActions(
@@ -63,28 +61,25 @@ fun CollectionMoreButton(
     onHandlePlayerActions: (PlayerActions) -> Unit
 ) {
     var isExpanded by remember { mutableStateOf(false) }
-    val options = rememberCollectionOptions(
-        tracks = tracks,
-        source = source,
-        isFavorite = isFavorite,
-        onToggleFavorite = onToggleFavorite,
-        onHandlePlayerActions = onHandlePlayerActions
-    )
 
     IconButton(
         onClick = { isExpanded = true },
         shapes = IconButtonDefaults.shapes()
     ) {
-        AnimatedDrawable(
-            drawable = AnimatedDrawableFile.MORE_VERT,
-            atEnd = isExpanded
-        )
+        Icon(painterResource(R.drawable.more_vert), stringResource(R.string.more_options))
     }
 
     DropdownMenuPopup(
         expanded = isExpanded,
         onDismissRequest = { isExpanded = false }
     ) {
+        val options = rememberCollectionOptions(
+            tracks = tracks,
+            source = source,
+            isFavorite = isFavorite,
+            onToggleFavorite = onToggleFavorite,
+            onHandlePlayerActions = onHandlePlayerActions
+        )
         DropdownMenuGroup(
             shapes = MenuDefaults.groupShapes()
         ) {

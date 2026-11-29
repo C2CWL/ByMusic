@@ -58,7 +58,7 @@ fun FavoritesScreen(
             ),
             modifier = Modifier.fillMaxSize()
         ) {
-            item(key = "toolbar") {
+            item(key = "toolbar", contentType = "toolbar") {
                 LibraryListToolbar(
                     trackCount = state.favoriteTracks.size,
                     onShuffle = {
@@ -73,7 +73,7 @@ fun FavoritesScreen(
                 )
             }
             if (state.favoriteTracks.isEmpty()) {
-                item(key = "empty") {
+                item(key = "empty", contentType = "empty") {
                     Box(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center

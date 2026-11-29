@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.core.designsystem.components.SelectOverlayAction
 import com.sosauce.chocola.core.designsystem.components.SelectOverlayItem
@@ -33,7 +34,8 @@ fun LazyListScope.trackItems(
 ) {
     itemsIndexed(
         items = tracks,
-        key = { _, track -> track.mediaId }
+        key = { _, track -> track.mediaId },
+        contentType = { _, _ -> "track" }
     ) { index, track ->
         val isSelected by multiSelectState.isSelectedAsState(track)
 
@@ -54,11 +56,11 @@ fun LazyListScope.trackItems(
             onSelect = { multiSelectState.addAll(listOf(track)) }
         ) { showOverlay ->
             val backgroundColor =
-                if (groupContainTracks) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background
+                if (groupContainTracks) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
             val shape = if (groupContainTracks) groupedShape(
                 isFirst = index == 0,
                 isLast = index == tracks.lastIndex
-            ) else RoundedCornerShape(24.dp)
+            ) else RoundedCornerShape(8.dp)
 
             MusicListItem(
                 onShortClick = {

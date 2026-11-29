@@ -42,7 +42,7 @@ data class PluginMediaSource(
 
 /**
  * The MusicFree calls ByMusic's screens and player use: search (music), getMediaSource,
- * getLyric and getMusicInfo. Other protocol methods are callable through
+ * getLyric, getMusicInfo and the chart methods. Other protocol methods are callable through
  * [PluginManager.call] and get their screens in later steps.
  */
 class PluginMusicService(
@@ -59,18 +59,26 @@ class PluginMusicService(
             listOf(JsonPrimitive(query), JsonPrimitive(page), JsonPrimitive("music"))
         ) as? JsonObject ?: return OnlineSearchPage(pluginId, emptyList(), true)
         val data = result["data"] as? kotlinx.serialization.json.JsonArray
+        return rememberTracks(pluginId, manifest, data.orEmpty().filterIsInstance<JsonObject>(), result)
+    }
+
+    private suspend fun rememberTracks(
+        pluginId: String,
+        manifest: PluginManifest,
+        songs: List<JsonObject>,
+        response: JsonObject?
+    ): OnlineSearchPage = withContext(Dispatchers.IO) {
         val remembered = LinkedHashMap<OnlineMediaId, JsonObject>()
-        val tracks = data.orEmpty().mapNotNull { element ->
-            val item = element as? JsonObject ?: return@mapNotNull null
+        val tracks = songs.mapNotNull { item ->
             val withPlatform = MusicFreeItems.withPlatform(item, manifest.platform)
             val track = MusicFreeItems.toTrack(pluginId, manifest.effectivePrimaryKey, withPlatform)
                 ?: return@mapNotNull null
             OnlineMediaId.parse(track.mediaId)?.let { remembered[it] = withPlatform }
             track
         }.distinctBy { it.mediaId }
-        withContext(Dispatchers.IO) { items.putAll(remembered) }
-        val isEnd = (result["isEnd"] as? JsonPrimitive)?.booleanOrNull ?: true
-        return OnlineSearchPage(pluginId, tracks, isEnd || tracks.isEmpty())
+        items.putAll(remembered)
+        val isEnd = (response?.get("isEnd") as? JsonPrimitive)?.booleanOrNull ?: true
+        OnlineSearchPage(pluginId, tracks, isEnd || tracks.isEmpty())
     }
 
     /** Loads the plugin if needed; throws when it is missing, disabled or fails to load. */
@@ -148,10 +156,15 @@ class PluginMusicService(
         return callMethod(id.pluginId, "getMusicSheetInfo", listOf(itemFor(id, platform)))
     }
 
-    suspend fun topLists(pluginId: String): JsonElement = callMethod(pluginId, "getTopLists")
+    suspend fun topLists(pluginId: String): List<MusicFreeChartGroup> =
+        MusicFreeCharts.groups(callMethod(pluginId, "getTopLists"))
 
-    suspend fun topListDetail(pluginId: String, listId: String): JsonElement =
-        callMethod(pluginId, "getTopListDetail", listOf(JsonPrimitive(listId)))
+    suspend fun topListDetail(pluginId: String, item: JsonObject, page: Int? = null): OnlineSearchPage {
+        val runtime = manager.runtime(pluginId)
+        val args = if (page == null) listOf(item) else listOf(item, JsonPrimitive(page))
+        val result = runtime.call("getTopListDetail", args)
+        return rememberTracks(pluginId, runtime.manifest, MusicFreeCharts.songs(result), result as? JsonObject)
+    }
 
     suspend fun recommendSheetTags(pluginId: String): JsonElement = callMethod(pluginId, "getRecommendSheetTags")
 

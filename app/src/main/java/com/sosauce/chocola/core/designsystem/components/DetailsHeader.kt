@@ -62,13 +62,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.skydoves.cloudy.cloudy
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.presentation.preferences.rememberIsLandscape
@@ -331,10 +329,9 @@ object DetailsHeaderDefaults {
         containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest
     ) {
         Box(Modifier.fillMaxSize()) {
-            AsyncImage(
-                model = model,
+            ListArtwork(
+                data = model,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = 0.55f }
@@ -484,10 +481,9 @@ fun BoxScope.DetailsHeaderArtwork(
             .align(Alignment.Center)
             .fillMaxSize(0.36f)
     )
-    AsyncImage(
-        model = model,
+    ListArtwork(
+        data = model,
         contentDescription = contentDescription,
-        contentScale = ContentScale.Crop,
         modifier = Modifier.fillMaxSize()
     )
 }
