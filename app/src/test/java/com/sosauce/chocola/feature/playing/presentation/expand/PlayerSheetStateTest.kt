@@ -3,8 +3,11 @@ package com.sosauce.chocola.feature.playing.presentation.expand
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FloatSpringSpec
 import androidx.compose.animation.core.FloatTweenSpec
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -83,5 +86,40 @@ class PlayerSheetStateTest {
         assertEquals(.64f, PlayerExpandMath.backProgress(.64f, 0f), 0f)
         assertEquals(.32f, PlayerExpandMath.backProgress(.64f, .5f), 0f)
         assertEquals(0f, PlayerExpandMath.backProgress(.64f, 1f), 0f)
+    }
+
+    @Test
+    fun earlyTapBeforeMeasurementDoesNotClaimBackOwnership() {
+        val state = PlayerSheetState(CoroutineScope(EmptyCoroutineContext))
+        state.reduceMotion = true
+        val registry = PlayerDockRegistry<String>(mutableMapOf())
+        val entry = registry.newEntry("player")
+        state.attach(entry)
+        state.updateHost(entry, ready = false)
+
+        // A tap while measurements are still landing must only queue the open.
+        state.open()
+        assertFalse("early tap must not claim back ownership", state.ownsBack)
+
+        // The dock stays interactive: the collapsed bar can still expand the card.
+        state.expandDockCard(true)
+        assertTrue(state.cardExpanded)
+    }
+
+    @Test
+    fun queuedTapOpensOnceMeasurementLands() {
+        val state = PlayerSheetState(CoroutineScope(EmptyCoroutineContext))
+        state.reduceMotion = true
+        val registry = PlayerDockRegistry<String>(mutableMapOf())
+        val entry = registry.newEntry("player")
+        state.attach(entry)
+        state.updateHost(entry, ready = false)
+
+        state.open()
+        assertFalse(state.ownsBack)
+
+        // When ready turns true, updateHost cashes the queued tap in.
+        state.updateHost(entry, ready = true)
+        assertTrue("queued open should be cashed in", state.ownsBack)
     }
 }
