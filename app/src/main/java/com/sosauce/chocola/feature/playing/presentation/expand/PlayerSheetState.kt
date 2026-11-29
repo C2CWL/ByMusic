@@ -61,7 +61,8 @@ internal class PlayerSheetState(private val scope: CoroutineScope) {
     private var queuedNavigation: (() -> Unit)? = null
 
     private val docks = PlayerDockRegistry(mutableStateMapOf<PlayerDockEntry, PlayerDock?>())
-    private var activeEntry: PlayerDockEntry? = null
+    // The dock reads this before updateHost() runs; host changes must invalidate that read.
+    private var activeEntry by mutableStateOf<PlayerDockEntry?>(null)
 
     val progress get() = motion.value
     var settled by mutableStateOf<Float?>(0f)
@@ -163,7 +164,10 @@ internal class PlayerSheetState(private val scope: CoroutineScope) {
         animate(0f, snap = true)
     }
 
-    fun canStartGesture() = canOpen && !backInProgress && !dragging && !lyricsVisible && queuedNavigation == null
+    // Dock resize/toolbar gestures do not need the full-player artwork measurement.
+    fun canStartDockGesture() = !backInProgress && !dragging && !lyricsVisible && queuedNavigation == null
+
+    fun canStartGesture() = canOpen && canStartDockGesture()
 
     fun beginDrag(): Float? {
         if (!canStartGesture()) return null

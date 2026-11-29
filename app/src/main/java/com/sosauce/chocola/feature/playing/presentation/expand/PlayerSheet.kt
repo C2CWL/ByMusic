@@ -74,8 +74,11 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -208,12 +211,8 @@ internal fun PlayerSheet(
         }
     }
     LaunchedEffect(state.settled, state.lyricsVisible, ready) {
-        if (ready && transferFocus) {
-            if (state.settled == 1f && !state.lyricsVisible) fullFocus.requestFocus()
-            if (state.settled == 0f) {
-                miniFocus.requestFocus()
-                transferFocus = false
-            }
+        if (ready && transferFocus && state.settled == 1f && !state.lyricsVisible) {
+            fullFocus.requestFocus()
         }
     }
     val darkBackdrop by remember(state) { derivedStateOf { state.progress >= .75f } }
@@ -311,11 +310,22 @@ internal fun PlayerSheet(
         }
 
         val travel = PlayerExpandMath.travelPx(dockRect.top, viewport.top)
-        val dockActionLabel = stringResource(if (state.cardExpanded) R.string.open_full_player else R.string.expand_player_card)
+        val dockActionLabel = stringResource(R.string.open_full_player)
+        val expandCardLabel = stringResource(R.string.expand_player_card)
         val goTo: (Screen) -> Unit = { state.navigate(it, onNavigate) }
         val lightweightGlass by rememberLightweightGlass()
         val dockOpacity = if (lightweightGlass) .87f else .95f
         val cardReady = cardFraction >= .99f
+        // Keep the visible bar usable until resizing actually starts. Window
+        // coordinates can also differ from the layout height by a fraction of a pixel.
+        val barReady = dockRect.height <= collapsedHeightPx + 1f
+        val cardInteractive = state.cardExpanded && cardReady
+        LaunchedEffect(miniInteractive, barReady, cardInteractive) {
+            if (transferFocus && miniInteractive && (barReady || cardInteractive)) {
+                miniFocus.requestFocus()
+                transferFocus = false
+            }
+        }
 
         Box(
             Modifier
@@ -428,8 +438,6 @@ internal fun PlayerSheet(
             if (showDockFace) {
                 val barAlpha = 1f - smoothstep(0f, .6f, cardFraction)
                 val cardAlpha = smoothstep(.2f, .95f, cardFraction)
-                val barReady = !state.cardExpanded && cardFraction == 0f
-                val cardInteractive = state.cardExpanded && cardReady
                 for (cardFace in listOf(false, true)) {
                     val faceAlpha = if (cardFace) cardAlpha else barAlpha
                     if (faceAlpha == 0f) continue
@@ -450,9 +458,21 @@ internal fun PlayerSheet(
                                 }
                                 .sheetSemantics(interactive)
                                 .then(if (interactive) {
-                                    Modifier.focusRequester(miniFocus).clickable(onClickLabel = dockActionLabel) {
-                                        if (cardFace) state.open() else state.expandDockCard(true)
+                                    val expandAction = if (!cardFace && !state.cardExpanded) {
+                                        Modifier.semantics {
+                                            customActions = listOf(
+                                                CustomAccessibilityAction(expandCardLabel) {
+                                                    state.expandDockCard(true)
+                                                    true
+                                                }
+                                            )
+                                        }
+                                    } else {
+                                        Modifier
                                     }
+                                    Modifier.focusRequester(miniFocus)
+                                        .clickable(onClickLabel = dockActionLabel, onClick = state::open)
+                                        .then(expandAction)
                                 } else Modifier)
                                 .then(if (cardFace) Modifier else Modifier.drawMusicPosition(
                                     position = { musicState.position.toFloat() },
@@ -581,8 +601,9 @@ private fun Modifier.sheetDrag(
     return pointerInput(state, entry, travel, fullArt) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
-            if (!state.canStartGesture()) return@awaitEachGesture
             val atDock = state.settled == 0f && !state.ownsBack
+            val canStart = if (atDock) state.canStartDockGesture() else state.canStartGesture()
+            if (!canStart) return@awaitEachGesture
             val atFull = state.progress == 1f
             if (atFull && fullArt != null) {
                 val margin = 24.dp.toPx()

@@ -3,6 +3,8 @@ package com.sosauce.chocola.feature.playing.presentation.expand
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FloatSpringSpec
 import androidx.compose.animation.core.FloatTweenSpec
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
@@ -89,6 +91,36 @@ class PlayerSheetStateTest {
     }
 
     @Test
+    fun dockObservingBeforeHostRegistrationCanSeeCardExpansion() {
+        val state = PlayerSheetState(CoroutineScope(EmptyCoroutineContext))
+        val entry = state.newEntry("player")
+        state.attach(entry)
+        val observation = Any()
+        val observer = SnapshotStateObserver { it() }
+        var invalidated = false
+        val onChanged: (Any) -> Unit = { invalidated = true }
+        observer.start()
+        try {
+            observer.observeReads(observation, onChanged) {
+                assertFalse(state.isCardExpanded(entry))
+            }
+            Snapshot.withMutableSnapshot { state.updateHost(entry, ready = false) }
+            assertTrue("host registration must invalidate the dock's initial read", invalidated)
+
+            invalidated = false
+            observer.observeReads(observation, onChanged) {
+                assertFalse(state.isCardExpanded(entry))
+            }
+            Snapshot.withMutableSnapshot { state.expandDockCard(true) }
+            assertTrue("expansion must invalidate the hosted dock", invalidated)
+            assertTrue(state.isCardExpanded(entry))
+        } finally {
+            observer.stop()
+            observer.clear()
+        }
+    }
+
+    @Test
     fun earlyTapBeforeMeasurementDoesNotClaimBackOwnership() {
         val state = PlayerSheetState(CoroutineScope(EmptyCoroutineContext))
         state.reduceMotion = true
@@ -101,7 +133,9 @@ class PlayerSheetStateTest {
         state.open()
         assertFalse("early tap must not claim back ownership", state.ownsBack)
 
-        // The dock stays interactive: the collapsed bar can still expand the card.
+        // The collapsed bar can still expand by swiping before full art is measured.
+        assertTrue(state.canStartDockGesture())
+        assertFalse(state.canStartGesture())
         state.expandDockCard(true)
         assertTrue(state.cardExpanded)
     }
@@ -117,9 +151,12 @@ class PlayerSheetStateTest {
 
         state.open()
         assertFalse(state.ownsBack)
+        assertFalse("a tap must not expand the small card", state.cardExpanded)
 
         // When ready turns true, updateHost cashes the queued tap in.
         state.updateHost(entry, ready = true)
         assertTrue("queued open should be cashed in", state.ownsBack)
+        assertEquals(1f, state.progress, 0f)
+        assertFalse(state.cardExpanded)
     }
 }
