@@ -134,6 +134,7 @@ internal fun PlayerSheet(
     val entry = state.dockEntry(route)
     val dock = state.dock(entry)
     val vinyl by rememberUseTurntable()
+    val carousel by rememberCarousel()
     val landscape = rememberIsLandscape()
     val portraitVinyl = vinyl && !landscape
     val artworkSeed = rememberPlayerArtworkSeed(musicState.track.artUri.takeIf { musicState.isPlayerReady })
@@ -344,7 +345,7 @@ internal fun PlayerSheet(
                     clip = true
                 }
                 .sheetDrag(state, entry, travel, fullArt, dock, cardReady)
-                .then(if (portraitVinyl && fullInteractive && fullArt != null) {
+                .then(if (carousel && portraitVinyl && fullInteractive && fullArt != null) {
                     Modifier.vinylTrackSwipe(fullArt, rtl, onHandlePlayerActions)
                 } else Modifier),
             contentAlignment = AbsoluteAlignment.TopLeft
