@@ -2,7 +2,6 @@
 
 package com.sosauce.chocola.feature.library.presentation.album.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
@@ -92,7 +91,7 @@ fun SharedTransitionScope.AlbumCard(
                 contentDescription = stringResource(R.string.artwork),
                 modifier = Modifier.fillMaxSize()
             )
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = !isInSelectionMode,
                 modifier = Modifier.align(Alignment.TopEnd),
                 enter = scaleIn(bouncySpec()),
