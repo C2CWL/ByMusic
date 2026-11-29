@@ -16,10 +16,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalNavigationDrawer
 import top.yukonga.miuix.kmp.basic.Scaffold
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.material3.DrawerValue
+import com.sosauce.chocola.feature.library.presentation.main.drawer.SwipeModalDrawer
+import com.sosauce.chocola.feature.library.presentation.main.drawer.rememberDrawerCommands
+import com.sosauce.chocola.feature.library.presentation.main.drawer.rememberSwipeDrawerState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -27,8 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -128,13 +126,15 @@ fun SharedTransitionScope.MainScreen(
     val libraryViewModel = koinViewModel<SettingsLibraryViewModel>()
     ObserveLibraryScanEvents(libraryViewModel.events)
 
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val drawerScope = rememberCoroutineScope()
-    ModalNavigationDrawer(
+    val drawerState = rememberSwipeDrawerState()
+    val drawerCommands = rememberDrawerCommands(drawerState)
+    SwipeModalDrawer(
         drawerState = drawerState,
+        paneName = stringResource(R.string.navigation),
+        onDismiss = drawerCommands::close,
         drawerContent = {
             LibraryDrawerSheet(
-                drawerState = drawerState,
+                onClose = drawerCommands::close,
                 groupByFolders = groupByFolders,
                 onGroupByFoldersChange = { groupByFoldersPreference = it },
                 onScan = { libraryViewModel.handleLibraryAction(LibraryActions.ForceRescan) },
@@ -148,7 +148,7 @@ fun SharedTransitionScope.MainScreen(
             LibraryTopBar(
                 handleBack = !fullPlayerVisible,
                 textFieldState = textFieldState,
-                onOpenDrawer = { drawerScope.launch { drawerState.open() } }
+                onOpenDrawer = drawerCommands::open
             )
         },
         floatingActionButton = {
