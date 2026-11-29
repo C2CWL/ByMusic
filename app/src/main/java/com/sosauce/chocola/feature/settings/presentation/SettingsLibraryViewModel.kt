@@ -10,6 +10,7 @@ import com.sosauce.chocola.core.data.mapper.toFolders
 import com.sosauce.chocola.core.domain.model.CuteTrack
 import com.sosauce.chocola.core.domain.model.Folder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,8 +26,9 @@ class SettingsLibraryViewModel(
 ) : ViewModel() {
 
 
-    private val _events = Channel<LibraryEvents>()
+    private val _events = Channel<LibraryEvents>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
+    private var rescanJob: Job? = null
 
     val state = combine(
         safManager.fetchLatestSafTracks(),
@@ -56,7 +58,8 @@ class SettingsLibraryViewModel(
             }
 
             is LibraryActions.ForceRescan -> {
-                viewModelScope.launch(Dispatchers.IO) {
+                if (rescanJob?.isActive == true) return
+                rescanJob = viewModelScope.launch(Dispatchers.IO) {
                     try {
                         abstractTracksScanner.forceScanDevice()
                         _events.trySend(LibraryEvents.RescanSuccessful)

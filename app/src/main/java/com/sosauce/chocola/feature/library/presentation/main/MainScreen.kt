@@ -57,15 +57,20 @@ import com.sosauce.chocola.core.presentation.components.CuteSearchbarDefaults
 import com.sosauce.chocola.core.presentation.components.TracksSelectedBar
 import com.sosauce.chocola.core.presentation.components.trackItems
 import com.sosauce.chocola.core.presentation.navigation.Screen
+import com.sosauce.chocola.core.presentation.preferences.rememberGroupByFolders
 import com.sosauce.chocola.core.presentation.util.barsContentTransform
 import com.sosauce.chocola.core.presentation.util.selfAlignHorizontally
 import com.sosauce.chocola.feature.library.presentation.main.components.FolderHeader
 import com.sosauce.chocola.feature.playing.presentation.expand.LocalPlayerSheet
+import com.sosauce.chocola.feature.settings.presentation.LibraryActions
+import com.sosauce.chocola.feature.settings.presentation.ObserveLibraryScanEvents
+import com.sosauce.chocola.feature.settings.presentation.SettingsLibraryViewModel
 import com.sosauce.nekobites.components.LoadingBox
 import com.sosauce.nekobites.components.NoXFound
 import com.sosauce.nekobites.components.Spacer
 import com.sosauce.sweetselect.SweetSelectState
 import com.sosauce.sweetselect.rememberSweetSelectState
+import org.koin.androidx.compose.koinViewModel
 
 // https://medium.com/@gregkorossy/hacking-lazylist-in-android-jetpack-compose-38afacb3df67
 @Composable
@@ -124,16 +129,21 @@ fun SharedTransitionScope.MainScreen(
         }
     }
 
+    var groupByFoldersPreference by rememberGroupByFolders()
+    val libraryViewModel = koinViewModel<SettingsLibraryViewModel>()
+    ObserveLibraryScanEvents(libraryViewModel.events)
+
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
             LibraryDrawerSheet(
-                trackCount = state.tracks.size,
-                onShuffle = { onHandlePlayerAction(PlayerActions.PlayFromSource(null, PlaySource.All)) },
+                drawerState = drawerState,
+                groupByFolders = groupByFolders,
+                onGroupByFoldersChange = { groupByFoldersPreference = it },
+                onScan = { libraryViewModel.handleLibraryAction(LibraryActions.ForceRescan) },
                 onNavigate = onNavigate,
-                onClose = { drawerScope.launch { drawerState.close() } }
             )
         }
     ) {
@@ -147,7 +157,6 @@ fun SharedTransitionScope.MainScreen(
             LibraryTopBar(
                 handleBack = !fullPlayerVisible,
                 textFieldState = textFieldState,
-                onOpenOnlineMusic = { onNavigate(Screen.Online) },
                 onOpenDrawer = { drawerScope.launch { drawerState.open() } }
             )
         },
