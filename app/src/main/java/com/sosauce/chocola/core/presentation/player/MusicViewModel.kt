@@ -191,6 +191,7 @@ class MusicViewModel(
                 } else {
                     stopPositionUpdates()
                     snapshotPlaybackPosition(player)
+                    persistSnapshot()
                 }
             }
 
@@ -233,6 +234,7 @@ class MusicViewModel(
                         position = newPosition.positionMs.coerceAtLeast(0)
                     )
                 }
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) persistSnapshot()
             }
 
 
@@ -321,11 +323,24 @@ class MusicViewModel(
         positionJob?.cancel()
         positionJob = viewModelScope.launch {
             snapshotPlaybackPosition(player)
+            var polls = 0
             while (isActive && LyricsPositionClock.shouldPollWhilePlaying(player.isPlaying)) {
                 delay(LyricsPositionClock.PLAYING_POLL_MS)
                 if (!isActive || !player.isPlaying) break
                 snapshotPlaybackPosition(player)
+                // Periodic snapshot so a killed process (where onCleared never runs)
+                // still restores near the last heard position. ~5s at a 50ms poll.
+                if (++polls % PERSIST_EVERY_N_POLLS == 0) {
+                    runCatching { userPreferences.saveSavedMusicState(musicState.value) }
+                }
             }
+        }
+    }
+
+    /** Best-effort snapshot at a discrete playback event (pause / seek). */
+    private fun persistSnapshot() {
+        viewModelScope.launch {
+            runCatching { userPreferences.saveSavedMusicState(musicState.value) }
         }
     }
 
@@ -788,6 +803,9 @@ class MusicViewModel(
         }
     }
 }
+
+/** Snapshot cadence while playing: 100 polls x 50ms = ~5s. */
+private const val PERSIST_EVERY_N_POLLS = 100
 
 /** Same settle time the vinyl tonearm waits after a skip before landing. */
 private const val ART_SETTLE_MS = 350L

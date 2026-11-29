@@ -85,9 +85,14 @@ internal class PlayerSheetState(private val scope: CoroutineScope) {
     fun dock(entry: PlayerDockEntry?) = docks.descriptor(entry)
 
     fun updateHost(entry: PlayerDockEntry?, ready: Boolean) {
+        // reset() clears pendingOpen, but a tap that arrived before the host
+        // attached is still a real user intent — carry it across and cash it
+        // in below once the sheet becomes ready.
+        val wasPending = pendingOpen
         if (entry == null || entry != activeEntry) reset()
         activeEntry = entry
         canOpen = ready
+        if (wasPending) pendingOpen = true
         if (ready && pendingOpen) open()
     }
 

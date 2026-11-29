@@ -190,8 +190,11 @@ internal fun PlayerSheet(
             state.open()
         }
     }
+    // Only give up a pending tap when there is genuinely no player to open.
+    // A short !ready window is normal on cold start (measurement still landing)
+    // and updateHost() cashes the tap in as soon as ready turns true.
     LaunchedEffect(state.ownsBack, ready, hostedEntry) {
-        if (state.ownsBack && !ready) {
+        if (state.ownsBack && hostedEntry == null) {
             delay(500L)
             state.cancelPendingOpen()
         }
