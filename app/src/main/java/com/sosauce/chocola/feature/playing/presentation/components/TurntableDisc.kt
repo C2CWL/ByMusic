@@ -154,11 +154,18 @@ internal fun TurntableDisc(
         Modifier.fillMaxSize(VinylLayout.PORTRAIT_COVER_IN_LABEL).clip(CircleShape)
     } else Modifier.fillMaxSize()
     val haloLayer = remember(surface, accent) { Modifier.turntableHalo(surface, accent) }
-    val vinylLayer = remember(surface, accent, slideTracks) {
-        if (slideTracks) Modifier.portraitVinyl(accent) else Modifier.clip(CircleShape).turntableVinyl(surface, accent)
+    val vinylLayer = remember(surface, accent, glint) {
+        // Portrait and landscape now share one red/pink vinyl recipe. Only the
+        // surrounding halo stays landscape-specific; the speckles twinkle with
+        // the same draw-time glint clock as the sheen, without recomposition.
+        Modifier.portraitVinyl(
+            accent = accent,
+            haloAlpha = if (slideTracks) ({ 1f }) else ({ 0f }),
+            sparklePhase = { glint.phase },
+        )
     }
-    val sheenLayer = remember(surface, accent, glint, slideTracks) {
-        Modifier.turntableSheen(surface, accent, glint, portrait = slideTracks)
+    val sheenLayer = remember(surface, accent, glint) {
+        Modifier.turntableSheen(surface, accent, glint, portrait = true)
     }
     val currentArmOffset by rememberUpdatedState(armOffset)
     val armLayer = remember(metal, armAngle) {
@@ -181,7 +188,7 @@ internal fun TurntableDisc(
             ) {
                 if (drawLabel) Box(
                     modifier = Modifier.fillMaxSize(labelFraction).clip(CircleShape)
-                        .background(if (slideTracks) turntableLabelWhite else surface),
+                        .background(turntableLabelWhite),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

@@ -46,7 +46,6 @@ import com.sosauce.chocola.feature.playing.presentation.components.portraitVinyl
 import com.sosauce.chocola.feature.playing.presentation.components.turntableHalo
 import com.sosauce.chocola.feature.playing.presentation.components.turntableLabelWhite
 import com.sosauce.chocola.feature.playing.presentation.components.turntableSheen
-import com.sosauce.chocola.feature.playing.presentation.components.turntableVinyl
 import kotlin.math.roundToInt
 
 /**
@@ -149,12 +148,12 @@ private fun VinylLyricsFlight(
 
     val currentHaloAlpha by rememberUpdatedState(haloAlpha)
     val currentArmDegrees by rememberUpdatedState(armDegrees)
-    val vinylLayer = remember(surface, accent, portraitVinyl) {
-        if (portraitVinyl) {
-            Modifier.portraitVinyl(accent) { currentHaloAlpha }
-        } else {
-            Modifier.clip(CircleShape).turntableVinyl(surface, accent)
-        }
+    val vinylLayer = remember(surface, accent, turntable.glint) {
+        Modifier.portraitVinyl(
+            accent = accent,
+            haloAlpha = if (portraitVinyl) ({ currentHaloAlpha }) else ({ 0f }),
+            sparklePhase = { turntable.glint.phase },
+        )
     }
     val armLayer = remember(metal) { Modifier.portraitTonearm(metal) { currentArmDegrees } }
 
@@ -193,7 +192,7 @@ private fun VinylLyricsFlight(
                 .placeRect(cover)
                 .graphicsLayer { rotationZ = degrees }
                 .clip(RoundedCornerShape(cornerPx))
-                .background(surface),
+                .background(turntableLabelWhite),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -215,7 +214,7 @@ private fun VinylLyricsFlight(
                 Modifier
                     .placeRect(disc)
                     .graphicsLayer { alpha = discAlpha }
-                    .turntableSheen(surface, accent, turntable.glint, portrait = portraitVinyl)
+                    .turntableSheen(surface, accent, turntable.glint, portrait = true)
             )
         }
         if (armAlpha > 0f) {
