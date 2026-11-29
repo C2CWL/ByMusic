@@ -172,7 +172,8 @@ private fun VinylLyricsFlight(
                     .graphicsLayer {
                         alpha = discAlpha
                         rotationZ = degrees
-                        if (portraitVinyl) compositingStrategy = CompositingStrategy.ModulateAlpha
+                        // Keep the particles outside the disc bounds visible during the fade.
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
                     }
                     .then(vinylLayer)
             )
