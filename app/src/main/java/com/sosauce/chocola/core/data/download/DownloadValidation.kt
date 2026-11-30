@@ -12,12 +12,17 @@ internal data class DownloadAudio(
     val flac: FlacInfo?
 ) {
     fun quality(expectedDurationMs: Long?): QualityTier = when (container) {
-        AudioContainer.FLAC ->
-            if ((flac?.bitsPerSample ?: 0) >= 24 && (flac?.sampleRate ?: 0) >= 48_000) {
+        AudioContainer.FLAC -> {
+            // Hi-Res exceeds CD quality on either axis: >16-bit or >44.1 kHz.
+            // Requiring both hid common 24-bit/44.1 kHz and 16-bit/48 kHz files.
+            val bitsPerSample = flac?.bitsPerSample ?: 0
+            val sampleRate = flac?.sampleRate ?: 0
+            if (bitsPerSample > 16 || sampleRate > 44_100) {
                 QualityTier.HIRES
             } else {
                 QualityTier.LOSSLESS
             }
+        }
         AudioContainer.OGG_OPUS, AudioContainer.AAC_ADTS, AudioContainer.MP4 -> QualityTier.LOSSY_192
         AudioContainer.OGG_VORBIS -> QualityTier.LOSSY_128
         else -> {
