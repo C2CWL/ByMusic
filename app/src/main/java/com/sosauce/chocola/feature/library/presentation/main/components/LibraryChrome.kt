@@ -58,6 +58,7 @@ import com.sosauce.chocola.core.designsystem.theme.isEffectiveDark
 import com.sosauce.chocola.core.designsystem.theme.selectThemeMode
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.core.presentation.preferences.rememberAppTheme
+import com.sosauce.chocola.core.presentation.preferences.rememberLibraryBackground
 import com.sosauce.chocola.core.presentation.preferences.rememberOledBlack
 import com.sosauce.chocola.feature.settings.presentation.SettingsAboutCard
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
@@ -84,8 +85,14 @@ fun LibraryTopBar(
     }
     BackHandler(enabled = handleBack && (searching || textFieldState.text.isNotEmpty())) { closeSearch() }
     LaunchedEffect(searching) { if (searching) focusRequester.requestFocus() }
+    // Custom list background is drawn on the scaffold content, under this bar. A solid bar
+    // leaves a black strip above the list, so the bar is transparent only while a background is set.
+    val libraryBackground by rememberLibraryBackground()
+    val showThrough = libraryBackground.startsWith("content://")
     SmallTopAppBar(
         title = stringResource(R.string.tracks),
+        color = if (showThrough) Color.Transparent else MaterialTheme.colorScheme.background,
+        showDivider = !showThrough,
         navigationIcon = {
             IconButton(onClick = onOpenDrawer) {
                 Icon(painterResource(R.drawable.menu), stringResource(R.string.navigation))
