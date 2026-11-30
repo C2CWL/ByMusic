@@ -2,6 +2,7 @@ package com.sosauce.chocola.core.data.audio
 
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
@@ -80,10 +81,15 @@ object AudioDiagnostics {
     private fun logOutputs(am: AudioManager?) {
         if (!enabled()) return
         if (am == null) return log("output|null", "outputDevices unavailable")
-        val devices = am.outputDevices
+        val devices = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
         if (devices.isEmpty()) return log("output|none", "outputDevices none")
         devices.forEach { d ->
-            val name = d.productName?.toString()?.trim()
+            val rawName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                d.productName?.toString()?.trim()
+            } else {
+                null
+            }
+            val name = rawName
                 ?.replace(Regex("\\s+"), " ")?.takeIf { it.isNotEmpty() } ?: "-"
             val detail = "type=${deviceType(d.type)} id=${d.id} name=$name"
             log("output|$detail", "outputDevice $detail")
