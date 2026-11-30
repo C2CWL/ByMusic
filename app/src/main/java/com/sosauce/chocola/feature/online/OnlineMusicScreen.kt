@@ -30,23 +30,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import io.github.suqi8.coui.kmp.basic.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.material3.ExperimentalMaterial3Api
-import top.yukonga.miuix.kmp.basic.Button
+import io.github.suqi8.coui.kmp.basic.Button
 import androidx.compose.material3.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
+import io.github.suqi8.coui.kmp.basic.IconButton
 import androidx.compose.material3.MaterialTheme
-import top.yukonga.miuix.kmp.basic.Scaffold
+import io.github.suqi8.coui.kmp.basic.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -158,7 +158,6 @@ fun SharedTransitionScope.OnlineMusicScreen(
                 Column {
                     SmallTopAppBar(
                         title = chart?.title ?: stringResource(R.string.online_music),
-                        color = colors.surfaceContainerLow,
                         navigationIcon = {
                             IconButton(onClick = if (chart == null) onNavigateBack else onCloseChart) {
                                 Icon(painterResource(R.drawable.back), stringResource(R.string.online_back))

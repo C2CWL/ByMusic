@@ -16,7 +16,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
-import top.yukonga.miuix.kmp.basic.Scaffold
+import io.github.suqi8.coui.kmp.basic.Scaffold
 import com.sosauce.chocola.feature.library.presentation.main.drawer.SwipeModalDrawer
 import com.sosauce.chocola.feature.library.presentation.main.drawer.rememberDrawerCommands
 import com.sosauce.chocola.feature.library.presentation.main.drawer.rememberSwipeDrawerState
