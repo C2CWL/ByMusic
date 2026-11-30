@@ -65,6 +65,15 @@ fun Player.playOrPause() {
     if (isPlaying) pause() else play()
 }
 
+fun Player.restartCurrentTrackIfRepeatOne(): Boolean {
+    if (repeatMode != Player.REPEAT_MODE_ONE) return false
+    val index = currentMediaItemIndex
+    if (mediaItemCount <= 0 || index !in 0 until mediaItemCount) return false
+    seekTo(index, 0)
+    play()
+    return true
+}
+
 fun Player.pauseWithFadeOut(durationMs: Long = 1000, steps: Int = 10) {
     val handler = Handler(Looper.getMainLooper())
     val interval = durationMs / steps
