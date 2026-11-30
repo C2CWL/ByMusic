@@ -5,6 +5,7 @@ package com.sosauce.chocola.app
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
+import android.media.AudioManager
 import androidx.annotation.OptIn
 import androidx.compose.ui.util.fastFilter
 import androidx.lifecycle.lifecycleScope
@@ -27,6 +28,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.sosauce.chocola.R
+import com.sosauce.chocola.core.data.audio.AudioDiagnostics
 import com.sosauce.chocola.core.data.audio.EqualizerManager
 import com.sosauce.chocola.core.data.diagnostics.DiagLogger
 import com.sosauce.chocola.core.data.online.OnlineDataSourceResolver
@@ -77,6 +79,9 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
     private var keepAliveEnabled = false
     private var keepAliveJob: Job? = null
+    private val audioDiagnosticsListener by lazy {
+        AudioDiagnostics.analyticsListener(getSystemService(AudioManager::class.java))
+    }
 
     val listener = object : Player.Listener {
 
@@ -278,7 +283,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             cache = onlinePlaybackCache,
             callFactory = { okHttpClient }
         )
-        val player: Player = ExoPlayer.Builder(applicationContext)
+        val player: ExoPlayer = ExoPlayer.Builder(applicationContext)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setDeviceVolumeControlEnabled(true)
             .setHandleAudioBecomingNoisy(true)
@@ -305,6 +310,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         )
 
         player.addListener(listener)
+        player.addAnalyticsListener(audioDiagnosticsListener)
 
         keepAliveJob = lifecycleScope.launch {
             applicationContext.dataStore.data
@@ -324,8 +330,10 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         statsRecorder.release()
         equalizerManager.releaseDynamicsProcessing()
         mediaLibrarySession?.let {
-            it.player.removeListener(listener)
-            it.player.release()
+            val player = it.player
+            if (player is ExoPlayer) player.removeAnalyticsListener(audioDiagnosticsListener)
+            player.removeListener(listener)
+            player.release()
             it.release()
             mediaLibrarySession = null
         }
@@ -350,8 +358,10 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         statsRecorder.onPlaybackEnded()
         equalizerManager.releaseDynamicsProcessing()
         mediaLibrarySession?.let {
-            it.player.removeListener(listener)
-            it.player.release()
+            val player = it.player
+            if (player is ExoPlayer) player.removeAnalyticsListener(audioDiagnosticsListener)
+            player.removeListener(listener)
+            player.release()
             it.release()
             mediaLibrarySession = null
         }
