@@ -113,15 +113,14 @@ class PluginMusicService(
         return normalizedSource(url, headers, result?.string("userAgent"), result?.string("quality")) ?: fallback
     }
 
-    /** getLyric → rawLrc + translation; without getLyric, the item's own rawLrc. */
+    /** getLyric → raw lyrics + optional translation; falls back to the remembered item. */
     suspend fun lyrics(id: OnlineMediaId): OnlineLyricsText? {
         val runtime = manager.runtime(id.pluginId)
         val item = itemFor(id, runtime.manifest.platform)
-        val fallback = item.string("rawLrc")?.let { OnlineLyricsText(it, item.string("translation")) }
+        val fallback = lyricsFromJson(item)
         if (!runtime.manifest.has("getLyric")) return fallback
-        val result = runtime.call("getLyric", listOf(item)) as? JsonObject ?: return fallback
-        val raw = result.string("rawLrc") ?: return fallback
-        return OnlineLyricsText(raw, result.string("translation"))
+        val result = runtime.call("getLyric", listOf(item))
+        return lyricsFromJson(result) ?: fallback
     }
 
     /** getMusicInfo: merges the extra fields into the remembered item. */
@@ -299,6 +298,32 @@ private fun stripUserInfo(raw: String): String? {
     val end = raw.indexOfAny(charArrayOf('/', '?', '#'), authority).let { if (it < 0) raw.length else it }
     if (at < 0 || at > end) return null
     return raw.removeRange(authority, at + 1)
+}
+
+private fun JsonObject.firstNonBlank(vararg keys: String): String? {
+    for (key in keys) {
+        val value = string(key)?.trim().orEmpty()
+        if (value.isNotEmpty()) return value
+    }
+    return null
+}
+
+private fun lyricsFromJson(value: JsonElement?): OnlineLyricsText? {
+    return when (value) {
+        is JsonObject -> {
+            (value["data"] as? JsonObject)?.let { lyricsFromJson(it) }?.let { return it }
+            val raw = value.firstNonBlank("rawLrc", "lrc", "lyric", "content") ?: return null
+            val translation = value.firstNonBlank(
+                "translation",
+                "translate",
+                "translatedLrc",
+                "translationLrc"
+            )
+            OnlineLyricsText(raw, translation)
+        }
+        is JsonPrimitive -> value.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let { OnlineLyricsText(it) }
+        else -> null
+    }
 }
 
 class PluginOnlineLyricsProvider(private val service: PluginMusicService) : OnlineLyricsProvider {

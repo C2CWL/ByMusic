@@ -53,6 +53,7 @@ import com.sosauce.chocola.core.presentation.util.changeRepeatMode
 import com.sosauce.chocola.core.presentation.util.pauseWithFadeOut
 import com.sosauce.chocola.core.presentation.util.playOrPause
 import com.sosauce.chocola.core.presentation.util.playRandom
+import com.sosauce.chocola.core.presentation.util.restartCurrentTrackIfRepeatOne
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -536,8 +537,16 @@ class MusicViewModel(
             is PlayerActions.RestartSong -> mediaController!!.seekTo(0)
             is PlayerActions.PlayRandom -> mediaController!!.playRandom()
             is PlayerActions.PlayOrPause -> mediaController!!.playOrPause()
-            is PlayerActions.SeekToNextMusic -> mediaController!!.seekToNextMediaItem()
-            is PlayerActions.SeekToPreviousMusic -> mediaController!!.seekToPreviousMediaItem()
+            is PlayerActions.SeekToNextMusic -> {
+                if (mediaController?.restartCurrentTrackIfRepeatOne() != true) {
+                    mediaController?.seekToNextMediaItem()
+                }
+            }
+            is PlayerActions.SeekToPreviousMusic -> {
+                if (mediaController?.restartCurrentTrackIfRepeatOne() != true) {
+                    mediaController?.seekToPreviousMediaItem()
+                }
+            }
             is PlayerActions.SeekTo -> mediaController!!.seekTo(mediaController!!.currentPosition + action.position)
             is PlayerActions.SeekToSlider -> mediaController!!.seekTo(action.position)
             is PlayerActions.SeekToAndPlay -> {
@@ -547,19 +556,19 @@ class MusicViewModel(
             }
             is PlayerActions.RewindTo -> mediaController!!.seekTo(mediaController!!.currentPosition - action.position)
             is PlayerActions.PlayTrack -> {
+                val controller = mediaController ?: return
                 val targetMediaId = action.track.mediaId
-                var index = 0
-                for (i in 0..mediaController!!.mediaItemCount) {
-                    if (mediaController!!.getMediaItemAt(i).mediaId == targetMediaId) {
-                        index = i
-                        break
-                    }
+                val existingIndex = (0 until controller.mediaItemCount).firstOrNull { index ->
+                    controller.getMediaItemAt(index).mediaId == targetMediaId
                 }
-
-                index.let { index ->
-                    mediaController!!.seekTo(index, 0)
-                    mediaController!!.play()
+                if (existingIndex != null) {
+                    controller.seekTo(existingIndex, 0)
+                } else {
+                    val appendIndex = controller.mediaItemCount
+                    controller.addMediaItem(appendIndex, action.track.toMediaItem())
+                    controller.seekTo(appendIndex, 0)
                 }
+                controller.play()
             }
 
             is PlayerActions.StopPlayback -> {
