@@ -38,7 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import top.yukonga.miuix.kmp.basic.Scaffold
+import io.github.suqi8.coui.kmp.basic.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
@@ -431,12 +431,12 @@ fun FeaturedCard(
     description: String,
     onClick: () -> Unit
 ) {
-    val colors = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
-    top.yukonga.miuix.kmp.basic.BasicComponent(
+    val colors = io.github.suqi8.coui.kmp.theme.COUITheme.colorScheme
+    io.github.suqi8.coui.kmp.basic.BasicComponent(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(colors.surfaceContainer),
+            .background(colors.cardBackground),
         title = title,
         summary = description,
         startAction = {
@@ -452,7 +452,7 @@ fun FeaturedCard(
                     painterResource(icon),
                     null,
                     Modifier.size(22.dp),
-                    tint = colors.onSecondaryContainer
+                    tint = colors.labelPrimary
                 )
             }
         },

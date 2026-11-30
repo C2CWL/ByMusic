@@ -61,10 +61,10 @@ import com.sosauce.chocola.core.presentation.preferences.rememberAppTheme
 import com.sosauce.chocola.core.presentation.preferences.rememberOledBlack
 import com.sosauce.chocola.feature.settings.presentation.SettingsAboutCard
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.TextField
+import io.github.suqi8.coui.kmp.basic.Icon
+import io.github.suqi8.coui.kmp.basic.IconButton
+import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
+import io.github.suqi8.coui.kmp.basic.TextField
 
 @Composable
 fun LibraryTopBar(

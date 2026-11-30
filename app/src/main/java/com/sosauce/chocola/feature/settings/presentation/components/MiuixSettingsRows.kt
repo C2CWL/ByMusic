@@ -15,10 +15,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.suqi8.coui.kmp.basic.BasicComponent
+import io.github.suqi8.coui.kmp.basic.Icon
+import io.github.suqi8.coui.kmp.basic.Switch
+import io.github.suqi8.coui.kmp.theme.COUITheme
 
 @Composable
 internal fun SettingsClickable(
@@ -59,7 +59,7 @@ private fun SettingsRow(
     endActions: @Composable (RowScope.() -> Unit)? = null,
 ) {
     BasicComponent(
-        modifier = modifier.background(MiuixTheme.colorScheme.surfaceContainer),
+        modifier = modifier.background(COUITheme.colorScheme.cardBackground),
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         title = title,
         summary = description,

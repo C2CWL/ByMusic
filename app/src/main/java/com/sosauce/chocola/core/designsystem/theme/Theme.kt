@@ -2,10 +2,10 @@
 
 package com.sosauce.chocola.core.designsystem.theme
 
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
-import top.yukonga.miuix.kmp.theme.lightColorScheme
-import top.yukonga.miuix.kmp.theme.darkColorScheme
+import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.LocalContentColor as COUILocalContentColor
+import io.github.suqi8.coui.kmp.theme.lightColorScheme
+import io.github.suqi8.coui.kmp.theme.darkColorScheme
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -93,16 +93,19 @@ fun ChocolaTheme(
             val colors = androidx.compose.runtime.remember(isDark, material) {
                 (if (isDark) darkColorScheme() else lightColorScheme()).copy(
                     primary = material.primary, onPrimary = material.onPrimary,
-                    surface = material.background, onSurface = material.onBackground,
-                    background = material.surfaceContainerLow, onBackground = material.onSurface,
+                    // Miuix surface/onSurface/background/onBackground map to COUI
+                    // backgroundWithCard/labelPrimary/backgroundElevated/labelPrimary.
+                    backgroundWithCard = material.background,
+                    labelPrimary = material.onSurface,
+                    backgroundElevated = material.surfaceContainerLow,
                 )
             }
-            MiuixTheme(colors = colors) {
-                // M3 1.5 and Miuix 0.9.4 no longer provide LocalContentColor in these
-                // theme overloads; without it, Text/Icon default to black on OLED surfaces.
+            COUITheme(colors = colors) {
+                // M3 1.5 and this COUI theme overload do not provide LocalContentColor;
+                // without it, Text/Icon default to black on OLED surfaces.
                 CompositionLocalProvider(
-                    LocalContentColor provides colors.onBackground,
-                    MiuixLocalContentColor provides colors.onBackground
+                    LocalContentColor provides colors.labelPrimary,
+                    COUILocalContentColor provides colors.labelPrimary
                 ) {
                     content()
                 }

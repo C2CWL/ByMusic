@@ -35,7 +35,7 @@ fun CuteListItem(
         .clip(shape)
         .background(backgroundColor)
     // BasicComponent handles taps; a combined gesture owns both actions for selectable rows.
-    top.yukonga.miuix.kmp.basic.BasicComponent(
+    io.github.suqi8.coui.kmp.basic.BasicComponent(
         modifier = if (onLongClick == null) container else container.combinedClickable(
             onClick = { onClick?.invoke() }, onLongClick = onLongClick
         ),
