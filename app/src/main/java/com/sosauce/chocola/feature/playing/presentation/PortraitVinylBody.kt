@@ -1,5 +1,9 @@
 package com.sosauce.chocola.feature.playing.presentation
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -46,6 +50,7 @@ import com.sosauce.chocola.core.presentation.preferences.rememberShowAlbumName
 import com.sosauce.chocola.feature.lyrics.presentation.LyricsKaraoke
 import com.sosauce.chocola.feature.playing.presentation.components.Artwork
 import com.sosauce.chocola.feature.playing.presentation.components.LocalOpenVinylLyrics
+import com.sosauce.chocola.feature.playing.presentation.expand.systemAnimationsDisabled
 import java.util.Locale
 import kotlin.math.floor
 
@@ -205,13 +210,24 @@ internal fun PortraitVinylBody(
                         contentColor = colors.onPrimary
                     )
                 ) {
-                    Icon(
-                        painterResource(if (musicState.isPlaying) R.drawable.widget_pause else R.drawable.widget_play),
-                        stringResource(
-                            if (musicState.isPlaying) R.string.vinyl_pause else R.string.play
-                        ),
-                        modifier = Modifier.size(32.dp)
-                    )
+                    val reduceMotion = systemAnimationsDisabled()
+                    AnimatedContent(
+                        targetState = musicState.isPlaying,
+                        transitionSpec = {
+                            if (reduceMotion) {
+                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                            } else {
+                                fadeIn(tween(120)) togetherWith fadeOut(tween(120))
+                            }
+                        },
+                        label = "Vinyl play/pause icon"
+                    ) { playing ->
+                        Icon(
+                            painterResource(if (playing) R.drawable.widget_pause else R.drawable.widget_play),
+                            stringResource(if (playing) R.string.vinyl_pause else R.string.play),
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
                 }
                 Box(controlSlot, contentAlignment = Alignment.Center) {
                     if (NowPlayingButton.NEXT !in hiddenButtons) {
