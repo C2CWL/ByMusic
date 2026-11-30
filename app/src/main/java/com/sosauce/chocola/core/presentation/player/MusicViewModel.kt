@@ -53,6 +53,7 @@ import com.sosauce.chocola.core.presentation.util.changeRepeatMode
 import com.sosauce.chocola.core.presentation.util.pauseWithFadeOut
 import com.sosauce.chocola.core.presentation.util.playOrPause
 import com.sosauce.chocola.core.presentation.util.playRandom
+import com.sosauce.chocola.core.presentation.util.restartCurrentTrackIfRepeatOne
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
