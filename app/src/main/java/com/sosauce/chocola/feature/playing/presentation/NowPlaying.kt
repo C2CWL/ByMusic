@@ -197,7 +197,7 @@ private fun NowPlayingContent(
             musicState = musicState,
             hiddenButtons = hiddenButtons,
             onHandlePlayerActions = onHandlePlayerActions,
-            showArtBackground = useArtBackground && !useTurntable,
+            showArtBackground = useArtBackground,
             artwork = { artModifier ->
                 Artwork(
                     modifier = artModifier,
