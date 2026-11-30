@@ -436,7 +436,7 @@ fun FeaturedCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(colors.surfaceContainer),
+            .background(colors.cardBackground),
         title = title,
         summary = description,
         startAction = {
@@ -452,7 +452,7 @@ fun FeaturedCard(
                     painterResource(icon),
                     null,
                     Modifier.size(22.dp),
-                    tint = colors.onSecondaryContainer
+                    tint = colors.labelPrimary
                 )
             }
         },
