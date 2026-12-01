@@ -12,12 +12,12 @@ class VinylSparklesTest {
     fun layoutIsDeterministicAndSpreadAcrossTheRecord() {
         val sparkles = vinylSparkles()
         assertEquals(sparkles, vinylSparkles())
-        assertTrue(sparkles.size in 200..320)
+        assertTrue(sparkles.size in 800..1100)
         assertEquals(sparkles.size, sparkles.map { it.x to it.y }.toSet().size)
         val distances = sparkles.map { hypot(it.x.toDouble(), it.y.toDouble()) }
         // The field covers the grooves, not just a ring at the rim.
-        assertTrue(distances.any { it < .5 })
-        assertTrue(distances.any { it > .9 })
+        assertTrue(distances.count { it < .5 } > sparkles.size / 8)
+        assertTrue(distances.count { it > .85 } > sparkles.size / 8)
     }
 
     @Test
@@ -35,12 +35,16 @@ class VinylSparklesTest {
     fun particlesVaryAndEachKeepsItsOwnTwinkle() {
         val sparkles = vinylSparkles()
         assertTrue(sparkles.all {
-            it.radiusFraction in 0.001f..0.006f &&
-                it.alpha in 0.09f..0.96f &&
-                it.periodSeconds in 1.5f..4.5f &&
-                it.phase in 0f..1f
+            it.radiusFraction in 0.0004f..0.005f &&
+                it.alpha in 0.15f..0.96f &&
+                it.periodSeconds in 2.3f..6.8f &&
+                it.phase in 0f..1f &&
+                it.orbitTurnsPerSecond in -0.02f..0.02f &&
+                it.orbitTurnsPerSecond != 0f
         })
         assertTrue(sparkles.map { it.radiusFraction }.toSet().size > sparkles.size / 2)
         assertTrue(sparkles.map { it.periodSeconds }.toSet().size > sparkles.size / 2)
+        assertTrue(sparkles.count { it.orbitTurnsPerSecond > 0f } > sparkles.size / 3)
+        assertTrue(sparkles.count { it.orbitTurnsPerSecond < 0f } > sparkles.size / 3)
     }
 }
