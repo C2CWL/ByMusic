@@ -57,6 +57,9 @@ import com.sosauce.chocola.feature.playing.presentation.components.LocalArtworkS
 import com.sosauce.chocola.feature.playing.presentation.components.MoreOptionsButton
 import com.sosauce.chocola.feature.playing.presentation.components.QuickActionsRow
 import com.sosauce.chocola.feature.playing.presentation.components.TurntableTheme
+import com.sosauce.chocola.feature.playing.presentation.components.BackdropWeather
+import com.sosauce.chocola.feature.playing.presentation.components.BackdropWeatherLayer
+import com.sosauce.chocola.core.presentation.preferences.rememberBackdropWeather
 import com.sosauce.chocola.feature.playing.presentation.components.rememberTurntableEnabled
 import com.sosauce.chocola.feature.playing.presentation.components.hasVisibleQuickActions
 
@@ -123,10 +126,15 @@ fun NowPlayingLayout(
         }
 
     }
+    val weatherName by rememberBackdropWeather()
+    val weather = BackdropWeather.entries.firstOrNull { it.name == weatherName } ?: BackdropWeather.OFF
     if (LocalArtworkSlot.current != null) {
         content()
     } else {
-        TurntableTheme(enabled = useTurntable, artworkUri = musicState.track.artUri, content = content)
+        TurntableTheme(enabled = useTurntable, artworkUri = musicState.track.artUri) {
+            BackdropWeatherLayer(weather)
+            content()
+        }
     }
 }
 

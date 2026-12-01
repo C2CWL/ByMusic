@@ -24,10 +24,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -137,6 +139,21 @@ internal fun TurntableDisc(
         }
     }
 
+    // Starlight keeps twinkling after playback stops. Its clock is independent
+    // of the record spin, which only runs while playing.
+    val starEpoch = remember { SystemClock.uptimeMillis() }
+    var starSeconds by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(lifecycle, motionPaused, animationsDisabled, slideTracks) {
+        if (!slideTracks || motionPaused || animationsDisabled) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                withFrameNanos {
+                    starSeconds = (SystemClock.uptimeMillis() - starEpoch) / 1000f
+                }
+            }
+        }
+    }
+
     // The page recomposes on every position tick; remembering the drawing
     // modifiers keeps their caches (brushes, strokes) until size/color change.
     val discFraction = if (slideTracks) VinylLayout.PORTRAIT_DISC_FRACTION else TURNTABLE_DISC_FRACTION
@@ -164,6 +181,9 @@ internal fun TurntableDisc(
     }
     val sheenLayer = remember(surface, accent) {
         Modifier.turntableSheen(surface, accent, portrait = true)
+    }
+    val starLayer = remember(accent, slideTracks) {
+        if (slideTracks) Modifier.portraitStarlight(accent) { starSeconds } else Modifier
     }
     val currentArmOffset by rememberUpdatedState(armOffset)
     val armLayer = remember(metal, armAngle) {
@@ -224,6 +244,15 @@ internal fun TurntableDisc(
                         .fillMaxSize(discFraction)
                         .align(Alignment.CenterStart)
                         .then(sheenLayer),
+            )
+            // Starlight neither spins nor stops with playback: its own clock
+            // keeps the specks fading in and out while the record is still.
+            if (slideTracks) Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize(discFraction)
+                        .align(Alignment.CenterStart)
+                        .then(starLayer),
             )
         }
     }

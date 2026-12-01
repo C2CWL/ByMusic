@@ -9,32 +9,38 @@ import org.junit.Test
 class VinylSparklesTest {
 
     @Test
-    fun layoutIsDeterministicAndSparse() {
+    fun layoutIsDeterministicAndSpreadAcrossTheRecord() {
         val sparkles = vinylSparkles()
         assertEquals(sparkles, vinylSparkles())
-        assertTrue(sparkles.size in 40..80)
+        assertTrue(sparkles.size in 200..320)
         assertEquals(sparkles.size, sparkles.map { it.x to it.y }.toSet().size)
+        val distances = sparkles.map { hypot(it.x.toDouble(), it.y.toDouble()) }
+        // The field covers the grooves, not just a ring at the rim.
+        assertTrue(distances.any { it < .5 })
+        assertTrue(distances.any { it > .9 })
     }
 
     @Test
-    fun particlesStayOnTheOuterRecordAndHaloOutsideBothLabels() {
+    fun particlesStayOutsideTheCoverAndInsideTheRim() {
         val sparkles = vinylSparkles()
-        val distances = sparkles.map { hypot(it.x, it.y) }
-        assertTrue(distances.all { it in .88f..1.16f })
-        assertTrue(distances.any { it < 1f })
-        assertTrue(distances.any { it > 1.02f })
-        val labelFraction = maxOf(TURNTABLE_LABEL_FRACTION, VinylLayout.PORTRAIT_LABEL_FRACTION)
-        sparkles.zip(distances).forEach { (sparkle, distance) ->
+        val labelFraction = maxOf(TURNTABLE_LABEL_FRACTION, VinylLayout.PORTRAIT_LABEL_FRACTION) / 2f
+        sparkles.forEach { sparkle ->
+            val distance = hypot(sparkle.x, sparkle.y)
             assertTrue(distance - sparkle.radiusFraction > labelFraction)
-            assertTrue(distance + sparkle.radiusFraction < 1.16f)
+            assertTrue(distance + sparkle.radiusFraction < 1.02f)
         }
     }
 
     @Test
-    fun particlesVaryInSizeAndBrightnessWithinSubtleBounds() {
+    fun particlesVaryAndEachKeepsItsOwnTwinkle() {
         val sparkles = vinylSparkles()
-        assertTrue(sparkles.all { it.radiusFraction in 0.0015f..0.0045f && it.alpha in 0.09f..0.54f })
+        assertTrue(sparkles.all {
+            it.radiusFraction in 0.001f..0.006f &&
+                it.alpha in 0.09f..0.96f &&
+                it.periodSeconds in 1.5f..4.5f &&
+                it.phase in 0f..1f
+        })
         assertTrue(sparkles.map { it.radiusFraction }.toSet().size > sparkles.size / 2)
-        assertTrue(sparkles.map { it.alpha }.toSet().size > sparkles.size / 2)
+        assertTrue(sparkles.map { it.periodSeconds }.toSet().size > sparkles.size / 2)
     }
 }
