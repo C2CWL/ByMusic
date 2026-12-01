@@ -78,8 +78,6 @@ data object PreferencesKeys {
     val TRACK_STYLE = stringPreferencesKey("TRACK_STYLE")
 
     val ART_LYRICS = booleanPreferencesKey("ART_LYRICS")
-    val FLOATING_LYRICS_ENABLED = booleanPreferencesKey("FLOATING_LYRICS_ENABLED")
-    val LOCKSCREEN_LYRICS_ENABLED = booleanPreferencesKey("LOCKSCREEN_LYRICS_ENABLED")
     val INITIAL_SCREEN = stringPreferencesKey("INITIAL_SCREEN")
     val EQUALIZER_GAINS = stringPreferencesKey("EQUALIZER_GAINS")
 

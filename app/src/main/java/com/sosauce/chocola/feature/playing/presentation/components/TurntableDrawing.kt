@@ -23,9 +23,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -313,87 +310,112 @@ internal fun Modifier.portraitStarlight(
 
 internal fun Modifier.portraitTonearm(accent: Color, angle: () -> Float): Modifier = drawWithCache {
     val unit = size.minDimension
-    // Pivot sits just outside the disc's upper-right edge. At the on-disc angle the
-    // straight arm lands the stylus outside the cover label (see TurntableMotion).
-    val pivot = Offset(size.width * .93f, size.height * .115f)
+    val pivot = Offset(size.width * .965f, size.height * .153f)
+    val head = Offset(pivot.x - unit * .091f, pivot.y + unit * .66f)
+    val tube = Path().apply {
+        moveTo(pivot.x, pivot.y)
+        lineTo(pivot.x, pivot.y + unit * .38f)
+        cubicTo(
+            pivot.x, pivot.y + unit * .51f,
+            head.x + unit * .061f, head.y - unit * .09f,
+            head.x, head.y,
+        )
+    }
     val tint = portraitVinylTint(accent)
-    val brass = lerp(tint, turntableSteelShadow, .28f)
-    val bright = lerp(brass, turntableLabelWhite, .5f)
-    val dark = lerp(brass, Color.Black, .5f)
-
-    val plateWidth = unit * .105f
-    val plateOrigin = pivot - Offset(plateWidth / 2f, unit * .055f)
-    val plateSize = Size(plateWidth, unit * .145f)
-    val plateCorners = CornerRadius(plateWidth * .5f)
+    val brass = lerp(tint, turntableSteelShadow, .36f)
+    val bright = lerp(brass, turntableLabelWhite, .43f)
+    val dark = lerp(brass, Color.Black, .52f)
+    val plateWidth = unit * .126f
+    val plateOrigin = pivot - Offset(plateWidth / 2f, unit * .084f)
+    val plateSize = Size(plateWidth, unit * .204f)
+    val plateCorners = CornerRadius(plateWidth * .48f)
+    val plateEdge = Stroke(.7.dp.toPx())
     val plate = Brush.verticalGradient(
-        listOf(turntableSteelShadow.copy(alpha = .72f), Color.Black.copy(alpha = .62f)),
+        listOf(turntableSteelShadow.copy(alpha = .63f), Color.Black.copy(alpha = .57f)),
         startY = plateOrigin.y,
         endY = plateOrigin.y + plateSize.height,
     )
-
-    val pivotRadius = unit * .034f
+    val pivotRadius = unit * .046f
     val hub = Brush.radialGradient(
         0f to bright,
-        .55f to brass,
+        .64f to brass,
         1f to dark,
-        center = pivot - Offset(pivotRadius * .28f, pivotRadius * .28f),
-        radius = pivotRadius * 1.25f,
+        center = pivot - Offset(pivotRadius * .25f, pivotRadius * .25f),
+        radius = pivotRadius * 1.31f,
     )
-    val recessRadius = pivotRadius * .42f
+    val recessRadius = pivotRadius * .46f
     val recess = Brush.radialGradient(
         listOf(dark, brass),
-        center = pivot - Offset(0f, recessRadius * .2f),
-        radius = recessRadius * 1.2f,
+        center = pivot - Offset(0f, recessRadius * .24f),
+        radius = recessRadius * 1.24f,
     )
-
-    // Straight tonearm. Length and lean put the stylus on the grooves, just
-    // outside the cover label, when the arm is down (see TurntableMotion).
-    val armAngle = 26f
-    val armLength = unit * .62f
-    val armEnd = Offset(
-        pivot.x - armLength * sin(Math.toRadians(armAngle.toDouble())).toFloat(),
-        pivot.y + armLength * cos(Math.toRadians(armAngle.toDouble())).toFloat(),
+    val rodWidth = unit * .027f
+    val rod = Brush.horizontalGradient(
+        listOf(dark, bright, brass, dark),
+        startX = pivot.x - rodWidth / 2f,
+        endX = pivot.x + rodWidth / 2f,
     )
-    val tubeWidth = unit * .013f
-    val shadowOffset = unit * .01f
-
-    val headWidth = unit * .078f
-    val headHeight = unit * .046f
-    val headOrigin = Offset(armEnd.x - headWidth * .62f, armEnd.y - headHeight * .5f)
-    val headCorners = CornerRadius(unit * .012f)
+    val headSize = Size(unit * .058f, unit * .104f)
+    val headOrigin = head - Offset(headSize.width / 2f, headSize.height / 2f)
+    val headCorners = CornerRadius(unit * .011f)
     val cartridge = Brush.linearGradient(
-        0f to bright, .35f to brass, .8f to brass, 1f to dark,
+        0f to bright, .30f to brass, .76f to brass, 1f to dark,
         start = headOrigin,
-        end = headOrigin + Offset(headWidth, headHeight),
+        end = headOrigin + Offset(headSize.width, headSize.height * .52f),
     )
-    val stylusOffset = Offset(-headWidth * .06f, headHeight * .55f)
+    val fingerStroke = Stroke(unit * .004f)
+    val tubeWidth = minOf(4.6.dp.toPx(), unit * .016f)
+    val tubeEdge = Stroke(tubeWidth, cap = StrokeCap.Round)
+    val tubeMid = Stroke(tubeWidth * .63f, cap = StrokeCap.Round)
+    val tubeSpecular = Stroke(tubeWidth * .22f, cap = StrokeCap.Round)
+    val shadowOuter = Stroke(tubeWidth * 2.5f, cap = StrokeCap.Round)
+    val shadowInner = Stroke(tubeWidth * 1.7f, cap = StrokeCap.Round)
+    val shadowOffset = unit * .013f
+    val headJoint = headOrigin + Offset(headSize.width * .22f, -unit * .012f)
+    val jointSize = Size(headSize.width * .56f, unit * .022f)
 
     onDrawBehind {
         val degrees = angle() - TurntableMotion.ARM_REST_DEGREES
         val mirror = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
         scale(scaleX = mirror, scaleY = 1f) {
             drawRoundRect(
-                Color.Black.copy(alpha = .22f),
+                Color.Black.copy(alpha = .18f),
                 plateOrigin + Offset(shadowOffset, shadowOffset), plateSize, plateCorners,
             )
             drawRoundRect(plate, plateOrigin, plateSize, plateCorners)
+            drawRoundRect(turntableSteelLight.copy(alpha = .12f), plateOrigin, plateSize, plateCorners, style = plateEdge)
             rotate(degrees, pivot) {
                 translate(shadowOffset, shadowOffset) {
-                    drawLine(Color.Black.copy(alpha = .18f), pivot, armEnd, strokeWidth = tubeWidth * 2.4f, cap = StrokeCap.Round)
+                    drawPath(tube, Color.Black.copy(alpha = .11f), style = shadowOuter)
+                    drawPath(tube, Color.Black.copy(alpha = .20f), style = shadowInner)
                 }
-                drawLine(dark, pivot, armEnd, strokeWidth = tubeWidth, cap = StrokeCap.Round)
-                drawLine(bright, pivot, armEnd, strokeWidth = tubeWidth * .45f, cap = StrokeCap.Round, alpha = .55f)
-                rotate(armAngle, armEnd) {
+                drawPath(tube, turntableSteelShadow, style = tubeEdge)
+                translate(left = -tubeWidth * .09f) {
+                    drawPath(tube, turntableSteelLight, alpha = .48f, style = tubeMid)
+                }
+                translate(left = -tubeWidth * .20f) {
+                    drawPath(tube, turntableSteelLight, alpha = .74f, style = tubeSpecular)
+                }
+                rotate(31f, head) {
+                    val fingerSize = Size(headSize.width * .46f, headSize.height * .25f)
+                    val fingerOrigin = head + Offset(-fingerSize.width / 2f, headSize.height * .39f)
+                    drawRoundRect(brass, headJoint, jointSize, CornerRadius(unit * .004f))
                     drawRoundRect(
-                        Color.Black.copy(alpha = .2f),
-                        headOrigin + Offset(shadowOffset, shadowOffset),
-                        Size(headWidth, headHeight),
-                        headCorners,
+                        brass, fingerOrigin, fingerSize, CornerRadius(unit * .004f), style = fingerStroke,
                     )
-                    drawRoundRect(cartridge, headOrigin, Size(headWidth, headHeight), headCorners)
-                    drawCircle(dark, unit * .008f, armEnd + stylusOffset)
+                    drawRoundRect(
+                        Color.Black.copy(alpha = .23f),
+                        headOrigin + Offset(shadowOffset, shadowOffset), headSize, headCorners,
+                    )
+                    drawRoundRect(cartridge, headOrigin, headSize, headCorners)
                 }
-                drawCircle(Color.Black.copy(alpha = .25f), pivotRadius * 1.08f, pivot + Offset(0f, unit * .004f))
+                drawRoundRect(
+                    rod,
+                    pivot - Offset(rodWidth / 2f, unit * .094f),
+                    Size(rodWidth, unit * .176f),
+                    CornerRadius(rodWidth * .24f),
+                )
+                drawCircle(Color.Black.copy(alpha = .27f), pivotRadius * 1.05f, pivot + Offset(0f, unit * .006f))
                 drawCircle(hub, pivotRadius, pivot)
                 drawCircle(recess, recessRadius, pivot)
             }
