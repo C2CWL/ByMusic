@@ -14,6 +14,7 @@ import com.sosauce.chocola.core.data.datastore.PreferencesKeys.AOD_SHOW_CONTROLS
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.ARTIST_SORT
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.ARTWORK_SHAPE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.ART_AS_BACKGROUND
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.BACKDROP_WEATHER
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.ART_LYRICS
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.AUTO_ADD_SUBFOLDERS
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.CAROUSEL
@@ -127,6 +128,10 @@ fun rememberArtworkShape() =
 @Composable
 fun rememberUseArtAsBackground() =
     rememberPreference(key = ART_AS_BACKGROUND, defaultValue = false)
+
+@Composable
+fun rememberBackdropWeather() =
+    rememberPreference(key = BACKDROP_WEATHER, defaultValue = "")
 
 @Composable
 fun rememberUseTurntable() =
