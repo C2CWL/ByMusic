@@ -180,9 +180,9 @@
     <string name="art_lyrics">艺术歌词</string>
     <string name="art_lyrics_desc">直接在专辑封面图上显示歌词，无需跳转至单独页面。点击封面图即可查看歌词。</string>
     <string name="floating_lyrics_enabled">悬浮歌词（实验）</string>
-    <string name="floating_lyrics_enabled_desc">默认关闭。仅保存实验开关状态，当前版本不会开启悬浮窗，也不会改变播放链路。</string>
+    <string name="floating_lyrics_enabled_desc">默认关闭。开启后需授权“显示在其他应用上层”；播放时会在屏幕顶部显示当前歌词行。</string>
     <string name="lockscreen_lyrics_enabled">锁屏歌词（实验）</string>
-    <string name="lockscreen_lyrics_enabled_desc">默认关闭。仅保存实验开关状态，当前版本不会在锁屏显示歌词。</string>
+    <string name="lockscreen_lyrics_enabled_desc">默认关闭。开启后锁屏亮屏时会显示当前歌词行，解锁后自动消失。</string>
     <string name="play_next">下一首播放</string>
     <string name="default_launch_screen">默认启动屏幕</string>
     <string name="main">主界面</string>

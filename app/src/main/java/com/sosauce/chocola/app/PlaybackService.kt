@@ -4,7 +4,19 @@ package com.sosauce.chocola.app
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.TextView
 import android.media.AudioManager
 import androidx.annotation.OptIn
 import androidx.compose.ui.util.fastFilter
@@ -28,6 +40,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.sosauce.chocola.R
+import com.sosauce.chocola.core.presentation.player.LyricsDisplayStore
 import com.sosauce.chocola.core.data.audio.AudioDiagnostics
 import com.sosauce.chocola.core.data.audio.EqualizerManager
 import com.sosauce.chocola.core.data.diagnostics.DiagLogger
@@ -38,7 +51,9 @@ import com.sosauce.chocola.core.domain.online.OnlineMediaResolver
 import com.sosauce.chocola.core.data.auto.AndroidAutoHelper
 import com.sosauce.chocola.core.data.bakery.PlaybackSnapshot
 import com.sosauce.chocola.core.data.bakery.StatsRecorder
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.FLOATING_LYRICS_ENABLED
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.KEEP_ALIVE
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.LOCKSCREEN_LYRICS_ENABLED
 import com.sosauce.chocola.core.data.datastore.dataStore
 import com.sosauce.chocola.core.data.widgets.WIDGET_ART
 import com.sosauce.chocola.core.data.widgets.WIDGET_ARTIST
@@ -49,8 +64,10 @@ import com.sosauce.chocola.core.designsystem.CUTE_MUSIC_ID
 import com.sosauce.chocola.core.presentation.util.playOrPause
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import org.koin.core.component.KoinComponent
@@ -79,6 +96,38 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
     private var keepAliveEnabled = false
     private var keepAliveJob: Job? = null
+
+    private var floatingLyricsEnabled = false
+    private var lockscreenLyricsEnabled = false
+    private var screenOn = false
+    private var floatingLyricsJob: Job? = null
+    private var lockscreenLyricsJob: Job? = null
+    private var lyricsTickerJob: Job? = null
+    private var overlayLineJob: Job? = null
+    private var overlayView: View? = null
+    private var overlayTextView: TextView? = null
+    private var screenReceiverRegistered = false
+
+    private val windowManager by lazy { getSystemService(WindowManager::class.java) }
+    private val keyguardManager by lazy { getSystemService(KeyguardManager::class.java) }
+
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_ON -> {
+                    screenOn = true
+                    refreshLockscreenLyrics()
+                }
+
+                Intent.ACTION_SCREEN_OFF -> {
+                    screenOn = false
+                    hideLockscreenLyrics()
+                }
+
+                Intent.ACTION_USER_PRESENT -> hideLockscreenLyrics()
+            }
+        }
+    }
     private val audioDiagnosticsListener by lazy {
         AudioDiagnostics.analyticsListener(getSystemService(AudioManager::class.java))
     }
@@ -158,6 +207,120 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             )
 
         }
+    }
+
+    private fun registerScreenStateReceiver() {
+        if (screenReceiverRegistered) return
+        screenOn = getSystemService(PowerManager::class.java)?.isInteractive == true
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        registerReceiver(screenStateReceiver, filter)
+        screenReceiverRegistered = true
+    }
+
+    private fun unregisterScreenStateReceiver() {
+        if (!screenReceiverRegistered) return
+        runCatching { unregisterReceiver(screenStateReceiver) }
+        screenReceiverRegistered = false
+    }
+
+    private fun refreshFloatingLyrics() {
+        if (!floatingLyricsEnabled || !Settings.canDrawOverlays(this)) {
+            removeFloatingLyrics()
+            return
+        }
+        if (overlayView != null) return
+
+        val density = resources.displayMetrics.density
+        val textView = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            setBackgroundColor(Color.argb(170, 0, 0, 0))
+            setPadding(
+                (12 * density).toInt(),
+                (8 * density).toInt(),
+                (12 * density).toInt(),
+                (8 * density).toInt()
+            )
+            visibility = View.GONE
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = (56 * density).toInt()
+        }
+
+        runCatching { windowManager.addView(textView, params) }
+            .onSuccess {
+                overlayView = textView
+                overlayTextView = textView
+                startOverlayLineCollector()
+            }
+            .onFailure { error ->
+                DiagLogger.e("PlaybackService", "cannot add floating lyrics overlay", error)
+            }
+    }
+
+    private fun startOverlayLineCollector() {
+        overlayLineJob?.cancel()
+        overlayLineJob = lifecycleScope.launch {
+            LyricsDisplayStore.line.collectLatest { text ->
+                overlayTextView?.text = text
+                overlayTextView?.visibility = if (text.isBlank()) View.GONE else View.VISIBLE
+            }
+        }
+    }
+
+    private fun removeFloatingLyrics() {
+        overlayLineJob?.cancel()
+        overlayLineJob = null
+        overlayView?.let { view -> runCatching { windowManager.removeView(view) } }
+        overlayView = null
+        overlayTextView = null
+    }
+
+    private fun refreshLockscreenLyrics() {
+        val playing = mediaLibrarySession?.player?.isPlaying == true
+        if (!lockscreenLyricsEnabled || !screenOn || !keyguardManager.isKeyguardLocked || !playing) {
+            hideLockscreenLyrics()
+            return
+        }
+        if (LyricsDisplayStore.lockscreenVisible.value) return
+
+        LyricsDisplayStore.setLockscreenVisible(true)
+        val intent = Intent(this, LockscreenLyricsActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(intent) }
+            .onFailure { error ->
+                LyricsDisplayStore.setLockscreenVisible(false)
+                DiagLogger.e("PlaybackService", "cannot show lockscreen lyrics", error)
+            }
+    }
+
+    private fun hideLockscreenLyrics() {
+        LyricsDisplayStore.setLockscreenVisible(false)
+    }
+
+    private fun releaseLyricsFeatures() {
+        floatingLyricsJob?.cancel()
+        floatingLyricsJob = null
+        lockscreenLyricsJob?.cancel()
+        lockscreenLyricsJob = null
+        lyricsTickerJob?.cancel()
+        lyricsTickerJob = null
+        removeFloatingLyrics()
+        hideLockscreenLyrics()
+        unregisterScreenStateReceiver()
     }
 
     private fun playbackSnapshot(mediaItem: MediaItem? = null): PlaybackSnapshot? {
@@ -318,6 +481,43 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
                 .collectLatest { keepAliveEnabled = it }
         }
 
+        registerScreenStateReceiver()
+
+        floatingLyricsJob = lifecycleScope.launch {
+            applicationContext.dataStore.data
+                .mapLatest { it[FLOATING_LYRICS_ENABLED] ?: false }
+                .collectLatest { enabled ->
+                    floatingLyricsEnabled = enabled
+                    refreshFloatingLyrics()
+                }
+        }
+
+        lockscreenLyricsJob = lifecycleScope.launch {
+            applicationContext.dataStore.data
+                .mapLatest { it[LOCKSCREEN_LYRICS_ENABLED] ?: false }
+                .collectLatest { enabled ->
+                    lockscreenLyricsEnabled = enabled
+                    refreshLockscreenLyrics()
+                }
+        }
+
+        lyricsTickerJob = lifecycleScope.launch {
+            while (isActive) {
+                val player = mediaLibrarySession?.player
+                if (player == null) {
+                    LyricsDisplayStore.clearLyrics()
+                } else {
+                    LyricsDisplayStore.updatePosition(
+                        mediaId = player.currentMediaItem?.mediaId,
+                        positionMs = player.currentPosition
+                    )
+                    if (floatingLyricsEnabled) refreshFloatingLyrics()
+                    refreshLockscreenLyrics()
+                }
+                delay(200)
+            }
+        }
+
     }
 
 
@@ -325,6 +525,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
     override fun onDestroy() {
         DiagLogger.i("PlaybackService", "onDestroy")
         DiagLogger.flush()
+        releaseLyricsFeatures()
         keepAliveJob?.cancel()
         keepAliveJob = null
         statsRecorder.release()
@@ -350,6 +551,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             "PlaybackService",
             "onTaskRemoved keepAlive=$keepAliveEnabled isPlaying=$isPlaying"
         )
+        releaseLyricsFeatures()
         if (keepAliveEnabled && mediaLibrarySession!!.player.isPlaying) {
             DiagLogger.flush()
             super.onTaskRemoved(rootIntent)
