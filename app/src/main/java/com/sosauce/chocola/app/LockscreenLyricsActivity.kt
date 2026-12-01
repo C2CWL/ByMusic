@@ -22,7 +22,7 @@ class LockscreenLyricsActivity : ComponentActivity() {
         val density = resources.displayMetrics.density
         val lyricsView = TextView(this).apply {
             gravity = Gravity.CENTER
-            textColor = Color.WHITE
+            setTextColor(Color.WHITE)
             textSize = 22f
             setBackgroundColor(Color.argb(150, 0, 0, 0))
             setPadding(

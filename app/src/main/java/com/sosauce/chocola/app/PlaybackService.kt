@@ -64,6 +64,7 @@ import com.sosauce.chocola.core.designsystem.CUTE_MUSIC_ID
 import com.sosauce.chocola.core.presentation.util.playOrPause
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.isActive
@@ -235,7 +236,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
         val density = resources.displayMetrics.density
         val textView = TextView(this).apply {
-            textColor = Color.WHITE
+            setTextColor(Color.WHITE)
             textSize = 18f
             setBackgroundColor(Color.argb(170, 0, 0, 0))
             setPadding(
