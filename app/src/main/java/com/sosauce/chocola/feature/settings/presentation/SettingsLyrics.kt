@@ -17,6 +17,8 @@ import androidx.compose.ui.res.stringResource
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.designsystem.LyricsAlignment
 import com.sosauce.chocola.core.presentation.preferences.rememberArtLyrics
+import com.sosauce.chocola.core.presentation.preferences.rememberFloatingLyricsEnabled
+import com.sosauce.chocola.core.presentation.preferences.rememberLockscreenLyricsEnabled
 import com.sosauce.chocola.core.presentation.preferences.rememberLyricsAlignment
 import com.sosauce.chocola.core.presentation.preferences.rememberLyricsFontSize
 import com.sosauce.nekobites.components.settings.SelectableTile
@@ -30,6 +32,8 @@ fun ColumnScope.SettingsLyrics() {
     var lyricsAlignment by rememberLyricsAlignment()
     var lyricsFontSize by rememberLyricsFontSize()
     var artLyrics by rememberArtLyrics()
+    var floatingLyricsEnabled by rememberFloatingLyricsEnabled()
+    var lockscreenLyricsEnabled by rememberLockscreenLyricsEnabled()
 
     val alignments = listOf(
         AlignmentOption(LyricsAlignment.START, R.drawable.align_left, R.string.start),
@@ -64,6 +68,18 @@ fun ColumnScope.SettingsLyrics() {
             description = stringResource(R.string.art_lyrics_desc),
             checked = artLyrics,
             onCheckedChange = { artLyrics = !artLyrics }
+        )
+        SettingsSwitch(
+            title = stringResource(R.string.floating_lyrics_enabled),
+            description = stringResource(R.string.floating_lyrics_enabled_desc),
+            checked = floatingLyricsEnabled,
+            onCheckedChange = { floatingLyricsEnabled = !floatingLyricsEnabled }
+        )
+        SettingsSwitch(
+            title = stringResource(R.string.lockscreen_lyrics_enabled),
+            description = stringResource(R.string.lockscreen_lyrics_enabled_desc),
+            checked = lockscreenLyricsEnabled,
+            onCheckedChange = { lockscreenLyricsEnabled = !lockscreenLyricsEnabled }
         )
     }
 }

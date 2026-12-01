@@ -20,6 +20,7 @@ import com.sosauce.chocola.core.data.datastore.PreferencesKeys.CAROUSEL
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.CENTER_TITLE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.DYNAMIC_DURATION
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.EQUALIZER_ENABLED
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.FLOATING_LYRICS_ENABLED
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.GROUP_BY_FOLDERS
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.HAS_BEEN_THROUGH_SETUP
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.HAS_SEEN_TIP
@@ -27,6 +28,7 @@ import com.sosauce.chocola.core.data.datastore.PreferencesKeys.HIDDEN_TRACKS
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.HIDE_SINGLE_ALBUM
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.INITIAL_SCREEN
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.KEEP_ALIVE
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.LOCKSCREEN_LYRICS_ENABLED
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.LYRICS_ALIGNMENT
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.LYRICS_FONT_SIZE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.LYRICS_SHOW_PHONETIC
@@ -242,6 +244,14 @@ fun rememberEnableEqualizer() =
 @Composable
 fun rememberArtLyrics() =
     rememberPreference(key = ART_LYRICS, defaultValue = false)
+
+@Composable
+fun rememberFloatingLyricsEnabled() =
+    rememberPreference(key = FLOATING_LYRICS_ENABLED, defaultValue = false)
+
+@Composable
+fun rememberLockscreenLyricsEnabled() =
+    rememberPreference(key = LOCKSCREEN_LYRICS_ENABLED, defaultValue = false)
 
 @Composable
 fun rememberDynamicDuration() =
