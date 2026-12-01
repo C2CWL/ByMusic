@@ -11,13 +11,17 @@ internal data class VinylSparkle(
     val y: Float,
     val radiusFraction: Float,
     val alpha: Float,
+    /** Seconds for one fade in and out. Each speck keeps its own pace. */
+    val periodSeconds: Float,
+    /** Where in its cycle this speck starts, 0..1. */
+    val phase: Float,
 )
 
 /**
- * Starlight baked onto the spinning record. Specks cover the whole groove
- * area (just outside the cover label out to the rim), with a few brighter,
- * slightly larger stars. A fixed seed keeps the same sky across sizes and
- * track changes.
+ * Starlight over the spinning record. Specks cover the groove area (just
+ * outside the cover label out to the rim) and each one fades on its own
+ * clock, so the field keeps moving after playback stops. A fixed seed keeps
+ * the same sky across sizes and track changes.
  */
 internal fun vinylSparkles(): List<VinylSparkle> {
     val random = Random(7193)
@@ -37,6 +41,8 @@ internal fun vinylSparkles(): List<VinylSparkle> {
             } else {
                 .10f + brightness * brightness * .42f
             },
+            periodSeconds = 1.6f + random.nextFloat() * 2.6f,
+            phase = random.nextFloat(),
         )
     }
 }
