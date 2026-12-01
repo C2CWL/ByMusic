@@ -438,10 +438,8 @@ internal fun PlayerSheet(
                 derivedStateOf { PlayerExpandMath.miniFaceAlpha(state.progress) > 0f }
             }
             if (showDockFace) {
-                // The two faces used to fade on overlapping ranges and both hit
-                // zero while the dock height was still animating between them.
-                val barAlpha = 1f - smoothstep(.45f, 1f, cardFraction)
-                val cardAlpha = smoothstep(0f, .55f, cardFraction)
+                val barAlpha = 1f - smoothstep(0f, .6f, cardFraction)
+                val cardAlpha = smoothstep(.2f, .95f, cardFraction)
                 for (cardFace in listOf(false, true)) {
                     val faceAlpha = if (cardFace) cardAlpha else barAlpha
                     if (faceAlpha == 0f) continue
