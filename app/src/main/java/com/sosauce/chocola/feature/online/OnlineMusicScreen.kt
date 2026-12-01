@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListScope
@@ -33,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import io.github.suqi8.coui.kmp.basic.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,6 +81,7 @@ import androidx.work.await
 import com.sosauce.chocola.core.designsystem.components.ListArtwork
 import com.sosauce.chocola.feature.playing.presentation.expand.LocalPlayerSheet
 import com.sosauce.chocola.core.data.plugin.MusicFreeChart
+import com.sosauce.chocola.core.data.plugin.MusicFreeSheetItem
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.data.download.OnlineDownloadWorker
 import com.sosauce.chocola.core.domain.model.CuteTrack
@@ -95,6 +98,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private enum class OnlineTab { SEARCH, DISCOVER, CHARTS }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -113,6 +118,15 @@ fun SharedTransitionScope.OnlineMusicScreen(
     onCloseChart: () -> Unit,
     onRetryCharts: () -> Unit,
     onLoadMoreChartTracks: () -> Unit,
+    discoverAllowed: Boolean,
+    onSelectDiscoverPlugin: (String) -> Unit,
+    onSelectDiscoverTag: (String) -> Unit,
+    onOpenDiscoverSheet: (MusicFreeSheetItem) -> Unit,
+    onCloseDiscoverSheet: () -> Unit,
+    onRetryDiscover: () -> Unit,
+    onLoadMoreDiscover: () -> Unit,
+    onRetryDiscoverSheet: () -> Unit,
+    onLoadMoreDiscoverSheet: () -> Unit,
     onPlay: (track: CuteTrack, queue: List<CuteTrack>) -> Unit,
     musicState: MusicState,
     onManagePlugins: () -> Unit,
@@ -122,22 +136,35 @@ fun SharedTransitionScope.OnlineMusicScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
-    var preferCharts by rememberSaveable { mutableStateOf(true) }
+    var selectedTab by rememberSaveable { mutableStateOf(OnlineTab.SEARCH) }
     val chartPlugin = state.chartPlugins.firstOrNull { it.id == state.charts.pluginId }
         ?: state.chartPlugins.firstOrNull()
-    val showCharts = preferCharts && chartPlugin != null
+    val discoverPlugin = state.discoverPlugins.firstOrNull { it.id == state.discover.pluginId }
+        ?: state.discoverPlugins.firstOrNull()
+    val showCharts = selectedTab == OnlineTab.CHARTS && chartPlugin != null
+    val showDiscover = selectedTab == OnlineTab.DISCOVER && discoverPlugin != null
     val chart = state.charts.chart.takeIf { showCharts }
+    val discoverSheet = state.discover.detail?.takeIf { showDiscover }
     val playerOwnsBack = LocalPlayerSheet.current?.ownsBack == true
-    BackHandler(enabled = chart != null && !playerOwnsBack, onBack = onCloseChart)
+    BackHandler(enabled = (chart != null || discoverSheet != null) && !playerOwnsBack) {
+        if (chart != null) onCloseChart() else onCloseDiscoverSheet()
+    }
     LaunchedEffect(showCharts, chartsAllowed, chartPlugin?.id) {
         if (showCharts && chartsAllowed && chartPlugin != null) onSelectChartPlugin(chartPlugin.id)
     }
+    LaunchedEffect(showDiscover, discoverAllowed, discoverPlugin?.id) {
+        if (showDiscover && discoverAllowed && discoverPlugin != null) onSelectDiscoverPlugin(discoverPlugin.id)
+    }
     val searchList = rememberLazyListState()
     val chartsList = rememberLazyListState()
-    val detailList = key(chart) { rememberLazyListState() }
+    val discoverList = rememberLazyListState()
+    val chartDetailList = key(chart) { rememberLazyListState() }
+    val discoverDetailList = key(discoverSheet?.sheet?.item?.get("id")?.toString()) { rememberLazyListState() }
     val listState = when {
-        chart != null -> detailList
+        chart != null -> chartDetailList
+        discoverSheet != null -> discoverDetailList
         showCharts -> chartsList
+        showDiscover -> discoverList
         else -> searchList
     }
     val activeId = musicState.track.mediaId
@@ -157,9 +184,15 @@ fun SharedTransitionScope.OnlineMusicScreen(
             topBar = {
                 Column {
                     SmallTopAppBar(
-                        title = chart?.title ?: stringResource(R.string.online_music),
+                        title = chart?.title ?: discoverSheet?.title ?: stringResource(R.string.online_music),
                         navigationIcon = {
-                            IconButton(onClick = if (chart == null) onNavigateBack else onCloseChart) {
+                            IconButton(
+                                onClick = when {
+                                    chart != null -> onCloseChart
+                                    discoverSheet != null -> onCloseDiscoverSheet
+                                    else -> onNavigateBack
+                                }
+                            ) {
                                 Icon(painterResource(R.drawable.back), stringResource(R.string.online_back))
                             }
                         },
@@ -170,18 +203,26 @@ fun SharedTransitionScope.OnlineMusicScreen(
                             }
                         }
                     )
-                    if (chart == null && chartPlugin != null) {
-                        PrimaryTabRow(selectedTabIndex = if (showCharts) 1 else 0) {
+                    if (chart == null && discoverSheet == null && (chartPlugin != null || discoverPlugin != null)) {
+                        PrimaryTabRow(selectedTabIndex = selectedTab.ordinal) {
                             Tab(
-                                selected = !showCharts,
-                                onClick = { preferCharts = false },
+                                selected = selectedTab == OnlineTab.SEARCH,
+                                onClick = { selectedTab = OnlineTab.SEARCH },
                                 text = { Text(stringResource(R.string.online_search)) }
                             )
                             Tab(
-                                selected = showCharts,
+                                selected = selectedTab == OnlineTab.DISCOVER,
                                 onClick = {
                                     focus.clearFocus()
-                                    preferCharts = true
+                                    selectedTab = OnlineTab.DISCOVER
+                                },
+                                text = { Text(stringResource(R.string.online_discover)) }
+                            )
+                            Tab(
+                                selected = selectedTab == OnlineTab.CHARTS,
+                                onClick = {
+                                    focus.clearFocus()
+                                    selectedTab = OnlineTab.CHARTS
                                 },
                                 text = { Text(stringResource(R.string.online_charts)) }
                             )
@@ -210,87 +251,127 @@ fun SharedTransitionScope.OnlineMusicScreen(
                 ),
                 verticalArrangement = Arrangement.Top
             ) {
-                if (showCharts && chartPlugin != null) {
-                    if (chartsAllowed) {
-                        chartItems(
-                            state, chartPlugin, onlineLyrics, activeId, onSelectChartPlugin,
-                            onOpenChart, onPlay, onRetryCharts, onLoadMoreChartTracks
-                        )
-                    }
-                    if (chart != null) return@LazyColumn
-                } else {
-                    when {
-                        state.isLoadingPlugins -> item(contentType = "progress") { SearchProgress() }
-                        selected == null -> item(contentType = "notice") {
-                            OnlineNotice(
-                                title = stringResource(
-                                    if (state.hasAnyPlugin) R.string.online_no_search_source else R.string.online_no_plugin_title
-                                ),
-                                body = stringResource(
-                                    if (state.hasAnyPlugin) R.string.online_no_search_source_body else R.string.online_setup_body
+                when (selectedTab) {
+                    OnlineTab.CHARTS -> {
+                        if (chartPlugin != null) {
+                            if (chartsAllowed) {
+                                chartItems(
+                                    state, chartPlugin, onlineLyrics, activeId, onSelectChartPlugin,
+                                    onOpenChart, onPlay, onRetryCharts, onLoadMoreChartTracks
                                 )
-                            ) {
-                                Button(onClick = onManagePlugins) {
-                                    Text(
-                                        stringResource(
-                                            if (state.hasAnyPlugin) R.string.online_manage_plugins else R.string.online_go_import
-                                        )
-                                    )
-                                }
+                            }
+                            if (chart != null) return@LazyColumn
+                        } else {
+                            item(contentType = "notice") {
+                                OnlineNotice(
+                                    stringResource(R.string.online_no_charts_source),
+                                    stringResource(R.string.online_no_charts_source_body),
+                                )
                             }
                         }
-                        else -> {
-                            item(contentType = "search") {
-                                SearchPanel(
-                                    query = state.query,
-                                    selected = selected,
-                                    plugins = state.plugins,
-                                    onQueryChange = onQueryChange,
-                                    onSelectPlugin = { id ->
-                                        focus.clearFocus()
-                                        onSelectPlugin(id)
-                                    },
-                                    canSearch = canSearch,
-                                    onSearch = submit
+                    }
+                    OnlineTab.DISCOVER -> {
+                        if (discoverPlugin != null) {
+                            if (discoverAllowed) {
+                                discoverItems(
+                                    state = state,
+                                    plugin = discoverPlugin,
+                                    onlineLyrics = onlineLyrics,
+                                    activeId = activeId,
+                                    onSelectPlugin = onSelectDiscoverPlugin,
+                                    onSelectTag = onSelectDiscoverTag,
+                                    onOpenSheet = onOpenDiscoverSheet,
+                                    onPlay = onPlay,
+                                    onRetry = onRetryDiscover,
+                                    onLoadMore = onLoadMoreDiscover,
+                                    onRetrySheet = onRetryDiscoverSheet,
+                                    onLoadMoreSheet = onLoadMoreDiscoverSheet,
                                 )
                             }
-                            if (submittedQuery != null) {
-                                item(contentType = "heading") {
-                                    Text(
-                                        stringResource(R.string.online_results_for, submittedQuery),
-                                        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold
+                            if (discoverSheet != null) return@LazyColumn
+                        } else {
+                            item(contentType = "notice") {
+                                OnlineNotice(
+                                    stringResource(R.string.online_no_discover_source),
+                                    stringResource(R.string.online_no_discover_source_body),
+                                )
+                            }
+                        }
+                    }
+                    OnlineTab.SEARCH -> {
+                        when {
+                            state.isLoadingPlugins -> item(contentType = "progress") { SearchProgress() }
+                            selected == null -> item(contentType = "notice") {
+                                OnlineNotice(
+                                    title = stringResource(
+                                        if (state.hasAnyPlugin) R.string.online_no_search_source else R.string.online_no_plugin_title
+                                    ),
+                                    body = stringResource(
+                                        if (state.hasAnyPlugin) R.string.online_no_search_source_body else R.string.online_setup_body
                                     )
+                                ) {
+                                    Button(onClick = onManagePlugins) {
+                                        Text(
+                                            stringResource(
+                                                if (state.hasAnyPlugin) R.string.online_manage_plugins else R.string.online_go_import
+                                            )
+                                        )
+                                    }
                                 }
-                                items(state.results, key = { it.mediaId }, contentType = { "track" }) { track ->
-                                    TrackRow(
-                                        track = track,
-                                        onlineLyrics = onlineLyrics,
-                                        active = track.mediaId == activeId,
-                                        onClick = {
+                            }
+                            else -> {
+                                item(contentType = "search") {
+                                    SearchPanel(
+                                        query = state.query,
+                                        selected = selected,
+                                        plugins = state.plugins,
+                                        onQueryChange = onQueryChange,
+                                        onSelectPlugin = { id ->
                                             focus.clearFocus()
-                                            onPlay(track, state.results)
-                                        }
+                                            onSelectPlugin(id)
+                                        },
+                                        canSearch = canSearch,
+                                        onSearch = submit
                                     )
                                 }
-                                when {
-                                    state.isLoading -> item(contentType = "progress") { SearchProgress() }
-                                    state.error != null -> item(contentType = "notice") {
-                                        Box(Modifier.padding(top = if (state.results.isEmpty()) 0.dp else 8.dp)) {
-                                            OnlineNotice(stringResource(R.string.online_search_failed), state.error) {
-                                                Button(onClick = onRetry) {
-                                                    Text(stringResource(R.string.online_retry))
+                                if (submittedQuery != null) {
+                                    item(contentType = "heading") {
+                                        Text(
+                                            stringResource(R.string.online_results_for, submittedQuery),
+                                            modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    items(state.results, key = { it.mediaId }, contentType = { "track" }) { track ->
+                                        TrackRow(
+                                            track = track,
+                                            onlineLyrics = onlineLyrics,
+                                            active = track.mediaId == activeId,
+                                            onClick = {
+                                                focus.clearFocus()
+                                                onPlay(track, state.results)
+                                            }
+                                        )
+                                    }
+                                    when {
+                                        state.isLoading -> item(contentType = "progress") { SearchProgress() }
+                                        state.error != null -> item(contentType = "notice") {
+                                            Box(Modifier.padding(top = if (state.results.isEmpty()) 0.dp else 8.dp)) {
+                                                OnlineNotice(stringResource(R.string.online_search_failed), state.error) {
+                                                    Button(onClick = onRetry) {
+                                                        Text(stringResource(R.string.online_retry))
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
-                                    state.results.isEmpty() && state.isEnd -> item(contentType = "notice") {
-                                        OnlineNotice(stringResource(R.string.online_no_results), stringResource(R.string.online_no_results_body))
-                                    }
-                                    !state.isEnd -> item(contentType = "loadMore") {
-                                        Button(onClick = onLoadMore, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                            Text(stringResource(R.string.online_load_more))
+                                        state.results.isEmpty() && state.isEnd -> item(contentType = "notice") {
+                                            OnlineNotice(stringResource(R.string.online_no_results), stringResource(R.string.online_no_results_body))
+                                        }
+                                        !state.isEnd -> item(contentType = "loadMore") {
+                                            Button(onClick = onLoadMore, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                                Text(stringResource(R.string.online_load_more))
+                                            }
                                         }
                                     }
                                 }
@@ -308,7 +389,9 @@ fun SharedTransitionScope.OnlineMusicScreen(
                 }
                 item(contentType = "footer") {
                     Text(
-                        stringResource(if (selected == null && !showCharts) R.string.plugins_statement else R.string.online_footer),
+                        stringResource(
+                            if (selected == null && selectedTab == OnlineTab.SEARCH) R.string.plugins_statement else R.string.online_footer
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp)
@@ -316,6 +399,183 @@ fun SharedTransitionScope.OnlineMusicScreen(
                 }
             }
         }
+}
+
+private fun LazyListScope.discoverItems(
+    state: OnlineSearchUiState,
+    plugin: SearchablePlugin,
+    onlineLyrics: OnlineLyricsProvider,
+    activeId: String,
+    onSelectPlugin: (String) -> Unit,
+    onSelectTag: (String) -> Unit,
+    onOpenSheet: (MusicFreeSheetItem) -> Unit,
+    onPlay: (CuteTrack, List<CuteTrack>) -> Unit,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    onRetrySheet: () -> Unit,
+    onLoadMoreSheet: () -> Unit,
+) {
+    val discover = state.discover
+    val detail = discover.detail
+    if (detail != null) {
+        itemsIndexed(
+            detail.tracks,
+            key = { _, track -> track.mediaId },
+            contentType = { _, _ -> "discoverTrack" }
+        ) { index, track ->
+            TrackRow(
+                track = track,
+                onlineLyrics = onlineLyrics,
+                active = track.mediaId == activeId,
+                rank = index + 1,
+                onClick = { onPlay(track, detail.tracks) },
+            )
+        }
+        when {
+            detail.loading -> item(contentType = "progress") { SearchProgress() }
+            detail.failed -> item(contentType = "notice") {
+                OnlineNotice(stringResource(R.string.online_sheet_failed), stringResource(R.string.online_sheet_failed_body)) {
+                    Button(onClick = onRetrySheet) { Text(stringResource(R.string.online_retry)) }
+                }
+            }
+            detail.tracks.isEmpty() && detail.isEnd -> item(contentType = "notice") {
+                OnlineNotice(stringResource(R.string.online_sheet_empty), stringResource(R.string.online_no_results_body))
+            }
+            !detail.isEnd -> item(contentType = "loadMore") {
+                Button(onClick = onLoadMoreSheet, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.online_load_more))
+                }
+            }
+        }
+        return
+    }
+
+    item(contentType = "source") {
+        SourcePicker(state.discoverPlugins, plugin, R.string.online_discover_source, onSelectPlugin)
+    }
+    if (discover.pinned.isNotEmpty()) {
+        item(key = "daily-header", contentType = "heading") {
+            Text(
+                stringResource(R.string.online_daily_recommendations),
+                modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        item(key = "daily-list", contentType = "discoverCards") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(discover.pinned, key = { it.item["id"].toString() }) { sheet ->
+                    DiscoveryCard(sheet, Modifier.width(220.dp)) { onOpenSheet(sheet) }
+                }
+            }
+        }
+    }
+    if (discover.tagGroups.isNotEmpty()) {
+        item(key = "explore-header", contentType = "heading") {
+            Text(
+                stringResource(R.string.online_explore),
+                modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        discover.tagGroups.forEachIndexed { groupIndex, group ->
+            if (group.title != null) {
+                item(key = "tag-group-$groupIndex", contentType = "heading") {
+                    Text(
+                        group.title,
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp).semantics { heading() },
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+            }
+            item(key = "tag-row-$groupIndex", contentType = "tags") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(group.tags, key = { "tag-$groupIndex-${it.id}" }) { tag ->
+                        FilterChip(
+                            selected = tag.id == discover.selectedTagId,
+                            onClick = { onSelectTag(tag.id) },
+                            label = { Text(tag.title) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+    item(key = "sheets-header", contentType = "heading") {
+        Text(
+            stringResource(R.string.online_recommended_sheets),
+            modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+    items(discover.sheets, key = { it.item["id"].toString() }, contentType = { "discoverSheet" }) { sheet ->
+        DiscoveryCard(sheet, Modifier.fillMaxWidth()) { onOpenSheet(sheet) }
+    }
+    when {
+        discover.loading -> item(contentType = "progress") { SearchProgress() }
+        discover.failed -> item(contentType = "notice") {
+            OnlineNotice(stringResource(R.string.online_discover_failed), stringResource(R.string.online_discover_failed_body)) {
+                Button(onClick = onRetry) { Text(stringResource(R.string.online_retry)) }
+            }
+        }
+        discover.sheets.isEmpty() && discover.tagGroups.isEmpty() && discover.pinned.isEmpty() ->
+            item(contentType = "notice") {
+                OnlineNotice(stringResource(R.string.online_discover_empty), stringResource(R.string.online_discover_empty_body))
+            }
+        discover.sheets.isEmpty() && discover.isEnd && discover.tagGroups.isNotEmpty() ->
+            item(contentType = "notice") {
+                OnlineNotice(stringResource(R.string.online_no_results), stringResource(R.string.online_no_results_body))
+            }
+        !discover.isEnd -> item(contentType = "loadMore") {
+            Button(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.online_load_more))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscoveryCard(
+    sheet: MusicFreeSheetItem,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = colors.surface,
+    ) {
+        Row(
+            Modifier.padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(colors.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.music_note), null, tint = colors.onSurfaceVariant)
+                if (sheet.artwork != null) {
+                    ListArtwork(sheet.artwork, null, Modifier.size(48.dp), 48.dp)
+                }
+            }
+            Text(
+                sheet.title,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 private fun LazyListScope.chartItems(
