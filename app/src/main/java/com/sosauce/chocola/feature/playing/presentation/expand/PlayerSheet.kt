@@ -315,7 +315,8 @@ internal fun PlayerSheet(
         val expandCardLabel = stringResource(R.string.expand_player_card)
         val goTo: (Screen) -> Unit = { state.navigate(it, onNavigate) }
         val lightweightGlass by rememberLightweightGlass()
-        val dockOpacity = if (lightweightGlass) .87f else .95f
+        // 底部条保持磨砂半透：动态色只作淡染色，暗色也要能透出列表。
+        val dockOpacity = if (lightweightGlass) .42f else .62f
         val cardReady = cardFraction >= .99f
         // Keep the visible bar usable until resizing actually starts. Window
         // coordinates can also differ from the layout height by a fraction of a pixel.
