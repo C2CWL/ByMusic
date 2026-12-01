@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -37,7 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.R
@@ -45,9 +43,10 @@ import com.sosauce.chocola.core.designsystem.NowPlayingButton
 import com.sosauce.chocola.core.designsystem.components.CuteSlider
 import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.player.PlayerActions
+import com.sosauce.chocola.core.presentation.components.TitleAndArtist
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.core.presentation.player.LyricsPositionClock
-import com.sosauce.chocola.core.presentation.preferences.rememberShowAlbumName
+import com.sosauce.chocola.core.presentation.preferences.rememberCenterTitle
 import com.sosauce.chocola.feature.lyrics.presentation.LyricsKaraoke
 import com.sosauce.chocola.feature.playing.presentation.components.Artwork
 import com.sosauce.chocola.feature.playing.presentation.components.LocalOpenVinylLyrics
@@ -76,7 +75,7 @@ internal fun PortraitVinylBody(
     }
     val openLyrics = LocalOpenVinylLyrics.current ?: { onNavigate(Screen.Lyrics) }
     val lyricsEnabled = NowPlayingButton.LYRICS !in hiddenButtons
-    val showAlbum by rememberShowAlbumName()
+    val centerTitle by rememberCenterTitle()
     val colors = MaterialTheme.colorScheme
     val sidePadding = Modifier.padding(horizontal = 20.dp)
 
@@ -131,53 +130,31 @@ internal fun PortraitVinylBody(
         }
 
         Column(Modifier.fillMaxWidth().then(sidePadding)) {
-            Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            TitleAndArtist(
+                title = musicState.track.title,
+                artist = musicState.track.artist,
+                album = musicState.track.album,
+                isFavorite = musicState.track.isFavorite,
+                onToggleFavorite = {
+                    musicState.track.mediaId.toLongOrNull()
+                        ?.let { onAction(PlayerActions.ToggleFavorite(it)) }
+                },
+                hiddenButtons = hiddenButtons
+            )
+            if (format != null) {
                 Text(
-                    text = musicState.track.title,
-                    modifier = Modifier.weight(1f).basicMarquee(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onSurface,
-                    maxLines = 1
+                    text = format,
+                    modifier = Modifier
+                        .align(if (centerTitle) Alignment.CenterHorizontally else Alignment.Start)
+                        .padding(top = 4.dp)
+                        .background(colors.surfaceContainerHigh, CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant
                 )
-                val favoriteId = musicState.track.mediaId.toLongOrNull()
-                if (favoriteId != null && NowPlayingButton.FAVORITE !in hiddenButtons) {
-                    val favorite = musicState.track.isFavorite
-                    IconButton(onClick = { onAction(PlayerActions.ToggleFavorite(favoriteId)) }) {
-                        Icon(
-                            painterResource(if (favorite) R.drawable.favorite_filled else R.drawable.favorite),
-                            stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite),
-                            tint = if (favorite) colors.primary else colors.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val track = musicState.track
-                Text(
-                    text = if (showAlbum && track.album.isNotBlank()) "${track.artist} · ${track.album}" else track.artist,
-                    modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (format != null) {
-                    Text(
-                        text = format,
-                        modifier = Modifier.background(colors.surfaceContainerHigh, CircleShape)
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant
-                    )
-                }
             }
             if (lyricsEnabled) {
-                VinylLyricPreview(musicState, openLyrics)
+                VinylLyricPreview(musicState, openLyrics, centerTitle)
             }
         }
 
@@ -186,7 +163,7 @@ internal fun PortraitVinylBody(
             if (VinylLayout.PORTRAIT_QUICK_ACTIONS.single().any { it !in hiddenButtons }) {
                 actionBar(VinylLayout.PORTRAIT_QUICK_ACTIONS, Modifier)
             }
-            CuteSlider(musicState, onAction, compact = true)
+            CuteSlider(musicState, onAction)
             Spacer(Modifier.height(4.dp))
             Row(
                 Modifier.fillMaxWidth(),
@@ -251,7 +228,11 @@ private fun VinylIcon(button: NowPlayingButton, onClick: () -> Unit, modifier: M
 }
 
 @Composable
-private fun VinylLyricPreview(musicState: MusicState, onOpenLyrics: () -> Unit) {
+private fun VinylLyricPreview(
+    musicState: MusicState,
+    onOpenLyrics: () -> Unit,
+    centerTitle: Boolean
+) {
     val lyrics = musicState.lyrics
     // The player already samples every 50 ms, enough for character-by-character color changes.
     val timestamps = remember(lyrics) { lyrics.map { it.timestamp } }
@@ -281,6 +262,7 @@ private fun VinylLyricPreview(musicState: MusicState, onOpenLyrics: () -> Unit) 
             .padding(vertical = 10.dp),
         style = MaterialTheme.typography.bodyMedium,
         color = colors.onSurfaceVariant,
+        textAlign = if (centerTitle) TextAlign.Center else TextAlign.Start,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
