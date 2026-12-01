@@ -31,8 +31,6 @@ import com.sosauce.chocola.core.presentation.preferences.rememberThumbStyle
 import com.sosauce.chocola.core.presentation.preferences.rememberTrackStyle
 import com.sosauce.chocola.core.presentation.preferences.rememberUseArtAsBackground
 import com.sosauce.chocola.core.presentation.preferences.rememberUseTurntable
-import com.sosauce.chocola.core.presentation.preferences.rememberBackdropWeather
-import com.sosauce.chocola.feature.playing.presentation.components.BackdropWeather
 import com.sosauce.nekobites.components.settings.SelectableTile
 import com.sosauce.nekobites.components.settings.SettingsGroup
 import com.sosauce.nekobites.components.settings.SettingsPicker
@@ -50,13 +48,6 @@ fun ColumnScope.SettingsNowPlaying() {
     var trackStyle by rememberTrackStyle()
     var useArtBackground by rememberUseArtAsBackground()
     var useTurntable by rememberUseTurntable()
-    var weatherName by rememberBackdropWeather()
-    val weather = BackdropWeather.entries.firstOrNull { it.name == weatherName } ?: BackdropWeather.OFF
-    val weatherLabel = stringResource(when (weather) {
-        BackdropWeather.SNOW -> R.string.backdrop_weather_snow
-        BackdropWeather.RAIN -> R.string.backdrop_weather_rain
-        BackdropWeather.OFF -> R.string.backdrop_weather_off
-    })
     var dynamicDuration by rememberDynamicDuration()
     var shapeMorph by rememberNowPlayingShapeMorph()
 
@@ -130,14 +121,6 @@ fun ColumnScope.SettingsNowPlaying() {
             onCheckedChange = { useTurntable = !useTurntable },
             title = stringResource(R.string.use_turntable),
             description = stringResource(R.string.use_turntable_desc)
-        )
-        SettingsClickable(
-            title = stringResource(R.string.backdrop_weather),
-            description = weatherLabel,
-            onClick = {
-                val order = BackdropWeather.entries
-                weatherName = order[(order.indexOf(weather) + 1) % order.size].name
-            }
         )
         SettingsSwitch(
             title = stringResource(R.string.shape_morph),

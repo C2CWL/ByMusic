@@ -97,9 +97,6 @@ data object PreferencesKeys {
     // Online music (user-imported plugins only): mockup 06 accepted
     val ONLINE_DISCLAIMER_ACCEPTED = booleanPreferencesKey("ONLINE_DISCLAIMER_ACCEPTED")
 
-    // BackdropWeather name; empty means off.
-    val BACKDROP_WEATHER = stringPreferencesKey("BACKDROP_WEATHER")
-
 }
 
 

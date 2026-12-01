@@ -38,11 +38,12 @@ internal fun vinylSparkles(): List<VinylSparkle> {
         VinylSparkle(
             x = cos(angle).toFloat() * distance,
             y = sin(angle).toFloat() * distance,
-            radiusFraction = if (prominent) .0024f + random.nextFloat() * .0016f else .00045f + random.nextFloat() * .00085f,
+            // Specks must stay a visible size on screen (a fraction of the disc radius).
+            radiusFraction = if (prominent) .0036f + random.nextFloat() * .0020f else .0013f + random.nextFloat() * .0016f,
             alpha = if (prominent) {
-                .62f + brightness * .32f
+                .66f + brightness * .30f
             } else {
-                .16f + brightness * .34f
+                .24f + brightness * .40f
             },
             periodSeconds = 2.4f + random.nextFloat() * 4.2f,
             phase = random.nextFloat(),
