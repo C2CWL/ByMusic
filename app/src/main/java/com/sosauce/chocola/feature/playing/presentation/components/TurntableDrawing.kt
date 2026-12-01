@@ -23,6 +23,11 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -220,7 +225,7 @@ private const val PORTRAIT_HALO_RADIUS = 1.14f
 
 /** Normalized positions keep the same grooves across sizes, colors and track swaps. */
 private object PortraitVinylTexture {
-    const val GROOVE_COUNT = 138
+    const val GROOVE_COUNT = 210
     val grooveRadius = FloatArray(GROOVE_COUNT)
     val grooveAlpha = FloatArray(GROOVE_COUNT)
 
@@ -229,8 +234,8 @@ private object PortraitVinylTexture {
         for (index in 0 until GROOVE_COUNT) {
             // Grooves start just outside the cover label (~0.24 of the disc radius)
             // and run to the rim, matching the reference disc.
-            grooveRadius[index] = .26f + (index + random.nextFloat() * .6f) / GROOVE_COUNT * .73f
-            grooveAlpha[index] = if (index % 11 == 0) .19f else .035f + random.nextFloat() * .075f
+            grooveRadius[index] = .26f + (index + random.nextFloat() * .35f) / GROOVE_COUNT * .73f
+            grooveAlpha[index] = if (index % 17 == 0) .16f else .028f + random.nextFloat() * .055f
         }
     }
 }
@@ -261,8 +266,8 @@ internal fun Modifier.portraitVinyl(
         1f to tint.copy(alpha = 0f),
         radius = haloRadius,
     )
-    val groove = lerp(tint, turntableLabelWhite, .52f)
-    val grooveStroke = Stroke(.34.dp.toPx())
+    val groove = lerp(tint, turntableLabelWhite, .42f)
+    val grooveStroke = Stroke(.28.dp.toPx())
     onDrawBehind {
         val haloOpacity = haloAlpha()
         if (haloOpacity > 0f) drawCircle(halo, haloRadius, alpha = haloOpacity)
@@ -281,28 +286,34 @@ internal fun Modifier.portraitVinyl(
 
 /**
  * Starlight over the portrait record. Drawn on its own unrotated layer and
- * driven by [elapsedSeconds], so the specks keep fading in and out after the
- * record stops spinning. [elapsedSeconds] is read at draw time.
+ * driven by [elapsedSeconds], so the specks keep moving after the record stops
+ * spinning. Each speck crawls along its own groove and only pulses in brightness.
+ * [elapsedSeconds] is read at draw time.
  */
 internal fun Modifier.portraitStarlight(
     accent: Color,
     elapsedSeconds: () -> Float,
 ): Modifier = drawWithCache {
     val radius = size.minDimension / 2f
-    val tint = lerp(portraitVinylTint(accent), turntableLabelWhite, .65f)
+    val tint = lerp(portraitVinylTint(accent), turntableLabelWhite, .78f)
     val sparkles = vinylSparkles()
     onDrawBehind {
         val time = elapsedSeconds()
         val middle = center
         for (sparkle in sparkles) {
             val cycle = ((time / sparkle.periodSeconds + sparkle.phase) % 1f)
-            // Raised cosine: each speck fades out, then back in, on its own period.
-            val twinkle = 0.5f - 0.5f * cos((cycle * 2.0 * PI)).toFloat()
+            val pulse = 0.5f - 0.5f * cos((cycle * 2.0 * PI)).toFloat()
+            val angle = atan2(sparkle.y.toDouble(), sparkle.x.toDouble()) +
+                sparkle.orbitTurnsPerSecond * time * (2.0 * PI)
+            val distance = hypot(sparkle.x.toDouble(), sparkle.y.toDouble()).toFloat()
             drawCircle(
                 color = tint,
                 radius = sparkle.radiusFraction * radius,
-                center = middle + Offset(sparkle.x * radius, sparkle.y * radius),
-                alpha = sparkle.alpha * twinkle,
+                center = middle + Offset(
+                    (cos(angle) * distance).toFloat() * radius,
+                    (sin(angle) * distance).toFloat() * radius,
+                ),
+                alpha = sparkle.alpha * (0.55f + 0.45f * pulse),
             )
         }
     }
