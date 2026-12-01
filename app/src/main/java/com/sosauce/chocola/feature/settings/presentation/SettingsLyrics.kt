@@ -2,11 +2,6 @@
 
 package com.sosauce.chocola.feature.settings.presentation
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.ColumnScope
@@ -17,14 +12,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.designsystem.LyricsAlignment
 import com.sosauce.chocola.core.presentation.preferences.rememberArtLyrics
-import com.sosauce.chocola.core.presentation.preferences.rememberFloatingLyricsEnabled
-import com.sosauce.chocola.core.presentation.preferences.rememberLockscreenLyricsEnabled
 import com.sosauce.chocola.core.presentation.preferences.rememberLyricsAlignment
 import com.sosauce.chocola.core.presentation.preferences.rememberLyricsFontSize
 import com.sosauce.nekobites.components.settings.SelectableTile
@@ -38,21 +30,6 @@ fun ColumnScope.SettingsLyrics() {
     var lyricsAlignment by rememberLyricsAlignment()
     var lyricsFontSize by rememberLyricsFontSize()
     var artLyrics by rememberArtLyrics()
-    var floatingLyricsEnabled by rememberFloatingLyricsEnabled()
-    var lockscreenLyricsEnabled by rememberLockscreenLyricsEnabled()
-
-    val context = LocalContext.current
-    val overlayPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { }
-
-    fun requestOverlayPermission() {
-        val intent = Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:${context.packageName}")
-        )
-        overlayPermissionLauncher.launch(intent)
-    }
 
     val alignments = listOf(
         AlignmentOption(LyricsAlignment.START, R.drawable.align_left, R.string.start),
@@ -87,21 +64,6 @@ fun ColumnScope.SettingsLyrics() {
             description = stringResource(R.string.art_lyrics_desc),
             checked = artLyrics,
             onCheckedChange = { artLyrics = !artLyrics }
-        )
-        SettingsSwitch(
-            title = stringResource(R.string.floating_lyrics_enabled),
-            description = stringResource(R.string.floating_lyrics_enabled_desc),
-            checked = floatingLyricsEnabled,
-            onCheckedChange = { enabled ->
-                floatingLyricsEnabled = enabled
-                if (enabled && !Settings.canDrawOverlays(context)) requestOverlayPermission()
-            }
-        )
-        SettingsSwitch(
-            title = stringResource(R.string.lockscreen_lyrics_enabled),
-            description = stringResource(R.string.lockscreen_lyrics_enabled_desc),
-            checked = lockscreenLyricsEnabled,
-            onCheckedChange = { lockscreenLyricsEnabled = !lockscreenLyricsEnabled }
         )
     }
 }
