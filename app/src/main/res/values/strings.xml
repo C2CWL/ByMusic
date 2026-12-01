@@ -486,5 +486,21 @@
     <string name="online_charts_failed">加载排行榜失败</string>
     <string name="online_charts_failed_body">请重试，或选择其他榜单来源。</string>
     <string name="online_no_charts">暂无排行榜</string>
+    <string name="online_discover">发现</string>
+    <string name="online_discover_source">推荐来源：%1$s</string>
+    <string name="online_daily_recommendations">每日推荐</string>
+    <string name="online_explore">探索分类</string>
+    <string name="online_recommended_sheets">推荐歌单</string>
+    <string name="online_no_charts_source">没有可用的排行榜来源</string>
+    <string name="online_no_charts_source_body">导入支持排行榜的插件后，就能在这里看到榜单。</string>
+    <string name="online_no_discover_source">没有可用的推荐来源</string>
+    <string name="online_no_discover_source_body">导入支持推荐歌单的插件后，就能在这里发现内容。</string>
+    <string name="online_discover_failed">加载推荐失败</string>
+    <string name="online_discover_failed_body">请重试，或换一个推荐来源。</string>
+    <string name="online_discover_empty">插件没有提供推荐内容</string>
+    <string name="online_discover_empty_body">这个插件暂不支持推荐分类和推荐歌单。</string>
+    <string name="online_sheet_failed">加载歌单失败</string>
+    <string name="online_sheet_failed_body">请重试，或换一个歌单。</string>
+    <string name="online_sheet_empty">歌单里还没有歌曲</string>
     <string name="settings_preferences_heading">偏好设置</string>
 </resources>

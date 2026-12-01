@@ -201,6 +201,15 @@ fun Nav(
                                 onCloseChart = onlineViewModel::closeChart,
                                 onRetryCharts = onlineViewModel::retryCharts,
                                 onLoadMoreChartTracks = onlineViewModel::loadMoreChartTracks,
+                                discoverAllowed = disclaimerAccepted == true,
+                                onSelectDiscoverPlugin = onlineViewModel::showDiscover,
+                                onSelectDiscoverTag = onlineViewModel::selectDiscoverTag,
+                                onOpenDiscoverSheet = onlineViewModel::openDiscoverSheet,
+                                onCloseDiscoverSheet = onlineViewModel::closeDiscoverSheet,
+                                onRetryDiscover = onlineViewModel::retryDiscover,
+                                onLoadMoreDiscover = onlineViewModel::loadMoreDiscover,
+                                onRetryDiscoverSheet = onlineViewModel::retryDiscoverSheet,
+                                onLoadMoreDiscoverSheet = onlineViewModel::loadMoreDiscoverSheet,
                                 onPlay = { track, queue ->
                                     musicViewModel.handlePlayerActions(
                                         PlayerActions.PlayFromSource(

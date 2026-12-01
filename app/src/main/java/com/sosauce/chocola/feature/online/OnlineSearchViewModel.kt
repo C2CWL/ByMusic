@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sosauce.chocola.core.data.plugin.MusicFreeChart
 import com.sosauce.chocola.core.data.plugin.MusicFreeChartGroup
+import com.sosauce.chocola.core.data.plugin.MusicFreeSheetItem
+import com.sosauce.chocola.core.data.plugin.MusicFreeSheetTag
+import com.sosauce.chocola.core.data.plugin.MusicFreeSheetTagGroup
 import com.sosauce.chocola.core.data.plugin.PluginManager
 import com.sosauce.chocola.core.data.plugin.PluginMusicService
 import com.sosauce.chocola.core.domain.model.CuteTrack
@@ -32,11 +35,36 @@ data class OnlineChartsState(
     val failed: Boolean = false
 )
 
+data class OnlineSheetDetailState(
+    val title: String = "",
+    val sheet: MusicFreeSheetItem? = null,
+    val tracks: List<CuteTrack> = emptyList(),
+    val page: Int = 0,
+    val isEnd: Boolean = true,
+    val loading: Boolean = false,
+    val failed: Boolean = false,
+)
+
+data class OnlineDiscoverState(
+    val pluginId: String? = null,
+    val pinned: List<MusicFreeSheetItem> = emptyList(),
+    val tagGroups: List<MusicFreeSheetTagGroup> = emptyList(),
+    val selectedTagId: String? = null,
+    val sheets: List<MusicFreeSheetItem> = emptyList(),
+    val page: Int = 0,
+    val isEnd: Boolean = true,
+    val loading: Boolean = false,
+    val failed: Boolean = false,
+    val detail: OnlineSheetDetailState? = null,
+)
+
 data class OnlineSearchUiState(
     /** Empty means: show the "import a plugin first" state, no search entry at all. */
     val plugins: List<SearchablePlugin> = emptyList(),
     val chartPlugins: List<SearchablePlugin> = emptyList(),
+    val discoverPlugins: List<SearchablePlugin> = emptyList(),
     val charts: OnlineChartsState = OnlineChartsState(),
+    val discover: OnlineDiscoverState = OnlineDiscoverState(),
     val isLoadingPlugins: Boolean = true,
     /** Imported plugins, including disabled or recognition-only plugins. */
     val hasAnyPlugin: Boolean = false,
@@ -51,6 +79,8 @@ data class OnlineSearchUiState(
 ) {
     val selected: SearchablePlugin?
         get() = plugins.firstOrNull { it.id == selectedId } ?: plugins.firstOrNull()
+    val selectedDiscover: SearchablePlugin?
+        get() = discoverPlugins.firstOrNull { it.id == discover.pluginId } ?: discoverPlugins.firstOrNull()
 }
 
 class OnlineSearchViewModel(
@@ -61,6 +91,8 @@ class OnlineSearchViewModel(
     private val ui = MutableStateFlow(OnlineSearchUiState())
     private var job: Job? = null
     private var chartJob: Job? = null
+    private var discoverJob: Job? = null
+    private var sheetJob: Job? = null
 
     val state: StateFlow<OnlineSearchUiState> = combine(ui, manager.plugins) { s, entries ->
         val enabled = entries.filter { it.plugin.enabled }
@@ -74,11 +106,19 @@ class OnlineSearchViewModel(
         }
         val chartPlugins = enabled.filter { it.manifest.has("getTopLists") }
             .map { SearchablePlugin(it.id, it.displayName) }
+        val discoverPlugins = enabled.filter {
+            it.manifest.has("getRecommendSheetTags") &&
+                it.manifest.has("getRecommendSheetsByTag") &&
+                it.manifest.has("getMusicSheetInfo")
+        }.map { SearchablePlugin(it.id, it.displayName) }
         visible.copy(
             plugins = searchable,
             chartPlugins = chartPlugins,
+            discoverPlugins = discoverPlugins,
             charts = s.charts.takeIf { charts -> chartPlugins.any { it.id == charts.pluginId } }
                 ?: OnlineChartsState(),
+            discover = s.discover.takeIf { discover -> discoverPlugins.any { it.id == discover.pluginId } }
+                ?: OnlineDiscoverState(),
             hasAnyPlugin = entries.isNotEmpty()
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OnlineSearchUiState())
@@ -92,6 +132,18 @@ class OnlineSearchViewModel(
                 if (chartId != null && entries.none { it.id == chartId && it.plugin.enabled && it.manifest.has("getTopLists") }) {
                     chartJob?.cancel()
                     ui.update { it.copy(charts = OnlineChartsState()) }
+                }
+                val discoverId = ui.value.discover.pluginId
+                if (discoverId != null && entries.none {
+                        it.id == discoverId && it.plugin.enabled &&
+                            it.manifest.has("getRecommendSheetTags") &&
+                            it.manifest.has("getRecommendSheetsByTag") &&
+                            it.manifest.has("getMusicSheetInfo")
+                    }
+                ) {
+                    discoverJob?.cancel()
+                    sheetJob?.cancel()
+                    ui.update { it.copy(discover = OnlineDiscoverState()) }
                 }
                 val id = ui.value.selectedId
                 if (id != null && id != currentPluginId()) {
@@ -165,6 +217,231 @@ class OnlineSearchViewModel(
             }
         }
     }
+
+    fun showDiscover(id: String) {
+        if (ui.value.discover.pluginId == id) return
+        sheetJob?.cancel()
+        loadDiscoverTags(OnlineDiscoverState(pluginId = id))
+    }
+
+    private fun loadDiscoverTags(current: OnlineDiscoverState) {
+        val id = current.pluginId ?: return
+        discoverJob?.cancel()
+        ui.update {
+            it.copy(
+                discover = current.copy(
+                    pinned = emptyList(),
+                    tagGroups = emptyList(),
+                    selectedTagId = null,
+                    sheets = emptyList(),
+                    page = 0,
+                    isEnd = true,
+                    loading = true,
+                    failed = false,
+                    detail = null,
+                )
+            )
+        }
+        discoverJob = viewModelScope.launch {
+            try {
+                val result = service.recommendSheetTags(id)
+                ensureActive()
+                val firstTag = result.groups.asSequence().flatMap { it.tags.asSequence() }.firstOrNull()
+                if (firstTag == null) {
+                    ui.update {
+                        it.copy(
+                            discover = it.discover.copy(
+                                pinned = result.pinned,
+                                tagGroups = result.groups,
+                                loading = false,
+                            )
+                        )
+                    }
+                    return@launch
+                }
+                val sheets = service.recommendSheetsByTag(id, firstTag, page = 1)
+                ensureActive()
+                ui.update {
+                    it.copy(
+                        discover = it.discover.copy(
+                            pinned = result.pinned,
+                            tagGroups = result.groups,
+                            selectedTagId = firstTag.id,
+                            sheets = sheets.sheets,
+                            page = 1,
+                            isEnd = sheets.isEnd,
+                            loading = false,
+                            failed = false,
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ensureActive()
+                ui.update { it.copy(discover = it.discover.copy(loading = false, failed = true)) }
+            }
+        }
+    }
+
+    fun selectDiscoverTag(id: String) {
+        val current = ui.value.discover
+        if (current.selectedTagId == id && current.sheets.isNotEmpty()) return
+        val tag = current.tag(id) ?: return
+        loadDiscoverSheets(current, tag)
+    }
+
+    private fun loadDiscoverSheets(current: OnlineDiscoverState, tag: MusicFreeSheetTag) {
+        val pluginId = current.pluginId ?: return
+        discoverJob?.cancel()
+        ui.update {
+            it.copy(
+                discover = current.copy(
+                    selectedTagId = tag.id,
+                    sheets = emptyList(),
+                    page = 0,
+                    isEnd = true,
+                    loading = true,
+                    failed = false,
+                )
+            )
+        }
+        discoverJob = viewModelScope.launch {
+            try {
+                val result = service.recommendSheetsByTag(pluginId, tag, page = 1)
+                ensureActive()
+                ui.update {
+                    it.copy(
+                        discover = it.discover.copy(
+                            sheets = result.sheets,
+                            page = 1,
+                            isEnd = result.isEnd,
+                            loading = false,
+                            failed = false,
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ensureActive()
+                ui.update { it.copy(discover = it.discover.copy(loading = false, failed = true)) }
+            }
+        }
+    }
+
+    fun retryDiscover() {
+        val current = ui.value.discover
+        if (current.pinned.isEmpty() && current.tagGroups.isEmpty()) {
+            loadDiscoverTags(current)
+            return
+        }
+        val tag = current.tag(current.selectedTagId) ?: run {
+            loadDiscoverTags(current)
+            return
+        }
+        loadDiscoverSheets(current, tag)
+    }
+
+    fun loadMoreDiscover() {
+        val current = ui.value.discover
+        if (current.loading || current.isEnd || current.page == 0) return
+        val pluginId = current.pluginId ?: return
+        val tag = current.tag(current.selectedTagId) ?: return
+        val page = current.page + 1
+        discoverJob?.cancel()
+        ui.update { it.copy(discover = it.discover.copy(loading = true, failed = false)) }
+        discoverJob = viewModelScope.launch {
+            try {
+                val result = service.recommendSheetsByTag(pluginId, tag, page)
+                ensureActive()
+                ui.update { s ->
+                    val merged = (s.discover.sheets + result.sheets).distinctBy { it.item["id"].toString() }
+                    s.copy(
+                        discover = s.discover.copy(
+                            sheets = merged,
+                            page = page,
+                            isEnd = result.isEnd || merged.size == s.discover.sheets.size,
+                            loading = false,
+                            failed = false,
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ensureActive()
+                ui.update { it.copy(discover = it.discover.copy(loading = false, failed = true)) }
+            }
+        }
+    }
+
+    fun openDiscoverSheet(sheet: MusicFreeSheetItem) {
+        val pluginId = ui.value.discover.pluginId ?: return
+        val detail = OnlineSheetDetailState(title = sheet.title, sheet = sheet)
+        loadSheet(pluginId, detail)
+    }
+
+    fun closeDiscoverSheet() {
+        sheetJob?.cancel()
+        ui.update { it.copy(discover = it.discover.copy(detail = null)) }
+    }
+
+    fun retryDiscoverSheet() {
+        val pluginId = ui.value.discover.pluginId ?: return
+        val detail = ui.value.discover.detail ?: return
+        loadSheet(pluginId, detail)
+    }
+
+    fun loadMoreDiscoverSheet() {
+        val pluginId = ui.value.discover.pluginId ?: return
+        val detail = ui.value.discover.detail ?: return
+        if (detail.loading || detail.isEnd || detail.page == 0) return
+        loadSheet(pluginId, detail)
+    }
+
+    private fun loadSheet(pluginId: String, current: OnlineSheetDetailState) {
+        val sheet = current.sheet ?: return
+        sheetJob?.cancel()
+        val page = current.page + 1
+        ui.update {
+            it.copy(discover = it.discover.copy(detail = current.copy(loading = true, failed = false)))
+        }
+        sheetJob = viewModelScope.launch {
+            try {
+                val result = service.sheetInfo(pluginId, sheet, page)
+                ensureActive()
+                ui.update { s ->
+                    val merged = (current.tracks + result.tracks).distinctBy { it.mediaId }
+                    s.copy(
+                        discover = s.discover.copy(
+                            detail = s.discover.detail?.copy(
+                                tracks = merged,
+                                page = page,
+                                isEnd = result.isEnd || merged.size == current.tracks.size,
+                                loading = false,
+                                failed = false,
+                            )
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ensureActive()
+                ui.update {
+                    it.copy(
+                        discover = it.discover.copy(
+                            detail = it.discover.detail?.copy(loading = false, failed = true)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun OnlineDiscoverState.tag(id: String?): MusicFreeSheetTag? =
+        tagGroups.asSequence().flatMap { it.tags.asSequence() }.firstOrNull { it.id == id }
 
     fun setQuery(query: String) {
         if (query.isBlank()) job?.cancel()

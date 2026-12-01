@@ -165,10 +165,23 @@ class PluginMusicService(
         return rememberTracks(pluginId, runtime.manifest, MusicFreeCharts.songs(result), result as? JsonObject)
     }
 
-    suspend fun recommendSheetTags(pluginId: String): JsonElement = callMethod(pluginId, "getRecommendSheetTags")
+    suspend fun recommendSheetTags(pluginId: String): MusicFreeRecommendations =
+        MusicFreeRecommendationParser.tags(callMethod(pluginId, "getRecommendSheetTags"))
 
-    suspend fun recommendSheetsByTag(pluginId: String, tag: String): JsonElement =
-        callMethod(pluginId, "getRecommendSheetsByTag", listOf(JsonPrimitive(tag)))
+    suspend fun recommendSheetsByTag(
+        pluginId: String,
+        tag: MusicFreeSheetTag,
+        page: Int
+    ): MusicFreeSheetPage = MusicFreeRecommendationParser.sheets(
+        callMethod(pluginId, "getRecommendSheetsByTag", listOf(tag.item, JsonPrimitive(page)))
+    )
+
+    suspend fun sheetInfo(pluginId: String, sheet: MusicFreeSheetItem, page: Int): OnlineSearchPage {
+        val runtime = manager.runtime(pluginId)
+        val item = MusicFreeItems.withPlatform(sheet.item, runtime.manifest.platform)
+        val result = runtime.call("getMusicSheetInfo", listOf(item, JsonPrimitive(page)))
+        return rememberTracks(pluginId, runtime.manifest, MusicFreeCharts.songs(result), result as? JsonObject)
+    }
 
     suspend fun musicComments(id: OnlineMediaId): JsonElement {
         val platform = manager.runtime(id.pluginId).manifest.platform

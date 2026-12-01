@@ -16,10 +16,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -30,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,12 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -62,10 +57,18 @@ import com.sosauce.chocola.core.presentation.preferences.rememberLibraryBackgrou
 import com.sosauce.chocola.core.presentation.preferences.rememberOledBlack
 import com.sosauce.chocola.feature.settings.presentation.SettingsAboutCard
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
+import io.github.suqi8.coui.kmp.basic.CancelButton
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
+import io.github.suqi8.coui.kmp.basic.InputField
+import io.github.suqi8.coui.kmp.basic.SearchBar
 import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
-import io.github.suqi8.coui.kmp.basic.TextField
+import io.github.suqi8.coui.kmp.basic.ToolbarFloatingSearchBar
+import io.github.suqi8.coui.kmp.basic.ToolbarSearchAnchor
+import io.github.suqi8.coui.kmp.basic.rememberToolbarSearchState
+import io.github.suqi8.coui.kmp.basic.toolbarSearchEntry
+import io.github.suqi8.coui.kmp.basic.toolbarSearchItem
+import io.github.suqi8.coui.kmp.theme.COUITheme
 
 @Composable
 fun LibraryTopBar(
@@ -73,51 +76,71 @@ fun LibraryTopBar(
     textFieldState: TextFieldState,
     onOpenDrawer: () -> Unit,
 ) {
-    var searching by rememberSaveable { mutableStateOf(textFieldState.text.isNotEmpty()) }
-    val focusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
+    val searchState = rememberToolbarSearchState(initiallyExpanded = textFieldState.text.isNotEmpty())
     fun closeSearch() {
         textFieldState.edit { replace(0, length, "") }
-        searching = false
-        focusManager.clearFocus()
-        keyboard?.hide()
+        searchState.collapse()
     }
-    BackHandler(enabled = handleBack && (searching || textFieldState.text.isNotEmpty())) { closeSearch() }
-    LaunchedEffect(searching) { if (searching) focusRequester.requestFocus() }
+    BackHandler(enabled = handleBack && searchState.expanded) { closeSearch() }
     // Custom list background is drawn on the scaffold content, under this bar. A solid bar
     // leaves a black strip above the list, so the bar is transparent only while a background is set.
     val libraryBackground by rememberLibraryBackground()
     val showThrough = libraryBackground.startsWith("content://")
-    SmallTopAppBar(
-        title = stringResource(R.string.tracks),
-        color = if (showThrough) Color.Transparent else MaterialTheme.colorScheme.background,
-        showDivider = !showThrough,
-        navigationIcon = {
-            IconButton(onClick = onOpenDrawer) {
-                Icon(painterResource(R.drawable.menu), stringResource(R.string.navigation))
-            }
-        },
-        bottomContent = {
-            if (searching) {
-                TextField(
-                    state = textFieldState,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                    label = stringResource(R.string.search_here),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                )
-            }
-        },
-        actions = {
-            IconButton(onClick = { if (searching) closeSearch() else searching = true }) {
-                Icon(
-                    painterResource(if (searching) R.drawable.close else R.drawable.search),
-                    stringResource(if (searching) R.string.close else R.string.search_here),
-                )
-            }
-        },
-    )
+    val searchTitleColor = COUITheme.colorScheme.labelPrimary
+    Box(Modifier.fillMaxWidth()) {
+        ToolbarSearchAnchor(state = searchState) {
+            SmallTopAppBar(
+                title = stringResource(R.string.tracks),
+                titleColor = searchTitleColor.copy(
+                    alpha = searchTitleColor.alpha * searchState.toolbarTitleAlpha,
+                ),
+                color = if (showThrough) Color.Transparent else MaterialTheme.colorScheme.background,
+                showDivider = !showThrough && !searchState.expanded,
+                navigationIcon = {
+                    IconButton(
+                        modifier = Modifier.toolbarSearchItem(searchState),
+                        onClick = { if (searchState.expanded) closeSearch() else onOpenDrawer() },
+                    ) {
+                        Icon(painterResource(R.drawable.menu), stringResource(R.string.navigation))
+                    }
+                },
+                actions = {
+                    IconButton(
+                        modifier = Modifier.toolbarSearchEntry(searchState),
+                        onClick = { searchState.expand() },
+                    ) {
+                        Icon(painterResource(R.drawable.search), stringResource(R.string.search_here))
+                    }
+                },
+            )
+        }
+        ToolbarFloatingSearchBar(
+            state = searchState,
+            modifier = Modifier.statusBarsPadding(),
+        ) {
+            SearchBar(
+                inputField = {
+                    InputField(
+                        query = textFieldState.text.toString(),
+                        onQueryChange = { query -> textFieldState.edit { replace(0, length, query) } },
+                        onSearch = {},
+                        expanded = searchState.expanded,
+                        onExpandedChange = { expanded ->
+                            if (expanded) searchState.expand() else closeSearch()
+                        },
+                        label = stringResource(R.string.search_here),
+                    )
+                },
+                expanded = searchState.expanded,
+                onExpandedChange = { expanded ->
+                    if (expanded) searchState.expand() else closeSearch()
+                },
+                outsideEndAction = {
+                    CancelButton(text = stringResource(R.string.cancel), onClick = { closeSearch() })
+                },
+            ) {}
+        }
+    }
 }
 
 @Composable
