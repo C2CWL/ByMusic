@@ -161,7 +161,8 @@ fun Nav(
                         }
                     }
 
-                    entry<Screen.Favorites> {
+                    entry<Screen.Favorites> { key ->
+                        PlayerDockEntry(key) {
                         val viewModel = koinViewModel<MainViewModel>()
                         val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -171,6 +172,7 @@ fun Nav(
                             onNavigateBack = { backStack.navigateBack() },
                             onHandlePlayerAction = musicViewModel::handlePlayerActions
                         )
+                        }
                     }
 
                     entry<Screen.Online> { key ->
@@ -233,19 +235,23 @@ fun Nav(
                     }
 
                     entry<Screen.Recognition> { key ->
+                        PlayerDockEntry(key) {
                         RecognitionRoute(
                             viewModel = koinViewModel<RecognitionViewModel>(),
                             autoStart = key.autoStart,
                             onNavigateBack = backStack::navigateBack,
                             onOpenHistory = { backStack.navigate(Screen.RecognitionHistory) }
                         )
+                        }
                     }
 
-                    entry<Screen.RecognitionHistory> {
+                    entry<Screen.RecognitionHistory> { key ->
+                        PlayerDockEntry(key) {
                         RecognitionHistoryRoute(
                             viewModel = koinViewModel<RecognitionViewModel>(),
                             onNavigateBack = backStack::navigateBack
                         )
+                        }
                     }
 
                     entry<Screen.Albums> { key ->
@@ -265,6 +271,7 @@ fun Nav(
                     }
 
                     entry<Screen.Settings> { key ->
+                        PlayerDockEntry(key) {
                         SettingsScreen(
                             initialScreen = key.initialScreen,
                             onNavigateUp = backStack::navigateBack,
@@ -272,13 +279,16 @@ fun Nav(
                             onNavigate = backStack::navigate,
                             onHandlePlayerActions = musicViewModel::handlePlayerActions
                         )
+                        }
                     }
 
                     entry<Screen.BakeryStory> { key ->
+                        PlayerDockEntry(key) {
                         BakeryStoryRoot(
                             period = key.period,
                             onClose = backStack::navigateBack
                         )
+                        }
                     }
 
                     entry<Screen.AlbumsDetails> { key ->
@@ -336,6 +346,7 @@ fun Nav(
                     }
 
                     entry<Screen.MetadataEditor> { key ->
+                        PlayerDockEntry(key) {
 
                         val metadataViewModel = koinViewModel<MetadataViewModel>(
                             parameters = { parametersOf(key.trackPath) }
@@ -387,6 +398,7 @@ fun Nav(
                             onNavigate = backStack::navigate,
                             onHandleMetadataActions = metadataViewModel::onHandleMetadataActions
                         )
+                        }
                     }
 
                     entry<Screen.Playlists> { key ->
@@ -425,12 +437,14 @@ fun Nav(
                         }
                     }
 
-                    entry<Screen.Queue> {
+                    entry<Screen.Queue> { key ->
+                        PlayerDockEntry(key) {
                         QueueScreen(
                             musicState = musicState,
                             onNavigateBack = backStack::navigateBack,
                             onHandlePlayerAction = musicViewModel::handlePlayerActions
                         )
+                        }
                     }
 
                     entry<Screen.Lyrics> {
