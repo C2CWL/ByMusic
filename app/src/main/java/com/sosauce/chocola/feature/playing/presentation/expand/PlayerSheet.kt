@@ -92,6 +92,7 @@ import com.sosauce.chocola.R
 import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.player.PlayerActions
 import com.sosauce.chocola.core.presentation.components.MiniPlayerCard
+import com.sosauce.chocola.core.designsystem.components.liquidGlass
 import com.sosauce.chocola.core.presentation.components.MiniPlayerDefaults
 import com.sosauce.chocola.core.presentation.components.MiniPlayerFace
 import com.sosauce.chocola.core.presentation.components.drawMusicPosition
@@ -99,7 +100,6 @@ import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.core.presentation.preferences.rememberArtLyrics
 import com.sosauce.chocola.core.presentation.preferences.rememberCarousel
 import com.sosauce.chocola.core.presentation.preferences.rememberIsLandscape
-import com.sosauce.chocola.core.presentation.preferences.rememberLightweightGlass
 import com.sosauce.chocola.core.presentation.preferences.rememberUseTurntable
 import com.sosauce.chocola.feature.lyrics.presentation.LyricsList
 import com.sosauce.chocola.feature.playing.presentation.NowPlaying
@@ -314,9 +314,6 @@ internal fun PlayerSheet(
         val dockActionLabel = stringResource(R.string.open_full_player)
         val expandCardLabel = stringResource(R.string.expand_player_card)
         val goTo: (Screen) -> Unit = { state.navigate(it, onNavigate) }
-        val lightweightGlass by rememberLightweightGlass()
-        // 底部条保持磨砂半透：动态色只作淡染色，暗色也要能透出列表。
-        val dockOpacity = if (lightweightGlass) .42f else .62f
         val cardReady = cardFraction >= .99f
         // Keep the visible bar usable until resizing actually starts. Window
         // coordinates can also differ from the layout height by a fraction of a pixel.
@@ -352,9 +349,23 @@ internal fun PlayerSheet(
             contentAlignment = AbsoluteAlignment.TopLeft
         ) {
             val dockWidth = dockRect.width.roundToInt()
+            val tint = PlayerExpandMath.tintAlpha(state.progress)
+            // Frosted glass on the collapsed/mini stages: blur the screen behind
+            // the dock. As the sheet expands it fades into the solid full-player
+            // colour, so the full page stays opaque and cheap to draw.
+            if (tint < 1f) {
+                val dockShape = RoundedCornerShape(
+                    PlayerExpandMath.corner(state.progress, dock.bottomCornerDp).dp
+                )
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = 1f - tint }
+                        .liquidGlass(dockShape)
+                )
+            }
             Box(Modifier.fillMaxSize().drawBehind {
-                val tint = PlayerExpandMath.tintAlpha(state.progress)
-                drawRect(artTint.value, alpha = PlayerExpandMath.lerp(dockOpacity, 1f, tint))
+                drawRect(artTint.value, alpha = tint)
             })
 
             val fullPlayer: @Composable () -> Unit = {

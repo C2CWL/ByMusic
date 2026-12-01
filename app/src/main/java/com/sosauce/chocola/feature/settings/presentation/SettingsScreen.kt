@@ -70,6 +70,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.sosauce.chocola.R
 import com.sosauce.chocola.app.navigation.navigate
 import com.sosauce.chocola.app.navigation.navigateBack
+import com.sosauce.chocola.core.presentation.components.MiniPlayerBarHost
 import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.player.PlayerActions
 import com.sosauce.chocola.core.presentation.navigation.Screen
@@ -112,20 +113,23 @@ fun SettingsScreen(
 
     Scaffold(
         bottomBar = {
-            AnimatedVisibility(
-                visible = showBackButton,
-                enter = slideInVertically { it },
-                exit = slideOutVertically { it }
-            ) {
-                AnimatedFab(
-                    onClick = goBack,
-                    modifier = Modifier
-                        .padding(start = 15.dp)
-                        .navigationBarsPadding()
-                        .selfAlignHorizontally(Alignment.Start),
-                    icon = R.drawable.back,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                )
+            Box {
+                MiniPlayerBarHost(musicState = musicState, modifier = Modifier.align(Alignment.BottomCenter))
+                AnimatedVisibility(
+                    visible = showBackButton,
+                    enter = slideInVertically { it },
+                    exit = slideOutVertically { it }
+                ) {
+                    AnimatedFab(
+                        onClick = goBack,
+                        modifier = Modifier
+                            .padding(start = 15.dp)
+                            .navigationBarsPadding()
+                            .selfAlignHorizontally(Alignment.Start),
+                        icon = R.drawable.back,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    )
+                }
             }
         }
     ) { paddingValues ->
