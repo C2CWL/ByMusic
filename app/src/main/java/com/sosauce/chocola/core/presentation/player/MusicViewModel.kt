@@ -353,6 +353,7 @@ class MusicViewModel(
     private fun clearLyrics() {
         lyricsJob?.cancel()
         _musicState.update { it.copy(lyrics = emptyList()) }
+        LyricsDisplayStore.clearLyrics(mediaController?.currentMediaItem?.mediaId)
     }
 
     /** Asks the track's plugin for lyrics. Shows nothing until (and unless) they arrive. */
@@ -373,6 +374,7 @@ class MusicViewModel(
             _musicState.update { state ->
                 if (state.track.mediaId != mediaId) state else state.copy(lyrics = lyrics)
             }
+            LyricsDisplayStore.setLyrics(mediaId, lyrics)
         }
     }
 
@@ -385,6 +387,7 @@ class MusicViewModel(
                 if (requireCurrentTrack && state.track.path != trackPath) state
                 else state.copy(lyrics = lyrics)
             }
+            LyricsDisplayStore.setLyrics(_musicState.value.track.mediaId, lyrics)
         }
     }
 
@@ -402,6 +405,7 @@ class MusicViewModel(
             }
             ensureActive()
             _musicState.update { it.copy(lyrics = lyrics) }
+            LyricsDisplayStore.setLyrics(_musicState.value.track.mediaId, lyrics)
         }
     }
 
