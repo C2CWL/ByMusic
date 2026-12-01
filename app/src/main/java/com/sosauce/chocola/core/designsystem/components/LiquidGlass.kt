@@ -163,14 +163,14 @@ fun Modifier.liquidGlass(
     var selfOffset by remember { mutableStateOf(Offset.Zero) }
 
     val surface = colors.surface
-    val tintTop = if (dark) colors.surface.copy(alpha = 0.50f) else colors.surface.copy(alpha = 0.22f)
+    val tintTop = if (dark) colors.surface.copy(alpha = 0.28f) else colors.surface.copy(alpha = 0.16f)
     val tintBottom = if (dark) {
-        colors.surfaceContainerHigh.copy(alpha = 0.42f)
+        colors.surfaceContainerHigh.copy(alpha = 0.22f)
     } else {
-        colors.surfaceContainerHigh.copy(alpha = 0.15f)
+        colors.surfaceContainerHigh.copy(alpha = 0.10f)
     }
-    val staticTop = colors.surfaceContainerHigh.copy(alpha = 0.72f)
-    val staticBottom = colors.surface.copy(alpha = 0.60f)
+    val staticTop = colors.surfaceContainerHigh.copy(alpha = if (dark) 0.58f else 0.62f)
+    val staticBottom = colors.surface.copy(alpha = if (dark) 0.46f else 0.50f)
     val edgeColor = if (dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
     val highlightTop = if (dark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.95f)
     val highlightBottom = if (dark) Color.White.copy(alpha = 0.03f) else Color.White.copy(alpha = 0.30f)
