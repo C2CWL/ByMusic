@@ -132,7 +132,8 @@ fun SharedTransitionScope.OnlineMusicScreen(
     onManagePlugins: () -> Unit,
     recognitionPlugins: List<RecognitionPluginInfo> = emptyList(),
     onStartRecognition: () -> Unit = {},
-    onOpenRecognitionHistory: () -> Unit = {}
+    onOpenRecognitionHistory: () -> Unit = {},
+    onOpenDrawer: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
@@ -186,14 +187,20 @@ fun SharedTransitionScope.OnlineMusicScreen(
                     SmallTopAppBar(
                         title = chart?.title ?: discoverSheet?.title ?: stringResource(R.string.online_music),
                         navigationIcon = {
+                            val openDrawer = onOpenDrawer
+                            val atRoot = chart == null && discoverSheet == null
                             IconButton(
                                 onClick = when {
                                     chart != null -> onCloseChart
                                     discoverSheet != null -> onCloseDiscoverSheet
+                                    openDrawer != null -> openDrawer
                                     else -> onNavigateBack
                                 }
                             ) {
-                                Icon(painterResource(R.drawable.back), stringResource(R.string.online_back))
+                                Icon(
+                                    painter = painterResource(if (atRoot && openDrawer != null) R.drawable.menu else R.drawable.back),
+                                    contentDescription = stringResource(if (atRoot && openDrawer != null) R.string.navigation else R.string.online_back),
+                                )
                             }
                         },
                         actions = {

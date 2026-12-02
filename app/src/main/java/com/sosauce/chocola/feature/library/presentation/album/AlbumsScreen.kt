@@ -20,11 +20,17 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import io.github.suqi8.coui.kmp.basic.Icon
+import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.Scaffold
+import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
+import io.github.suqi8.coui.kmp.theme.COUITheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.designsystem.components.NoResult
@@ -54,6 +60,7 @@ fun SharedTransitionScope.AlbumsScreen(
     textFieldState: TextFieldState,
     onNavigate: (Screen) -> Unit,
     onHandlePlayerActions: (PlayerActions) -> Unit,
+    onOpenDrawer: (() -> Unit)? = null,
 ) {
     val lazyState = rememberLazyGridState()
     var numberOfAlbumGrids by rememberAlbumGrids()
@@ -61,6 +68,22 @@ fun SharedTransitionScope.AlbumsScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
+        topBar = {
+            if (onOpenDrawer != null) {
+                SmallTopAppBar(
+                    title = stringResource(R.string.albums),
+                    titleColor = COUITheme.colorScheme.labelPrimary,
+                    navigationIcon = {
+                        IconButton(onClick = onOpenDrawer) {
+                            Icon(
+                                painter = painterResource(R.drawable.menu),
+                                contentDescription = stringResource(R.string.navigation),
+                            )
+                        }
+                    },
+                )
+            }
+        },
         bottomBar = {
             AnimatedContent(
                 targetState = multiSelectState.isInSelectionMode,
