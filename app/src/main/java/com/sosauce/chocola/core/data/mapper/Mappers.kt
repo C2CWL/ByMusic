@@ -9,6 +9,7 @@ import com.sosauce.chocola.core.data.backup.SettingType
 import com.sosauce.chocola.core.data.backup.SettingsWithType
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.HIDDEN_FOLDERS
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.LAST_MUSIC_STATE
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.PLAYBACK_CHECKPOINT
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SAF_TRACKS
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.WHITELISTED_FOLDERS
 import com.sosauce.chocola.core.domain.model.CuteTrack
@@ -29,8 +30,8 @@ fun CuteTrack.toMediaItem(): MediaItem {
         .setAlbumTitle(album)
         .setArtworkUri(artUri?.toUri())
         .apply {
-            // Online tracks have no local file for the UI to read the duration from.
-            if (isOnline && durationMillis > 0) setDurationMs(durationMillis)
+            // A restored item can show its duration before the player prepares its source.
+            if (durationMillis > 0) setDurationMs(durationMillis)
         }
         .build()
 
@@ -58,7 +59,8 @@ fun Preferences.toJsonMap(): Map<String, SettingsWithType> {
         SAF_TRACKS,
         HIDDEN_FOLDERS,
         WHITELISTED_FOLDERS,
-        LAST_MUSIC_STATE
+        LAST_MUSIC_STATE,
+        PLAYBACK_CHECKPOINT
     )
 
     return asMap()

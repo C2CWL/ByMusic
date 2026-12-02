@@ -29,6 +29,7 @@ import androidx.media3.session.SessionToken
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.toBitmap
+import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.MoreExecutors
 import com.sosauce.chocola.R
 import com.sosauce.chocola.app.PlaybackService
@@ -41,10 +42,12 @@ import com.sosauce.chocola.core.data.local.FavoritesDao
 import com.sosauce.chocola.core.data.lyrics.LyricsParser
 import com.sosauce.chocola.core.data.mapper.toMediaItem
 import com.sosauce.chocola.core.data.mapper.toSnapshot
+import com.sosauce.chocola.core.data.playback.toTrack
 import com.sosauce.chocola.core.domain.online.OnlineLyricsProvider
 import com.sosauce.chocola.core.domain.online.OnlineMediaId
-import com.sosauce.chocola.core.domain.online.PlayableTrackLookup
 import com.sosauce.chocola.core.domain.library.orderAlbumTrackNumber
+import com.sosauce.chocola.core.domain.model.CuteTrack
+import com.sosauce.chocola.core.domain.online.OnlineTracks
 import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.player.PlaySource
 import com.sosauce.chocola.core.domain.player.PlayerActions
@@ -65,7 +68,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.time.Duration
 
 class MusicViewModel(
@@ -78,6 +80,16 @@ class MusicViewModel(
 ) : AndroidViewModel(application) {
 
     private var mediaController: MediaController? = null
+    private val controllerFuture = MediaController.Builder(
+        application,
+        SessionToken(application, ComponentName(application, PlaybackService::class.java))
+    ).setListener(object : MediaController.Listener {
+        override fun onDisconnected(controller: MediaController) {
+            if (mediaController !== controller) return
+            _isControllerConnected.value = false
+            stopPositionUpdates()
+        }
+    }).buildAsync()
     private val _musicState = MutableStateFlow(MusicState())
     val musicState = _musicState.asStateFlow()
 
@@ -108,32 +120,17 @@ class MusicViewModel(
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 super.onMediaItemTransition(mediaItem, reason)
 
-                if (mediaItem == null) return
+                if (mediaItem == null) {
+                    clearLyrics()
+                    artJob?.cancel()
+                    artworkImageBitmap = null
+                    _musicState.update { it.copy(track = CuteTrack(), position = 0, duration = 0, isPlayerReady = false) }
+                    return
+                }
 
                 _musicState.update { it.copy(isPlayerReady = true) }
 
-                // Local library first (unchanged); online ids fall back to the item's own metadata.
-                PlayableTrackLookup.find(
-                    mediaId = mediaItem.mediaId,
-                    library = tracks.value,
-                    snapshot = { mediaItem.toSnapshot() }
-                )?.also { track ->
-                    val trackWithFavorite =
-                        track.copy(isFavorite = track.mediaId.toLongOrNull() in favoriteTrackIds)
-                    _musicState.update {
-                        it.copy(
-                            track = trackWithFavorite
-                        )
-                    }
-                    loadNewArt(trackWithFavorite.artUri?.toUri())
-                    if (trackWithFavorite.isOnline) {
-                        // Online lyrics come from the plugin (getLyric); never read a local file.
-                        loadOnlineLyrics(trackWithFavorite.mediaId)
-                    } else {
-                        parseLyrics(trackWithFavorite.path)
-                    }
-
-                }
+                syncTrack(mediaItem)
             }
 
             // timeline = queue/playlist, window = 1 song: that's easier to remember
@@ -141,7 +138,8 @@ class MusicViewModel(
                 super.onTimelineChanged(timeline, reason)
                 updateLoadedMedias(timeline)
                 if (timeline.windowCount > 0) {
-                    _musicState.update { it.copy(isPlayerReady = true) }
+                    val position = mediaController?.currentPosition?.coerceAtLeast(0) ?: 0L
+                    _musicState.update { it.copy(isPlayerReady = true, position = position) }
                 }
             }
 
@@ -187,7 +185,6 @@ class MusicViewModel(
                 } else {
                     stopPositionUpdates()
                     snapshotPlaybackPosition(player)
-                    persistSnapshot()
                 }
             }
 
@@ -222,7 +219,6 @@ class MusicViewModel(
                         position = newPosition.positionMs.coerceAtLeast(0)
                     )
                 }
-                if (reason == Player.DISCONTINUITY_REASON_SEEK) persistSnapshot()
             }
 
 
@@ -230,10 +226,11 @@ class MusicViewModel(
                 super.onEvents(player, events)
                 _musicState.update {
                     it.copy(
+                        // Restored items remain idle; use their metadata until the source is prepared.
+                        duration = sanitizeDuration(player.duration, knownDuration(it)),
                         // Transport state is separate from queue readiness (isPlayerReady).
                         playWhenReady = player.playWhenReady,
-                        playbackState = player.playbackState,
-                        duration = sanitizeDuration(player.duration, it.duration)
+                        playbackState = player.playbackState
                     )
                 }
 
@@ -266,6 +263,7 @@ class MusicViewModel(
 
     private fun updateLoadedMedias(timeline: Timeline) {
         val allTracks = tracks.value
+        val byId = allTracks.associateBy { it.mediaId }
         val window = Timeline.Window()
         val newTracks = buildList(timeline.windowCount) {
 
@@ -276,12 +274,7 @@ class MusicViewModel(
                 timeline.getWindow(currentWindowIndex, window)
 
                 val mediaItem = window.mediaItem
-                val found = PlayableTrackLookup.find(
-                    mediaId = mediaItem.mediaId,
-                    library = allTracks,
-                    snapshot = { mediaItem.toSnapshot() }
-                )
-                found?.let { add(it) }
+                add(resolveTrack(mediaItem, byId[mediaItem.mediaId]))
 
                 currentWindowIndex = timeline.getNextWindowIndex(
                     currentWindowIndex,
@@ -314,24 +307,11 @@ class MusicViewModel(
         positionJob?.cancel()
         positionJob = viewModelScope.launch {
             snapshotPlaybackPosition(player)
-            var polls = 0
             while (isActive && LyricsPositionClock.shouldPollWhilePlaying(player.isPlaying)) {
                 delay(LyricsPositionClock.PLAYING_POLL_MS)
                 if (!isActive || !player.isPlaying) break
                 snapshotPlaybackPosition(player)
-                // Periodic snapshot so a killed process (where onCleared never runs)
-                // still restores near the last heard position. ~5s at a 50ms poll.
-                if (++polls % PERSIST_EVERY_N_POLLS == 0) {
-                    runCatching { userPreferences.saveSavedMusicState(musicState.value) }
-                }
             }
-        }
-    }
-
-    /** Best-effort snapshot at a discrete playback event (pause / seek). */
-    private fun persistSnapshot() {
-        viewModelScope.launch {
-            runCatching { userPreferences.saveSavedMusicState(musicState.value) }
         }
     }
 
@@ -404,70 +384,52 @@ class MusicViewModel(
                 }
             }
         }
-        MediaController
-            .Builder(
-                application,
-                SessionToken(
-                    application,
-                    ComponentName(application, PlaybackService::class.java)
-                )
-            )
-            .buildAsync()
-            .apply {
-                addListener(
-                    {
-                        mediaController = get()
-                        mediaController!!.addListener(playerListener)
-                        _isControllerConnected.value = true
-                        loadPlaybackPreferences()
-                    },
-                    MoreExecutors.directExecutor()
-                )
-            }
-    }
-
-
-    @androidx.annotation.OptIn(UnstableApi::class)
-    private fun loadPlaybackPreferences() {
         viewModelScope.launch {
-
-            val savedMusicState = userPreferences.getSavedMusicState()
-
-            mediaController?.run {
-                if (mediaItemCount > 0 || currentMediaItem != null) {
-                    syncFromLiveController(this)
-                    return@launch
-                }
-
-                repeatMode = savedMusicState.repeatMode
-                shuffleModeEnabled = savedMusicState.shuffle
-                mediaController!!.playbackParameters =
-                    mediaController!!.playbackParameters.withSpeed(savedMusicState.speed)
-                mediaController!!.playbackParameters =
-                    mediaController!!.playbackParameters.withPitch(savedMusicState.pitch)
-                val mediaItems = savedMusicState.loadedMedias.fastMap { it.toMediaItem() }
-                val index = savedMusicState.loadedMedias.indexOf(savedMusicState.track)
-
-
-                if (savedMusicState.loadedMedias.isNotEmpty()) {
-                    setMediaItems(
-                        mediaItems,
-                        index,
-                        savedMusicState.position
-                    )
-                    _musicState.update {
-                        it.copy(
-                            track = savedMusicState.track,
-                            loadedMedias = savedMusicState.loadedMedias,
-                            position = savedMusicState.position
-                        )
+            tracks.collect {
+                val controller = mediaController ?: return@collect
+                val item = controller.currentMediaItem ?: return@collect
+                // The MediaStore scan can finish after the player has restored its queue.
+                updateLoadedMedias(controller.currentTimeline)
+                if (!OnlineMediaId.isOnline(item.mediaId)) {
+                    syncTrack(item)
+                    _musicState.update { state ->
+                        state.copy(duration = sanitizeDuration(controller.duration, knownDuration(state)))
                     }
-                    prepare()
                 }
             }
         }
+        controllerFuture.addListener({
+            val controller = runCatching { Futures.getDone(controllerFuture) }.getOrNull()
+                ?: return@addListener
+            mediaController = controller
+            controller.addListener(playerListener)
+            syncFromLiveController(controller)
+            _isControllerConnected.value = true
+        }, MoreExecutors.directExecutor())
     }
 
+    private fun resolveTrack(item: MediaItem, local: CuteTrack?): CuteTrack =
+        local ?: OnlineTracks.fromSnapshot(item.toSnapshot()) ?: item.toTrack()
+
+    private fun syncTrack(item: MediaItem) {
+        val newTrack = resolveTrack(item, tracks.value.firstOrNull { it.mediaId == item.mediaId }).let {
+            it.copy(isFavorite = it.mediaId.toLongOrNull() in favoriteTrackIds)
+        }
+        val previous = musicState.value.track
+        _musicState.update { it.copy(track = newTrack) }
+        if (previous.mediaId != newTrack.mediaId || previous.artUri != newTrack.artUri) {
+            loadNewArt(newTrack.artUri?.toUri())
+        }
+        if (newTrack.isOnline) {
+            if (previous.mediaId != newTrack.mediaId) loadOnlineLyrics(newTrack.mediaId)
+        } else if (previous.mediaId != newTrack.mediaId || previous.path != newTrack.path) {
+            if (newTrack.path.isNotEmpty()) parseLyrics(newTrack.path)
+            else clearLyrics()
+        }
+    }
+
+    private fun knownDuration(state: MusicState): Long =
+        state.track.durationMillis.takeIf { it > 0L } ?: state.duration
 
     private fun sanitizeDuration(rawDuration: Long, previousDuration: Long): Long =
         if (rawDuration == C.TIME_UNSET || rawDuration < 0) previousDuration else rawDuration
@@ -476,18 +438,7 @@ class MusicViewModel(
      * Restores playback from service if it was already running
      */
     private fun syncFromLiveController(controller: MediaController) {
-        val liveTrack = controller.currentMediaItem?.let { mediaItem ->
-            PlayableTrackLookup.find(
-                mediaId = mediaItem.mediaId,
-                library = tracks.value,
-                snapshot = { mediaItem.toSnapshot() }
-            )
-        }
-        liveTrack?.let { track ->
-            val trackWithFavorite =
-                track.copy(isFavorite = track.mediaId.toLongOrNull() in favoriteTrackIds)
-            _musicState.update { it.copy(track = trackWithFavorite) }
-        }
+        controller.currentMediaItem?.let(::syncTrack)
         updateLoadedMedias(controller.currentTimeline)
 
         _musicState.update {
@@ -496,7 +447,7 @@ class MusicViewModel(
                 playWhenReady = controller.playWhenReady,
                 playbackState = controller.playbackState,
                 position = controller.currentPosition.coerceAtLeast(0),
-                duration = sanitizeDuration(controller.duration, it.duration),
+                duration = sanitizeDuration(controller.duration, knownDuration(it)),
                 shuffle = controller.shuffleModeEnabled,
                 repeatMode = controller.repeatMode,
                 speed = controller.playbackParameters.speed,
@@ -507,19 +458,16 @@ class MusicViewModel(
             )
         }
 
-        liveTrack?.let { track ->
-            loadNewArt(track.artUri?.toUri())
-            if (track.isOnline) loadOnlineLyrics(track.mediaId) else parseLyrics(track.path)
-        }
+        if (controller.isPlaying) startPositionUpdates(controller)
     }
 
 
     override fun onCleared() {
         stopPositionUpdates()
-        runBlocking { userPreferences.saveSavedMusicState(musicState.value) }
         _isControllerConnected.value = false
-        mediaController!!.removeListener(playerListener)
-        mediaController!!.release()
+        mediaController?.removeListener(playerListener)
+        mediaController = null
+        MediaController.releaseFuture(controllerFuture)
     }
 
     @androidx.annotation.OptIn(UnstableApi::class)
@@ -803,9 +751,6 @@ class MusicViewModel(
         }
     }
 }
-
-/** Snapshot cadence while playing: 100 polls x 50ms = ~5s. */
-private const val PERSIST_EVERY_N_POLLS = 100
 
 /** Same settle time the vinyl tonearm waits after a skip before landing. */
 private const val ART_SETTLE_MS = 350L

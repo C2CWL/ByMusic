@@ -133,8 +133,8 @@ class ResolvedMediaMemo(
     }
 
     @Synchronized
-    fun invalidate(key: String) {
-        map.remove(key)
+    fun invalidateIfUrlMatches(key: String, url: String) {
+        if (map[key]?.value?.url == url) map.remove(key)
     }
 
     companion object {
