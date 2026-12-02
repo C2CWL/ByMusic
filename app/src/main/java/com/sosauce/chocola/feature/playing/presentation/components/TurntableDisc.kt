@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,8 +81,8 @@ internal fun TurntableDisc(
     val metal = MaterialTheme.colorScheme.secondary
     val reflected = LocalPortraitVinylAccent.current
     // The sheet and its lyrics layer share the record angle.
-    val shared = LocalTurntableShared.current
-    val rotation = shared?.rotation ?: remember { Animatable(0f) }
+    val shared = LocalTurntableShared.current ?: remember { TurntableSharedState() }
+    val rotation = shared.rotation
     val armAngle = remember {
         Animatable(TurntableMotion.playPauseArmTarget(musicState.isPlaying))
     }
@@ -98,6 +99,22 @@ internal fun TurntableDisc(
                     val start = rotation.value % 360f
                     rotation.snapTo(start)
                     rotation.animateTo(start + 360f, tween(20000, easing = LinearEasing))
+                }
+            }
+        }
+    }
+    LaunchedEffect(shared, portrait, lifecycle, motionPaused, animationsDisabled) {
+        if (!portrait || motionPaused || animationsDisabled) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var previous = withFrameNanos { it }
+            while (true) {
+                withFrameNanos { frame ->
+                    // Brightness changes slowly; 30 Hz is enough even on 120 Hz screens.
+                    val delta = frame - previous
+                    if (delta >= 32_000_000L) {
+                        shared.glintSeconds.floatValue += delta / 1_000_000_000f
+                        previous = frame
+                    }
                 }
             }
         }
@@ -164,6 +181,9 @@ internal fun TurntableDisc(
     val rotatingTexture = remember(accent, portrait) {
         if (portrait) Modifier.pressedVinylGrain() else Modifier.legacyVinyl(accent)
     }
+    val glintLayer = remember(portrait, reflected, shared) {
+        if (portrait) Modifier.pressedVinylGlints(reflected) { shared.glintSeconds.floatValue } else Modifier
+    }
     val haloLayer = remember(surface, accent) { Modifier.turntableHalo(surface, accent) }
     val sheenLayer = remember(surface, accent) {
         Modifier.turntableSheen(surface, accent, portrait = true)
@@ -188,6 +208,7 @@ internal fun TurntableDisc(
                         .then(rotatingTexture),
                 contentAlignment = Alignment.Center,
             ) {
+                if (portrait) Box(Modifier.matchParentSize().graphicsLayer().then(glintLayer))
                 if (drawLabel) Box(
                     modifier = Modifier.fillMaxSize(labelFraction).clip(labelShape)
                         .background(if (portrait) portraitLabelColor else turntableLabelWhite),

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -32,6 +33,7 @@ import kotlin.random.Random
 @Stable
 internal class TurntableSharedState {
     val rotation: Animatable<Float, AnimationVector1D> = Animatable(0f)
+    val glintSeconds = mutableFloatStateOf(0f)
 }
 
 internal val LocalTurntableShared = staticCompositionLocalOf<TurntableSharedState?> { null }

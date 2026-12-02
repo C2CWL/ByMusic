@@ -129,3 +129,27 @@ internal fun Modifier.pressedVinylGrain(): Modifier =
             }
         }
     }
+
+/** Pinpoint reflections on the rotating groove layer. No independent orbit. */
+internal fun Modifier.pressedVinylGlints(
+    accent: Color,
+    elapsedSeconds: () -> Float,
+): Modifier =
+    drawWithCache {
+        val radius = size.minDimension / 2f
+        val light = lerp(accent, Color(0xFFE3EBF4), .78f)
+        val middle = Offset(size.width / 2f, size.height / 2f)
+        val centers = PressedVinylTexture.glints.map { middle + Offset(it.x, it.y) * radius }
+        onDrawBehind {
+            val elapsed = elapsedSeconds()
+            PressedVinylTexture.glints.forEachIndexed { index, glint ->
+                val strength = glint.intensity(elapsed)
+                val point = centers[index]
+                val dot = radius * glint.size
+                drawCircle(light, dot, point, alpha = strength)
+                if (strength > .26f) {
+                    drawCircle(light, dot * 2.15f, point, alpha = (strength - .26f) * .26f)
+                }
+            }
+        }
+    }

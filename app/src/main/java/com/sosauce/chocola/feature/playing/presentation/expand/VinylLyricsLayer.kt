@@ -43,6 +43,7 @@ import com.sosauce.chocola.feature.playing.presentation.components.legacyVinyl
 import com.sosauce.chocola.feature.playing.presentation.components.portraitLabelColor
 import com.sosauce.chocola.feature.playing.presentation.components.portraitTonearm
 import com.sosauce.chocola.feature.playing.presentation.components.pressedVinyl
+import com.sosauce.chocola.feature.playing.presentation.components.pressedVinylGlints
 import com.sosauce.chocola.feature.playing.presentation.components.pressedVinylGrain
 import com.sosauce.chocola.feature.playing.presentation.components.turntableHalo
 import com.sosauce.chocola.feature.playing.presentation.components.turntableLabelWhite
@@ -156,6 +157,9 @@ private fun VinylLyricsFlight(
     val rotatingTexture = remember(portraitVinyl, accent) {
         if (portraitVinyl) Modifier.pressedVinylGrain() else Modifier.legacyVinyl(accent)
     }
+    val glintLayer = remember(portraitVinyl, reflected, turntable) {
+        if (portraitVinyl) Modifier.pressedVinylGlints(reflected) { turntable.glintSeconds.floatValue } else Modifier
+    }
     val armLayer = remember(reflected) { Modifier.portraitTonearm(reflected) { currentArmDegrees } }
 
     Box(Modifier.fillMaxSize()) {
@@ -179,7 +183,9 @@ private fun VinylLyricsFlight(
                     .then(vinylLayer)
                     .graphicsLayer { rotationZ = degrees }
                     .then(rotatingTexture)
-            )
+            ) {
+                if (portraitVinyl) Box(Modifier.matchParentSize().graphicsLayer().then(glintLayer))
+            }
         }
         Box(
             modifier = Modifier

@@ -3,6 +3,7 @@ package com.sosauce.chocola.feature.playing.presentation.components
 import com.sosauce.chocola.feature.playing.presentation.VinylLayout
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.math.hypot
 
 class PressedVinylTextureTest {
@@ -28,5 +29,21 @@ class PressedVinylTextureTest {
                     it.size in .0005f..0.003f && it.alpha in .02f..0.24f
             },
         )
+    }
+
+    @Test
+    fun glintsStayOnGroovesAndPeakAtDifferentTimes() {
+        val glints = PressedVinylTexture.glints
+        assertTrue(glints.size in 30..70)
+        assertTrue(glints.map { it.phase }.toSet().size > glints.size / 2)
+        for (glint in glints) {
+            val radius = hypot(glint.x, glint.y)
+            assertTrue(PressedVinylTexture.grooves.any { abs(it.radius - radius) < .0001f })
+            val peakTime = ((1.5f - glint.phase) % 1f) * glint.period
+            val bottomTime = (1f - glint.phase) * glint.period
+            assertTrue(glint.intensity(peakTime) > glint.peak * .99f)
+            assertTrue(glint.intensity(bottomTime) < glint.peak * .14f)
+            assertTrue(glint.period >= 4f && glint.peak <= .55f)
+        }
     }
 }
