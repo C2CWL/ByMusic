@@ -14,7 +14,7 @@ import com.sosauce.chocola.core.domain.player.persistentPlaybackUri
 @OptIn(UnstableApi::class)
 internal class PlaybackQueue {
     private var queue: List<CuteTrack>? = null
-    private var indices = IntArray(0)
+    private var savedIndices = IntArray(0)
 
     fun invalidate() {
         queue = null
@@ -25,7 +25,7 @@ internal class PlaybackQueue {
         library: () -> List<CuteTrack>,
     ): PlaybackCheckpoint {
         val tracks = queue ?: readQueue(player, library()).also { queue = it }
-        val index = indices.getOrElse(player.currentMediaItemIndex) { -1 }
+        val index = savedIndices.getOrElse(player.currentMediaItemIndex) { -1 }
         return PlaybackCheckpoint(
             queue = tracks,
             index = index.coerceAtLeast(0),
@@ -42,9 +42,9 @@ internal class PlaybackQueue {
         library: List<CuteTrack>,
     ): List<CuteTrack> {
         val byId = library.associateBy { it.mediaId }
-        indices = IntArray(player.mediaItemCount) { -1 }
+        savedIndices = IntArray(player.mediaItemCount) { -1 }
         return buildList {
-            for (i in indices.indices) {
+            for (i in savedIndices.indices) {
                 val item = player.getMediaItemAt(i)
                 val rawUri =
                     item.localConfiguration
@@ -57,7 +57,7 @@ internal class PlaybackQueue {
                         ?: byId[item.mediaId]?.takeIf { it.uriText == uri }
                         ?: OnlineTracks.fromSnapshot(item.toSnapshot())
                         ?: item.toTrack(uri)
-                indices[i] = size
+                savedIndices[i] = size
                 add(track.copy(uriString = uri))
             }
         }
