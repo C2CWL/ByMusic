@@ -16,6 +16,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -27,6 +28,8 @@ import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
+import com.google.common.util.concurrent.SettableFuture
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.data.audio.AudioDiagnostics
 import com.sosauce.chocola.core.data.audio.EqualizerManager
@@ -36,23 +39,32 @@ import com.sosauce.chocola.core.data.online.OnlineDataSources
 import com.sosauce.chocola.core.data.online.OnlinePlaybackCache
 import com.sosauce.chocola.core.domain.online.OnlineMediaResolver
 import com.sosauce.chocola.core.data.auto.AndroidAutoHelper
+import com.sosauce.chocola.core.data.library.AbstractTracksScanner
+import com.sosauce.chocola.core.data.mapper.toMediaItem
 import com.sosauce.chocola.core.data.bakery.PlaybackSnapshot
 import com.sosauce.chocola.core.data.bakery.StatsRecorder
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.KEEP_ALIVE
+import com.sosauce.chocola.core.data.online.OnlineLinkRetryPolicy
 import com.sosauce.chocola.core.data.datastore.dataStore
+import com.sosauce.chocola.core.data.playback.PlaybackCheckpointStore
+import com.sosauce.chocola.core.data.playback.PlaybackQueue
 import com.sosauce.chocola.core.data.widgets.WIDGET_ART
 import com.sosauce.chocola.core.data.widgets.WIDGET_ARTIST
 import com.sosauce.chocola.core.data.widgets.WIDGET_IS_PLAYING
 import com.sosauce.chocola.core.data.widgets.WIDGET_TITLE
 import com.sosauce.chocola.core.data.widgets.WidgetsHelper
 import com.sosauce.chocola.core.designsystem.CUTE_MUSIC_ID
+import com.sosauce.chocola.core.domain.player.PlaybackCheckpoint
 import com.sosauce.chocola.core.domain.player.isPlaybackRequested
 import com.sosauce.chocola.core.domain.player.playOrPause
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -82,6 +94,12 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
     private var keepAliveJob: Job? = null
     private var equalizerInitJob: Job? = null
     private var widgetShowsPause = false
+    private val checkpointStore by inject<PlaybackCheckpointStore>()
+    private val tracksScanner by inject<AbstractTracksScanner>()
+    private val playbackQueue = PlaybackQueue()
+    private var periodicSave: Job? = null
+    private var queueTouched = false
+    private var pendingRestore: ListenableFuture<RestoreQueue?>? = null
     private val audioDiagnosticsListener by lazy {
         AudioDiagnostics.analyticsListener(getSystemService(AudioManager::class.java))
     }
@@ -92,9 +110,36 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             super.onIsPlayingChanged(isPlaying)
             DiagLogger.i("PlaybackService", "isPlaying=$isPlaying")
             playbackSnapshot()?.let(statsRecorder::onIsPlayingChanged)
+            periodicSave?.cancel()
+            periodicSave = if (isPlaying) lifecycleScope.launch {
+                while (true) {
+                    delay(CHECKPOINT_INTERVAL_MS)
+                    saveCheckpoint()
+                }
+            } else null
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+                queueTouched = true
+                playbackQueue.invalidate()
+            }
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(
+                    Player.EVENT_TIMELINE_CHANGED,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_POSITION_DISCONTINUITY,
+                    Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                    Player.EVENT_PLAYBACK_STATE_CHANGED,
+                    Player.EVENT_REPEAT_MODE_CHANGED,
+                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                    Player.EVENT_PLAYBACK_PARAMETERS_CHANGED
+                )
+            ) {
+                saveCheckpoint()
+            }
             if (events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED)) {
                 updateWidgetTransport(isPlaybackRequested(player.playWhenReady, player.playbackState))
             }
@@ -169,6 +214,60 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         }
     }
 
+    private fun saveCheckpoint() {
+        val player = mediaLibrarySession?.player ?: return
+        // An idle service (e.g. a System UI metadata query) must not erase the previous queue.
+        if (!queueTouched && player.mediaItemCount == 0) return
+        checkpointStore.save(playbackQueue.capture(player) { tracksScanner.latestTracks().value })
+    }
+
+    private data class RestoreQueue(val checkpoint: PlaybackCheckpoint, val items: List<MediaItem>) {
+        fun applySettings(player: Player) {
+            player.repeatMode = checkpoint.repeatMode
+            player.shuffleModeEnabled = checkpoint.shuffle
+            player.playbackParameters = PlaybackParameters(checkpoint.speed, checkpoint.pitch)
+        }
+
+        @OptIn(UnstableApi::class)
+        fun startPosition() = MediaSession.MediaItemsWithStartPosition(items, checkpoint.index, checkpoint.positionMs)
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun readRestoreQueue(): ListenableFuture<RestoreQueue?> {
+        pendingRestore?.let { return it }
+        val result = SettableFuture.create<RestoreQueue?>()
+        pendingRestore = result
+        val job = lifecycleScope.launch {
+            val restored = withContext(Dispatchers.IO) {
+                checkpointStore.read()?.let { saved ->
+                    RestoreQueue(saved, saved.queue.map { it.toMediaItem().buildUpon().setTag(it).build() })
+                }
+            }
+            result.set(restored)
+        }
+        job.invokeOnCompletion { failure ->
+            pendingRestore = null
+            if (failure != null) result.setException(failure)
+        }
+        return result
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun loadSavedQueue(session: MediaSession) {
+        if (queueTouched || session.player.mediaItemCount != 0) return
+        val restore = readRestoreQueue()
+        restore.addListener({
+            if (mediaLibrarySession !== session || queueTouched || session.player.mediaItemCount != 0) return@addListener
+            val saved = runCatching { Futures.getDone(restore) }.getOrNull() ?: return@addListener
+            val player = session.player
+            saved.applySettings(player)
+            if (saved.items.isNotEmpty()) {
+                // Stay idle: opening the app must not start or resolve a stream.
+                player.setMediaItems(saved.items, saved.checkpoint.index, saved.checkpoint.positionMs)
+            }
+        }, MoreExecutors.directExecutor())
+    }
+
     private fun updateWidgetTransport(showPause: Boolean) {
         if (widgetShowsPause == showPause) return
         widgetShowsPause = showPause
@@ -214,6 +313,47 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
                 .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS)
                 .setAvailablePlayerCommands(playerCommands)
                 .build()
+        }
+
+        @UnstableApi
+        override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) {
+            if (controller.packageName == packageName && !session.isMediaNotificationController(controller)) {
+                loadSavedQueue(session)
+            }
+        }
+
+        @UnstableApi
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            if (!controller.isTrusted && controller.packageName != packageName &&
+                !mediaSession.isMediaNotificationController(controller)
+            ) {
+                return Futures.immediateFailedFuture(SecurityException("Playback resumption requires a trusted controller"))
+            }
+            return Futures.transform(Futures.nonCancellationPropagating(readRestoreQueue()), { saved ->
+                check(mediaLibrarySession === mediaSession) { "Playback session has ended" }
+                val player = mediaSession.player
+                val current = player.currentMediaItem
+                when {
+                    current != null && !isForPlayback ->
+                        MediaSession.MediaItemsWithStartPosition(listOf(current), 0, player.currentPosition)
+                    current != null ->
+                        // A controller chose a queue while we were reading disk. Do not replace it.
+                        throw IllegalStateException("Live playlist changed during resumption")
+                    queueTouched || saved == null || saved.items.isEmpty() ->
+                        MediaSession.MediaItemsWithStartPosition(emptyList(), C.INDEX_UNSET, C.TIME_UNSET)
+                    isForPlayback -> {
+                        saved.applySettings(player)
+                        saved.startPosition()
+                    }
+                    else -> MediaSession.MediaItemsWithStartPosition(
+                        listOf(saved.items[saved.checkpoint.index]), 0, saved.checkpoint.positionMs
+                    )
+                }
+            }, MoreExecutors.directExecutor())
         }
 
         @UnstableApi
@@ -292,14 +432,18 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
     override fun onCreate() {
         super.onCreate()
         DiagLogger.i("PlaybackService", "onCreate")
+        val resolver = OnlineDataSourceResolver(resolverProvider = { onlineMediaResolver })
         val dataSourceFactory = OnlineDataSources.create(
             context = applicationContext,
-            resolver = OnlineDataSourceResolver(resolverProvider = { onlineMediaResolver }),
+            resolver = resolver,
             cache = onlinePlaybackCache,
             callFactory = { okHttpClient }
         )
         val player: ExoPlayer = ExoPlayer.Builder(applicationContext)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(dataSourceFactory)
+                    .setLoadErrorHandlingPolicy(OnlineLinkRetryPolicy(resolver::invalidateRejectedLink))
+            )
             .setDeviceVolumeControlEnabled(true)
             .setHandleAudioBecomingNoisy(true)
             .setAudioAttributes(audioAttributes, true)
@@ -371,7 +515,10 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
     @UnstableApi
     private fun releasePlaybackSession() {
         val session = mediaLibrarySession ?: return
+        saveCheckpoint()
         mediaLibrarySession = null
+        periodicSave?.cancel()
+        periodicSave = null
         equalizerInitJob?.cancel()
         equalizerInitJob = null
         statsRecorder.onPlaybackEnded()
@@ -401,6 +548,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
     companion object {
         private const val ROOT_ID = "CHOCOLA_ROOT_ID"
+        private const val CHECKPOINT_INTERVAL_MS = 5_000L
 
         const val WIDGET_ACTION_PLAY_PAUSE = "0"
         const val WIDGET_ACTION_SKIP_NEXT = "1"
