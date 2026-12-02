@@ -30,8 +30,8 @@ class VinylExpandMathTest {
     fun portraitSharedCoverMatchesTheInnerArtworkAndReconstructsTheRecordSlot() {
         for (rtl in listOf(false, true)) {
             val cover = VinylExpandMath.labelSlot(art, rtl, portrait = true)
-            val diameter = art.width * .94f
-            assertEquals(diameter * .48f * .86f, cover.width, .001f)
+            val diameter = art.width * VinylExpandMath.discFraction(portrait = true)
+            assertEquals(diameter * .50f, cover.width, .001f)
             assertEquals(if (rtl) art.right - diameter / 2f else art.left + diameter / 2f, cover.centerX, .001f)
             assertEquals(art.centerY, cover.centerY, .001f)
             val restored = VinylExpandMath.artAroundLabel(cover, rtl, portrait = true)

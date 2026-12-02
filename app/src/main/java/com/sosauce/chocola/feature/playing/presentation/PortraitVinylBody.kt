@@ -50,6 +50,8 @@ import com.sosauce.chocola.core.presentation.preferences.rememberCenterTitle
 import com.sosauce.chocola.feature.lyrics.presentation.LyricsKaraoke
 import com.sosauce.chocola.feature.playing.presentation.components.Artwork
 import com.sosauce.chocola.feature.playing.presentation.components.LocalOpenVinylLyrics
+import com.sosauce.chocola.feature.playing.presentation.components.LocalPortraitVinylAccent
+import com.sosauce.chocola.feature.playing.presentation.components.portraitPlayButtonColor
 import com.sosauce.chocola.feature.playing.presentation.expand.systemAnimationsDisabled
 import java.util.Locale
 import kotlin.math.floor
@@ -77,6 +79,7 @@ internal fun PortraitVinylBody(
     val lyricsEnabled = NowPlayingButton.LYRICS !in hiddenButtons
     val centerTitle by rememberCenterTitle()
     val colors = MaterialTheme.colorScheme
+    val playColor = portraitPlayButtonColor(LocalPortraitVinylAccent.current)
     val sidePadding = Modifier.padding(horizontal = 20.dp)
 
     val actionBar: @Composable (List<List<NowPlayingButton>>, Modifier) -> Unit = { groups, modifier ->
@@ -184,7 +187,7 @@ internal fun PortraitVinylBody(
                     onClick = { onAction(PlayerActions.PlayOrPause) },
                     shape = CircleShape,
                     colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = colors.primary,
+                        containerColor = playColor,
                         contentColor = colors.onPrimary
                     )
                 ) {

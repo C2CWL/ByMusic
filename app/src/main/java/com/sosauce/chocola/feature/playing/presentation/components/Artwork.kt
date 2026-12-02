@@ -36,8 +36,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,9 +46,11 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.skydoves.cloudy.cloudy
@@ -62,6 +64,7 @@ import com.sosauce.chocola.core.presentation.preferences.rememberCarousel
 import com.sosauce.chocola.core.presentation.preferences.rememberIsLandscape
 import com.sosauce.chocola.core.presentation.preferences.rememberNowPlayingShapeMorph
 import com.sosauce.chocola.feature.lyrics.presentation.LyricsList
+import com.sosauce.chocola.feature.playing.presentation.VinylLayout
 import com.sosauce.nekobites.animations.rememberAnimatedShape
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collectLatest
@@ -73,6 +76,7 @@ import kotlinx.coroutines.flow.mapLatest
 private fun TurntableArtwork(
     musicState: MusicState,
     showLyrics: Boolean,
+    portrait: Boolean,
     onHandlePlayerActions: (PlayerActions) -> Unit
 ) {
     // Lyrics on the cover, turntable look: the record fades out and shrinks a
@@ -87,6 +91,7 @@ private fun TurntableArtwork(
     )
     // The expand overlay's lyrics layer draws its own flying copy of the record.
     val recordHidden = LocalTurntableRecordHidden.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
@@ -95,10 +100,11 @@ private fun TurntableArtwork(
                     alpha = if (recordHidden) 0f else discAlpha
                     scaleX = discScale
                     scaleY = discScale
+                    if (portrait) translationX = VinylLayout.portraitDiscOffset(size.width, rtl)
                 },
             contentAlignment = Alignment.Center
         ) {
-            TurntableDisc(musicState = musicState, blur = 0)
+            TurntableDisc(musicState = musicState, blur = 0, portrait = portrait)
         }
         AnimatedVisibility(
             visible = showLyrics,
@@ -191,6 +197,7 @@ fun Artwork(
             TurntableArtwork(
                 musicState = musicState,
                 showLyrics = showLyrics,
+                portrait = !isLandscape,
                 onHandlePlayerActions = onHandlePlayerActions
             )
         } else if (useCarousel) {
