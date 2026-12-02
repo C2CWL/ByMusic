@@ -36,7 +36,8 @@ fun FavoritesScreen(
     musicState: MusicState,
     onNavigate: (Screen) -> Unit,
     onNavigateBack: () -> Unit,
-    onHandlePlayerAction: (PlayerActions) -> Unit
+    onHandlePlayerAction: (PlayerActions) -> Unit,
+    onOpenDrawer: (() -> Unit)? = null,
 ) {
     val lazyState = rememberLazyListState()
     val multiSelectState = rememberSweetSelectState<CuteTrack>()
@@ -47,8 +48,12 @@ fun FavoritesScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.favorite)) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(painterResource(R.drawable.back), contentDescription = null)
+                    val openDrawer = onOpenDrawer
+                    IconButton(onClick = if (openDrawer != null) openDrawer else onNavigateBack) {
+                        Icon(
+                            painter = painterResource(if (openDrawer != null) R.drawable.menu else R.drawable.back),
+                            contentDescription = null,
+                        )
                     }
                 }
             )

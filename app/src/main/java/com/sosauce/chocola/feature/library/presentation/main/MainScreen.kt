@@ -2,6 +2,7 @@
 
 package com.sosauce.chocola.feature.library.presentation.main
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
@@ -65,6 +66,27 @@ import com.sosauce.sweetselect.SweetSelectState
 import com.sosauce.sweetselect.rememberSweetSelectState
 import org.koin.androidx.compose.koinViewModel
 
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sosauce.chocola.core.domain.online.OnlineLyricsProvider
+import com.sosauce.chocola.feature.library.presentation.album.AlbumsScreen
+import com.sosauce.chocola.feature.library.presentation.album.AlbumsViewModel
+import com.sosauce.chocola.feature.library.presentation.artist.ArtistsScreen
+import com.sosauce.chocola.feature.library.presentation.artist.ArtistsViewModel
+import com.sosauce.chocola.feature.library.presentation.favorites.FavoritesScreen
+import com.sosauce.chocola.feature.online.OnlineDisclaimerDialog
+import com.sosauce.chocola.feature.online.OnlineMusicScreen
+import com.sosauce.chocola.feature.online.OnlineSearchViewModel
+import com.sosauce.chocola.feature.online.acceptOnlineDisclaimer
+import com.sosauce.chocola.feature.online.rememberOnlineDisclaimerAccepted
+import com.sosauce.chocola.feature.playlists.presentation.PlaylistViewModel
+import com.sosauce.chocola.feature.playlists.presentation.PlaylistsScreen
+import com.sosauce.chocola.feature.recognition.domain.RecognitionPluginRegistry
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+
 // https://medium.com/@gregkorossy/hacking-lazylist-in-android-jetpack-compose-38afacb3df67
 @Composable
 fun SharedTransitionScope.MainScreen(
@@ -84,6 +106,7 @@ fun SharedTransitionScope.MainScreen(
     val groupByFolders = state.groupByFolders
     val background by com.sosauce.chocola.core.presentation.preferences.rememberLibraryBackground()
     var locateTrackId by remember { mutableStateOf<String?>(null) }
+    var section by rememberSaveable { mutableStateOf(LibrarySection.Tracks) }
 
     // Wait for search clearing and folder expansion to reach the displayed state.
     LaunchedEffect(locateTrackId, state, textFieldState.text.toString()) {
@@ -128,6 +151,9 @@ fun SharedTransitionScope.MainScreen(
 
     val drawerState = rememberSwipeDrawerState()
     val drawerCommands = rememberDrawerCommands(drawerState)
+    BackHandler(enabled = section != LibrarySection.Tracks && !drawerState.backEnabled) {
+        section = LibrarySection.Tracks
+    }
     SwipeModalDrawer(
         drawerState = drawerState,
         paneName = stringResource(R.string.navigation),
@@ -135,13 +161,17 @@ fun SharedTransitionScope.MainScreen(
         drawerContent = {
             LibraryDrawerSheet(
                 onClose = drawerCommands::close,
+                selectedSection = section,
                 groupByFolders = groupByFolders,
                 onGroupByFoldersChange = { groupByFoldersPreference = it },
+                onSelectSection = { section = it },
                 onScan = { libraryViewModel.handleLibraryAction(LibraryActions.ForceRescan) },
                 onNavigate = onNavigate,
             )
         }
     ) {
+        when (section) {
+            LibrarySection.Tracks -> {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
@@ -218,6 +248,140 @@ fun SharedTransitionScope.MainScreen(
             }
         }
     }
+            }
+            else -> LibrarySectionContent(
+                section = section,
+                mainState = state,
+                musicState = musicState,
+                onNavigate = onNavigate,
+                onHandlePlayerAction = onHandlePlayerAction,
+                onOpenDrawer = drawerCommands::open,
+                onBackToTracks = { section = LibrarySection.Tracks },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SharedTransitionScope.LibrarySectionContent(
+    section: LibrarySection,
+    mainState: MainState,
+    musicState: MusicState,
+    onNavigate: (Screen) -> Unit,
+    onHandlePlayerAction: (PlayerActions) -> Unit,
+    onOpenDrawer: () -> Unit,
+    onBackToTracks: () -> Unit,
+) {
+    when (section) {
+        LibrarySection.Tracks -> Unit
+        LibrarySection.Albums -> {
+            val viewModel = koinViewModel<AlbumsViewModel>()
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            AlbumsScreen(
+                state = state,
+                musicState = musicState,
+                textFieldState = viewModel.textFieldState,
+                onNavigate = onNavigate,
+                onHandlePlayerActions = onHandlePlayerAction,
+                onOpenDrawer = onOpenDrawer,
+            )
+        }
+        LibrarySection.Artists -> {
+            val viewModel = koinViewModel<ArtistsViewModel>()
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            ArtistsScreen(
+                state = state,
+                musicState = musicState,
+                textFieldState = viewModel.textFieldState,
+                onNavigate = onNavigate,
+                onHandlePlayerActions = onHandlePlayerAction,
+                onOpenDrawer = onOpenDrawer,
+            )
+        }
+        LibrarySection.Playlists -> {
+            val viewModel = koinViewModel<PlaylistViewModel>()
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            PlaylistsScreen(
+                state = state,
+                textFieldState = viewModel.textFieldState,
+                onHandlePlaylistAction = viewModel::handlePlaylistActions,
+                musicState = musicState,
+                onNavigate = onNavigate,
+                onHandlePlayerAction = onHandlePlayerAction,
+                onOpenDrawer = onOpenDrawer,
+            )
+        }
+        LibrarySection.Favorites -> {
+            FavoritesScreen(
+                state = mainState,
+                musicState = musicState,
+                onNavigate = onNavigate,
+                onNavigateBack = onBackToTracks,
+                onHandlePlayerAction = onHandlePlayerAction,
+                onOpenDrawer = onOpenDrawer,
+            )
+        }
+        LibrarySection.Online -> {
+            val disclaimerAccepted = rememberOnlineDisclaimerAccepted()
+            val disclaimerScope = rememberCoroutineScope()
+            val disclaimerContext = LocalContext.current
+            val recognitionRegistry = koinInject<RecognitionPluginRegistry>()
+            val recognitionPlugins by recognitionRegistry.plugins.collectAsStateWithLifecycle()
+            val onlineViewModel = koinViewModel<OnlineSearchViewModel>()
+            val onlineState by onlineViewModel.state.collectAsStateWithLifecycle()
+            val onlineLyrics = koinInject<OnlineLyricsProvider>()
+            OnlineMusicScreen(
+                state = onlineState,
+                onlineLyrics = onlineLyrics,
+                onNavigateBack = onBackToTracks,
+                onQueryChange = onlineViewModel::setQuery,
+                onSearch = onlineViewModel::search,
+                onRetry = onlineViewModel::retry,
+                onSelectPlugin = onlineViewModel::select,
+                onLoadMore = onlineViewModel::loadMore,
+                chartsAllowed = disclaimerAccepted == true,
+                onSelectChartPlugin = onlineViewModel::showCharts,
+                onOpenChart = onlineViewModel::openChart,
+                onCloseChart = onlineViewModel::closeChart,
+                onRetryCharts = onlineViewModel::retryCharts,
+                onLoadMoreChartTracks = onlineViewModel::loadMoreChartTracks,
+                discoverAllowed = disclaimerAccepted == true,
+                onSelectDiscoverPlugin = onlineViewModel::showDiscover,
+                onSelectDiscoverTag = onlineViewModel::selectDiscoverTag,
+                onOpenDiscoverSheet = onlineViewModel::openDiscoverSheet,
+                onCloseDiscoverSheet = onlineViewModel::closeDiscoverSheet,
+                onRetryDiscover = onlineViewModel::retryDiscover,
+                onLoadMoreDiscover = onlineViewModel::loadMoreDiscover,
+                onRetryDiscoverSheet = onlineViewModel::retryDiscoverSheet,
+                onLoadMoreDiscoverSheet = onlineViewModel::loadMoreDiscoverSheet,
+                onPlay = { track, queue ->
+                    onHandlePlayerAction(
+                        PlayerActions.PlayFromSource(
+                            mediaId = track.mediaId,
+                            source = PlaySource.ExplicitTracks(queue)
+                        )
+                    )
+                },
+                onManagePlugins = {
+                    onNavigate(
+                        Screen.Settings(
+                            initialScreen = com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen.Plugins
+                        )
+                    )
+                },
+                musicState = musicState,
+                recognitionPlugins = recognitionPlugins.map { it.info },
+                onStartRecognition = { onNavigate(Screen.Recognition(autoStart = true)) },
+                onOpenRecognitionHistory = { onNavigate(Screen.RecognitionHistory) },
+                onOpenDrawer = onOpenDrawer,
+            )
+            if (disclaimerAccepted == false) {
+                OnlineDisclaimerDialog(
+                    onAccept = { disclaimerScope.launch { disclaimerContext.acceptOnlineDisclaimer() } },
+                    onDecline = onBackToTracks,
+                )
+            }
+        }
     }
 }
 

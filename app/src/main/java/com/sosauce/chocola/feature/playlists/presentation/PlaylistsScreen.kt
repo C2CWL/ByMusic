@@ -29,7 +29,11 @@ import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import io.github.suqi8.coui.kmp.basic.Icon as CuteIcon
+import io.github.suqi8.coui.kmp.basic.IconButton as CuteIconButton
 import io.github.suqi8.coui.kmp.basic.Scaffold
+import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
+import io.github.suqi8.coui.kmp.theme.COUITheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
@@ -74,6 +78,7 @@ fun SharedTransitionScope.PlaylistsScreen(
     musicState: MusicState,
     onNavigate: (Screen) -> Unit,
     onHandlePlayerAction: (PlayerActions) -> Unit,
+    onOpenDrawer: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -113,6 +118,22 @@ fun SharedTransitionScope.PlaylistsScreen(
     }
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
+        topBar = {
+            if (onOpenDrawer != null) {
+                SmallTopAppBar(
+                    title = stringResource(R.string.playlists),
+                    titleColor = COUITheme.colorScheme.labelPrimary,
+                    navigationIcon = {
+                        CuteIconButton(onClick = onOpenDrawer) {
+                            CuteIcon(
+                                painter = painterResource(R.drawable.menu),
+                                contentDescription = stringResource(R.string.navigation),
+                            )
+                        }
+                    },
+                )
+            }
+        },
         bottomBar = {
             AnimatedContent(
                 targetState = multiSelectState.isInSelectionMode,

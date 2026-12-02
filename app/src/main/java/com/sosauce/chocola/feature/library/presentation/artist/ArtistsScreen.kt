@@ -23,7 +23,11 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import io.github.suqi8.coui.kmp.basic.Icon as CuteIcon
+import io.github.suqi8.coui.kmp.basic.IconButton as CuteIconButton
 import io.github.suqi8.coui.kmp.basic.Scaffold
+import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
+import io.github.suqi8.coui.kmp.theme.COUITheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +70,7 @@ fun SharedTransitionScope.ArtistsScreen(
     textFieldState: TextFieldState,
     onNavigate: (Screen) -> Unit,
     onHandlePlayerActions: (PlayerActions) -> Unit,
+    onOpenDrawer: (() -> Unit)? = null,
 ) {
 
     val lazyState = rememberLazyListState()
@@ -72,6 +78,22 @@ fun SharedTransitionScope.ArtistsScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
+        topBar = {
+            if (onOpenDrawer != null) {
+                SmallTopAppBar(
+                    title = stringResource(R.string.artists),
+                    titleColor = COUITheme.colorScheme.labelPrimary,
+                    navigationIcon = {
+                        CuteIconButton(onClick = onOpenDrawer) {
+                            CuteIcon(
+                                painter = painterResource(R.drawable.menu),
+                                contentDescription = stringResource(R.string.navigation),
+                            )
+                        }
+                    },
+                )
+            }
+        },
         bottomBar = {
             AnimatedContent(
                 targetState = multiSelectState.isInSelectionMode,

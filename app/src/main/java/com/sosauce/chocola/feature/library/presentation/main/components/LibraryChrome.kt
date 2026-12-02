@@ -55,6 +55,7 @@ import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.core.presentation.preferences.rememberAppTheme
 import com.sosauce.chocola.core.presentation.preferences.rememberLibraryBackground
 import com.sosauce.chocola.core.presentation.preferences.rememberOledBlack
+import com.sosauce.chocola.feature.library.presentation.main.LibrarySection
 import com.sosauce.chocola.feature.settings.presentation.SettingsAboutCard
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
 import io.github.suqi8.coui.kmp.basic.CancelButton
@@ -209,8 +210,10 @@ private fun DrawerCard(
 @Composable
 fun LibraryDrawerSheet(
     onClose: () -> Unit,
+    selectedSection: LibrarySection,
     groupByFolders: Boolean,
     onGroupByFoldersChange: (Boolean) -> Unit,
+    onSelectSection: (LibrarySection) -> Unit,
     onScan: () -> Unit,
     onNavigate: (Screen) -> Unit,
 ) {
@@ -231,6 +234,7 @@ fun LibraryDrawerSheet(
     }
 
     fun open(screen: Screen) = closeThen { onNavigate(screen) }
+    fun select(section: LibrarySection) = closeThen { onSelectSection(section) }
 
     ModalDrawerSheet(
         modifier = Modifier.width(212.dp),
@@ -274,35 +278,52 @@ fun LibraryDrawerSheet(
                     label = R.string.tracks,
                     icon = R.drawable.music_note,
                     accent = colors.primary,
-                    selected = !groupByFolders,
+                    selected = selectedSection == LibrarySection.Tracks && !groupByFolders,
                 ) {
-                    closeThen { if (groupByFolders) onGroupByFoldersChange(false) }
+                    select(LibrarySection.Tracks)
+                    if (groupByFolders) onGroupByFoldersChange(false)
                 }
-                DrawerRow(R.string.albums, R.drawable.album_filled, colors.error) {
-                    open(Screen.Albums)
-                }
-                DrawerRow(R.string.artists, R.drawable.artists_filled, colors.tertiary) {
-                    open(Screen.Artists)
-                }
+                DrawerRow(
+                    label = R.string.albums,
+                    icon = R.drawable.album_filled,
+                    accent = colors.error,
+                    selected = selectedSection == LibrarySection.Albums,
+                ) { select(LibrarySection.Albums) }
+                DrawerRow(
+                    label = R.string.artists,
+                    icon = R.drawable.artists_filled,
+                    accent = colors.tertiary,
+                    selected = selectedSection == LibrarySection.Artists,
+                ) { select(LibrarySection.Artists) }
                 DrawerRow(
                     label = R.string.drawer_folders,
                     icon = R.drawable.folder_rounded,
                     accent = colors.secondary,
-                    selected = groupByFolders,
+                    selected = selectedSection == LibrarySection.Tracks && groupByFolders,
                 ) {
-                    closeThen { if (!groupByFolders) onGroupByFoldersChange(true) }
+                    select(LibrarySection.Tracks)
+                    if (!groupByFolders) onGroupByFoldersChange(true)
                 }
-                DrawerRow(R.string.playlists, R.drawable.queue_music_rounded, colors.primary) {
-                    open(Screen.Playlists)
-                }
-                DrawerRow(R.string.favorite, R.drawable.favorite, colors.error) {
-                    open(Screen.Favorites)
-                }
+                DrawerRow(
+                    label = R.string.playlists,
+                    icon = R.drawable.queue_music_rounded,
+                    accent = colors.primary,
+                    selected = selectedSection == LibrarySection.Playlists,
+                ) { select(LibrarySection.Playlists) }
+                DrawerRow(
+                    label = R.string.favorite,
+                    icon = R.drawable.favorite,
+                    accent = colors.error,
+                    selected = selectedSection == LibrarySection.Favorites,
+                ) { select(LibrarySection.Favorites) }
             }
             DrawerCard(cardColor) {
-                DrawerRow(R.string.online_music, R.drawable.cloud, colors.primary) {
-                    open(Screen.Online)
-                }
+                DrawerRow(
+                    label = R.string.online_music,
+                    icon = R.drawable.cloud,
+                    accent = colors.primary,
+                    selected = selectedSection == LibrarySection.Online,
+                ) { select(LibrarySection.Online) }
                 DrawerRow(R.string.drawer_scan_music, R.drawable.library, colors.secondary) {
                     closeThen(onScan)
                 }
