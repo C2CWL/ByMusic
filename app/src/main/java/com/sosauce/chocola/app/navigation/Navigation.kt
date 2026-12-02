@@ -7,6 +7,9 @@ import android.widget.Toast
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
+import com.sosauce.chocola.core.designsystem.components.LocalGlassBackdrop
+import com.sosauce.chocola.core.designsystem.components.glassBackdropSource
+import com.sosauce.chocola.core.designsystem.components.rememberGlassBackdrop
 import com.sosauce.chocola.feature.playing.presentation.expand.LocalPlayerSheet
 import com.sosauce.chocola.feature.playing.presentation.expand.PlayerDockEntry
 import com.sosauce.chocola.feature.playing.presentation.expand.PlayerSheet
@@ -103,11 +106,13 @@ fun Nav(
     val musicState by musicViewModel.musicState.collectAsStateWithLifecycle()
 
     val playerSheet = rememberPlayerSheetState()
+    val glassBackdrop = rememberGlassBackdrop()
 
     SharedTransitionLayout {
         CompositionLocalProvider(
             LocalScreen provides currentScreen,
-            LocalPlayerSheet provides playerSheet
+            LocalPlayerSheet provides playerSheet,
+            LocalGlassBackdrop provides glassBackdrop
         ) {
             Box(
                 modifier = Modifier.fillMaxSize()
@@ -115,7 +120,9 @@ fun Nav(
                 NavDisplay(
                 backStack = backStack,
                 onBack = { if (!playerSheet.ownsBack) backStack.navigateBack() },
-                modifier = Modifier.background(MaterialTheme.colorScheme.background).then(
+                modifier = Modifier.background(MaterialTheme.colorScheme.background)
+                    .glassBackdropSource(glassBackdrop, baseColor = MaterialTheme.colorScheme.background)
+                    .then(
                     if (playerSheet.ownsBack) {
                         Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { hideFromAccessibility() }
                     } else Modifier
@@ -168,6 +175,7 @@ fun Nav(
 
                         FavoritesScreen(
                             state = state,
+                            musicState = musicState,
                             onNavigate = backStack::navigate,
                             onNavigateBack = { backStack.navigateBack() },
                             onHandlePlayerAction = musicViewModel::handlePlayerActions

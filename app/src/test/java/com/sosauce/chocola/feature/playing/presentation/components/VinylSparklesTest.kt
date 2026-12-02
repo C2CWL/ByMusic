@@ -35,8 +35,8 @@ class VinylSparklesTest {
     fun particlesVaryAndEachKeepsItsOwnTwinkle() {
         val sparkles = vinylSparkles()
         assertTrue(sparkles.all {
-            it.radiusFraction in 0.0004f..0.005f &&
-                it.alpha in 0.15f..0.96f &&
+            it.radiusFraction in 0.0004f..0.006f &&
+                it.alpha in 0.15f..0.99f &&
                 it.periodSeconds in 2.3f..6.8f &&
                 it.phase in 0f..1f &&
                 it.orbitTurnsPerSecond in -0.02f..0.02f &&

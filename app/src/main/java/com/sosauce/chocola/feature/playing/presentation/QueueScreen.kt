@@ -3,6 +3,7 @@
 package com.sosauce.chocola.feature.playing.presentation
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,7 @@ import com.sosauce.chocola.R
 import com.sosauce.chocola.core.domain.model.CuteTrack
 import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.player.PlayerActions
+import com.sosauce.chocola.core.presentation.components.MiniPlayerBarHost
 import com.sosauce.chocola.core.presentation.components.MusicListItem
 import com.sosauce.chocola.core.presentation.util.selfAlignHorizontally
 import com.sosauce.nekobites.animations.AnimatedFab
@@ -72,15 +74,18 @@ fun QueueScreen(
 
     Scaffold(
         bottomBar = {
-            AnimatedFab(
-                onClick = onNavigateBack,
-                modifier = Modifier
-                    .padding(start = 15.dp)
-                    .navigationBarsPadding()
-                    .selfAlignHorizontally(Alignment.Start),
-                icon = R.drawable.back,
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
-            )
+            Box {
+                MiniPlayerBarHost(musicState = musicState, modifier = Modifier.align(Alignment.BottomCenter))
+                AnimatedFab(
+                    onClick = onNavigateBack,
+                    modifier = Modifier
+                        .padding(start = 15.dp)
+                        .navigationBarsPadding()
+                        .selfAlignHorizontally(Alignment.Start),
+                    icon = R.drawable.back,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
+            }
         }
     ) { paddingValues ->
 

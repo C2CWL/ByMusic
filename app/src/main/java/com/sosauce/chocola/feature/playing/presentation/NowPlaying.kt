@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,9 +57,6 @@ import com.sosauce.chocola.feature.playing.presentation.components.LocalArtworkS
 import com.sosauce.chocola.feature.playing.presentation.components.MoreOptionsButton
 import com.sosauce.chocola.feature.playing.presentation.components.QuickActionsRow
 import com.sosauce.chocola.feature.playing.presentation.components.TurntableTheme
-import com.sosauce.chocola.feature.playing.presentation.components.BackdropWeather
-import com.sosauce.chocola.feature.playing.presentation.components.BackdropWeatherLayer
-import com.sosauce.chocola.core.presentation.preferences.rememberBackdropWeather
 import com.sosauce.chocola.feature.playing.presentation.components.rememberTurntableEnabled
 import com.sosauce.chocola.feature.playing.presentation.components.hasVisibleQuickActions
 
@@ -127,18 +123,10 @@ fun NowPlayingLayout(
         }
 
     }
-    val weatherName by rememberBackdropWeather()
-    val weather = BackdropWeather.entries.firstOrNull { it.name == weatherName } ?: BackdropWeather.OFF
     if (LocalArtworkSlot.current != null) {
-        // The expand overlay already paints the opaque backdrop. Weather still
-        // has to sit on that page, behind the record and the controls.
-        Box(Modifier.fillMaxSize()) {
-            BackdropWeatherLayer(weather)
-            content()
-        }
+        content()
     } else {
         TurntableTheme(enabled = useTurntable, artworkUri = musicState.track.artUri) {
-            BackdropWeatherLayer(weather)
             content()
         }
     }

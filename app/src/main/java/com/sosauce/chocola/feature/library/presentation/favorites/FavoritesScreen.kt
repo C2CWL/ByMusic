@@ -19,6 +19,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.domain.model.CuteTrack
+import com.sosauce.chocola.core.domain.player.MusicState
+import com.sosauce.chocola.core.presentation.components.MiniPlayerBarHost
 import com.sosauce.chocola.core.domain.player.PlaySource
 import com.sosauce.chocola.core.domain.player.PlayerActions
 import com.sosauce.chocola.core.presentation.components.trackItems
@@ -31,6 +33,7 @@ import com.sosauce.sweetselect.rememberSweetSelectState
 @Composable
 fun FavoritesScreen(
     state: MainState,
+    musicState: MusicState,
     onNavigate: (Screen) -> Unit,
     onNavigateBack: () -> Unit,
     onHandlePlayerAction: (PlayerActions) -> Unit
@@ -39,6 +42,7 @@ fun FavoritesScreen(
     val multiSelectState = rememberSweetSelectState<CuteTrack>()
 
     Scaffold(
+        bottomBar = { MiniPlayerBarHost(musicState = musicState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.favorite)) },
