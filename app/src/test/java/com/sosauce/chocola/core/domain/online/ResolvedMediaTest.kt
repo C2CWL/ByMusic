@@ -133,7 +133,9 @@ class ResolvedMediaTest {
         assertNull(memo.get("b"))
         assertSame(v1, memo.get("a"))
         assertSame(v3, memo.get("c"))
-        memo.invalidate("c")
+        memo.invalidateIfUrlMatches("c", v2.url)
+        assertSame(v3, memo.get("c"))
+        memo.invalidateIfUrlMatches("c", v3.url)
         assertNull(memo.get("c"))
     }
 

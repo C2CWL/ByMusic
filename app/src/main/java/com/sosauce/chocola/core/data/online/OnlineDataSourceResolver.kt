@@ -49,20 +49,27 @@ class OnlineDataSourceResolver(
             .build()
     }
 
+    internal fun invalidateRejectedLink(placeholder: String, rejectedUrl: String) {
+        val id = OnlinePlaybackUri.parse(placeholder) ?: return
+        val request = ResolveRequest(id, qualityProvider())
+        memo.invalidateIfUrlMatches(ResolvedMediaMemo.keyOf(request), rejectedUrl)
+    }
+
     private fun resolveBlocking(request: ResolveRequest): ResolvedMedia {
         val resolved = try {
             runBlocking {
                 withTimeout(timeoutMillis) { resolverProvider().resolve(request) }
             }
         } catch (e: TimeoutCancellationException) {
-            throw IOException("Online resolve timed out after ${timeoutMillis}ms", e)
-        } catch (e: IOException) {
-            throw e
+            throw OnlineMediaLoadException("Online resolve timed out after ${timeoutMillis}ms", e)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw java.io.InterruptedIOException("Online resolve interrupted").apply { initCause(e) }
         } catch (e: Exception) {
-            throw IOException("Online resolve failed: ${e.message}", e)
+            throw OnlineMediaLoadException("Online resolve failed", e)
         }
         if (!OnlineUrlPolicy.isAllowedMedia(resolved.url)) {
-            throw IOException("Online resolver returned a URL that is not public HTTPS")
+            throw OnlineMediaLoadException("Online resolver returned a URL that is not public HTTPS")
         }
         return resolved
     }
@@ -75,3 +82,5 @@ class OnlineDataSourceResolver(
         const val DEFAULT_TIMEOUT_MS = 35_000L
     }
 }
+
+internal class OnlineMediaLoadException(message: String, cause: Throwable? = null) : IOException(message, cause)

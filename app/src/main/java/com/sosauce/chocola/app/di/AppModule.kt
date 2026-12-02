@@ -20,6 +20,7 @@ import com.sosauce.chocola.core.data.plugin.AssetPluginLibrarySource
 import com.sosauce.chocola.core.data.plugin.HttpPluginSourceFetcher
 import com.sosauce.chocola.core.data.plugin.OkHttpPluginHttpClient
 import com.sosauce.chocola.core.data.plugin.OnlineMusicItemStore
+import com.sosauce.chocola.core.data.playback.PlaybackCheckpointStore
 import com.sosauce.chocola.core.data.plugin.PluginHost
 import com.sosauce.chocola.core.data.plugin.PluginHttpClient
 import com.sosauce.chocola.core.data.plugin.PluginLogcat
@@ -90,6 +91,7 @@ val appModule = module {
     }
 
     single { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
+    single { PlaybackCheckpointStore(androidApplication(), get()) }
 
     // Online playback foundation. Koin singles are created on first use only.
     single {

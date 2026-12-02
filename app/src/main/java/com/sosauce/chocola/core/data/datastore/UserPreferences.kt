@@ -32,6 +32,7 @@ import com.sosauce.chocola.core.data.datastore.PreferencesKeys.MIN_TRACK_DURATIO
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.NEW_FOLDER_POLICY
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.NOW_PLAYING_HIDDEN_BUTTONS
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.PAUSE_ON_MUTE
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.PLAYBACK_CHECKPOINT
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.PLAYLIST_SORT
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.REGEX_FILTER
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SAF_TRACKS
@@ -51,7 +52,6 @@ import com.sosauce.chocola.core.domain.model.PlaylistSort
 import com.sosauce.chocola.core.domain.model.SearchSettings
 import com.sosauce.chocola.core.domain.model.TrackSort
 import com.sosauce.chocola.core.domain.model.TracksSettings
-import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.util.addOrRemove
 import com.sosauce.chocola.core.domain.util.copyMutate
 import kotlinx.coroutines.Dispatchers
@@ -142,15 +142,6 @@ class UserPreferences(
         it[SAF_TRACKS] ?: emptySet()
     }
 
-    suspend fun getSavedMusicState() = context.dataStore.data.map {
-        val string = it[LAST_MUSIC_STATE] ?: ""
-        try {
-            Json.decodeFromString<MusicState>(string)
-        } catch (_: IllegalArgumentException) {
-            MusicState()
-        }
-    }.first()
-
     fun getMinTrackDuration() = context.dataStore.data.map {
         it[MIN_TRACK_DURATION] ?: 0
     }
@@ -198,12 +189,6 @@ class UserPreferences(
         context.dataStore.edit {
             it[GROUP_BY_FOLDERS] = enabled
         }
-
-    suspend fun saveSavedMusicState(musicState: MusicState) =
-        context.dataStore.edit {
-            it[LAST_MUSIC_STATE] = Json.encodeToString(musicState)
-        }
-
 
     suspend fun addWhitelistedFolders(whitelist: Set<String>) =
         context.dataStore.edit {
@@ -325,6 +310,7 @@ class UserPreferences(
 
             context.dataStore.edit { prefs ->
                 settings.forEach { (key, setting) ->
+                    if (key == LAST_MUSIC_STATE.name || key == PLAYBACK_CHECKPOINT.name) return@forEach
                     val v = setting.value
                     when (setting.type) {
                         SettingType.BOOLEAN -> prefs[booleanPreferencesKey(key)] =

@@ -60,6 +60,7 @@ data object PreferencesKeys {
     val HAS_BEEN_THROUGH_SETUP = booleanPreferencesKey("HAS_BEEN_THROUGH_SETUP")
     val SORT_TRACKS_ASCENDING = booleanPreferencesKey("SORT_TRACKS_ASCENDING")
     val LAST_MUSIC_STATE = stringPreferencesKey("LAST_MUSIC_STATE")
+    val PLAYBACK_CHECKPOINT = stringPreferencesKey("PLAYBACK_CHECKPOINT")
     val HIDDEN_TRACKS = stringSetPreferencesKey("HIDDEN_TRACKS")
     val SHOW_ALBUM_NAME = booleanPreferencesKey("SHOW_ALBUM_NAME")
     val LYRICS_ALIGNMENT = stringPreferencesKey("LYRICS_ALIGNMENT")
