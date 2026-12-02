@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.designsystem.NowPlayingButton
 import com.sosauce.chocola.core.domain.model.CuteTrack
@@ -128,6 +129,8 @@ private fun rememberFakeMusicState(): MusicState {
         MusicState(
             track = track,
             isPlaying = true,
+            playWhenReady = true,
+            playbackState = Player.STATE_READY,
             duration = 200_000L,
             position = 80_000L,
             isPlayerReady = true,

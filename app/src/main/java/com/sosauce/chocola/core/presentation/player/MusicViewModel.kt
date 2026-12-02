@@ -48,10 +48,10 @@ import com.sosauce.chocola.core.domain.library.orderAlbumTrackNumber
 import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.player.PlaySource
 import com.sosauce.chocola.core.domain.player.PlayerActions
+import com.sosauce.chocola.core.domain.player.playOrPause
 import com.sosauce.chocola.core.domain.util.copyMutate
 import com.sosauce.chocola.core.presentation.util.changeRepeatMode
 import com.sosauce.chocola.core.presentation.util.pauseWithFadeOut
-import com.sosauce.chocola.core.presentation.util.playOrPause
 import com.sosauce.chocola.core.presentation.util.playRandom
 import com.sosauce.chocola.core.presentation.util.restartCurrentTrackIfRepeatOne
 import kotlinx.coroutines.Dispatchers
@@ -174,11 +174,6 @@ class MusicViewModel(
                 }
             }
 
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                super.onPlayWhenReadyChanged(playWhenReady, reason)
-                _musicState.update { it.copy(playWhenReady = playWhenReady) }
-            }
-
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 super.onIsPlayingChanged(isPlaying)
                 _musicState.update {
@@ -216,14 +211,6 @@ class MusicViewModel(
             }
 
 
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                super.onPlaybackStateChanged(playbackState)
-                // Intentionally does not touch isPlayerReady: STATE_IDLE is also
-                // reported when the session disconnects in the background while the
-                // queue is intact. Readiness is driven by media/timeline arrival
-                // and StopPlayback, so the mini player never vanishes on resume.
-            }
-
             override fun onPositionDiscontinuity(
                 oldPosition: Player.PositionInfo,
                 newPosition: Player.PositionInfo,
@@ -243,6 +230,9 @@ class MusicViewModel(
                 super.onEvents(player, events)
                 _musicState.update {
                     it.copy(
+                        // Transport state is separate from queue readiness (isPlayerReady).
+                        playWhenReady = player.playWhenReady,
+                        playbackState = player.playbackState,
                         duration = sanitizeDuration(player.duration, it.duration)
                     )
                 }
@@ -504,6 +494,7 @@ class MusicViewModel(
             it.copy(
                 isPlaying = controller.isPlaying,
                 playWhenReady = controller.playWhenReady,
+                playbackState = controller.playbackState,
                 position = controller.currentPosition.coerceAtLeast(0),
                 duration = sanitizeDuration(controller.duration, it.duration),
                 shuffle = controller.shuffleModeEnabled,
@@ -536,7 +527,7 @@ class MusicViewModel(
         when (action) {
             is PlayerActions.RestartSong -> mediaController!!.seekTo(0)
             is PlayerActions.PlayRandom -> mediaController!!.playRandom()
-            is PlayerActions.PlayOrPause -> mediaController!!.playOrPause()
+            is PlayerActions.PlayOrPause -> mediaController?.playOrPause()
             is PlayerActions.SeekToNextMusic -> {
                 if (mediaController?.restartCurrentTrackIfRepeatOne() != true) {
                     mediaController?.seekToNextMediaItem()

@@ -5,6 +5,7 @@ import androidx.media3.common.Player
 import com.sosauce.chocola.core.domain.model.CuteTrack
 import com.sosauce.chocola.core.domain.model.Lyrics
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 @Stable
 @Serializable
@@ -13,6 +14,7 @@ data class MusicState(
     val isPlaying: Boolean = false,
     /** User intent to play (Player.playWhenReady); stays true while a new track buffers. */
     val playWhenReady: Boolean = false,
+    @Transient val playbackState: Int = Player.STATE_IDLE,
     val duration: Long = 0L,
     val position: Long = 0L,
     val speed: Float = 1.0f,
@@ -25,4 +27,7 @@ data class MusicState(
     val loadedMedias: List<CuteTrack> = emptyList(),
     val audioSessionAudio: Int = 0,
     val lyrics: List<Lyrics> = emptyList(),
-)
+) {
+    val showPauseButton: Boolean
+        get() = isPlaybackRequested(playWhenReady, playbackState)
+}

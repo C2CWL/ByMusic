@@ -222,7 +222,7 @@ fun SettingsScreen(
                         AlwaysOnDisplay(
                             title = musicState.track.title,
                             artist = musicState.track.artist,
-                            isPlaying = musicState.isPlaying,
+                            showPause = musicState.showPauseButton,
                             onHandlePlayerActions = onHandlePlayerActions,
                             onExitAod = { showAod = false }
                         )

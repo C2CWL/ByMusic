@@ -66,7 +66,7 @@ internal fun MiniPlayerFace(
         DockTrackText(musicState, Modifier.weight(1f).padding(horizontal = 12.dp))
 
         PlayPauseButton(
-            isPlaying = musicState.isPlaying,
+            showPause = musicState.showPauseButton,
             onHandlePlayerActions = onHandlePlayerActions
         )
     }
@@ -132,7 +132,7 @@ internal fun MiniPlayerCard(
             IconButton(onClick = { onAction(PlayerActions.SeekToPreviousMusic) }) {
                 Icon(painterResource(R.drawable.skip_previous), stringResource(R.string.previous_song))
             }
-            PlayPauseButton(isPlaying = musicState.isPlaying, onHandlePlayerActions = onAction)
+            PlayPauseButton(showPause = musicState.showPauseButton, onHandlePlayerActions = onAction)
             IconButton(onClick = { onAction(PlayerActions.SeekToNextMusic) }) {
                 Icon(painterResource(R.drawable.skip_next), stringResource(R.string.next_song))
             }

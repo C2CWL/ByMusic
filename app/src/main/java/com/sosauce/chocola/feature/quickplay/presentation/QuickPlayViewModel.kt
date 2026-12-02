@@ -17,6 +17,7 @@ import com.sosauce.chocola.core.data.content.getUriFromByteArray
 import com.sosauce.chocola.core.domain.model.CuteTrack
 import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.player.PlayerActions
+import com.sosauce.chocola.core.domain.player.playOrPause
 import com.sosauce.chocola.core.presentation.util.changeRepeatMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,7 +71,11 @@ class QuickPlayViewModel(
                 val duration =
                     if (player.duration == C.TIME_UNSET || player.duration < 0) it.duration
                     else player.duration
-                it.copy(duration = duration)
+                it.copy(
+                    playWhenReady = player.playWhenReady,
+                    playbackState = player.playbackState,
+                    duration = duration
+                )
             }
             viewModelScope.launch {
                 while (player.isPlaying) {
@@ -143,7 +148,7 @@ class QuickPlayViewModel(
 
     fun handlePlayerAction(action: PlayerActions) {
         when (action) {
-            is PlayerActions.PlayOrPause -> if (player.isPlaying) player.pause() else player.play()
+            is PlayerActions.PlayOrPause -> player.playOrPause()
             is PlayerActions.UpdateCurrentPosition -> {
                 _musicState.update {
                     it.copy(

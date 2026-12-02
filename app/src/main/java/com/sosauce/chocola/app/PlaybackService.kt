@@ -46,7 +46,8 @@ import com.sosauce.chocola.core.data.widgets.WIDGET_IS_PLAYING
 import com.sosauce.chocola.core.data.widgets.WIDGET_TITLE
 import com.sosauce.chocola.core.data.widgets.WidgetsHelper
 import com.sosauce.chocola.core.designsystem.CUTE_MUSIC_ID
-import com.sosauce.chocola.core.presentation.util.playOrPause
+import com.sosauce.chocola.core.domain.player.isPlaybackRequested
+import com.sosauce.chocola.core.domain.player.playOrPause
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
@@ -79,6 +80,8 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
     private var keepAliveEnabled = false
     private var keepAliveJob: Job? = null
+    private var equalizerInitJob: Job? = null
+    private var widgetShowsPause = false
     private val audioDiagnosticsListener by lazy {
         AudioDiagnostics.analyticsListener(getSystemService(AudioManager::class.java))
     }
@@ -88,8 +91,13 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             super.onIsPlayingChanged(isPlaying)
             DiagLogger.i("PlaybackService", "isPlaying=$isPlaying")
-            widgetsHelper.updateMusicWidgetData(WIDGET_IS_PLAYING, isPlaying)
             playbackSnapshot()?.let(statsRecorder::onIsPlayingChanged)
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED)) {
+                updateWidgetTransport(isPlaybackRequested(player.playWhenReady, player.playbackState))
+            }
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -138,7 +146,8 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             super.onAudioSessionIdChanged(audioSessionId)
             DiagLogger.i("PlaybackService", "audioSessionIdChanged session=$audioSessionId")
-            lifecycleScope.launch { equalizerManager.initDynamicsProcessing(audioSessionId) }
+            equalizerInitJob?.cancel()
+            equalizerInitJob = lifecycleScope.launch { equalizerManager.initDynamicsProcessing(audioSessionId) }
         }
 
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
@@ -158,6 +167,12 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             )
 
         }
+    }
+
+    private fun updateWidgetTransport(showPause: Boolean) {
+        if (widgetShowsPause == showPause) return
+        widgetShowsPause = showPause
+        widgetsHelper.updateMusicWidgetData(WIDGET_IS_PLAYING, showPause)
     }
 
     private fun playbackSnapshot(mediaItem: MediaItem? = null): PlaybackSnapshot? {
@@ -324,49 +339,49 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
     @UnstableApi
     override fun onDestroy() {
         DiagLogger.i("PlaybackService", "onDestroy")
-        DiagLogger.flush()
         keepAliveJob?.cancel()
         keepAliveJob = null
+        releasePlaybackSession()
         statsRecorder.release()
-        equalizerManager.releaseDynamicsProcessing()
-        mediaLibrarySession?.let {
-            val player = it.player
-            if (player is ExoPlayer) player.removeAnalyticsListener(audioDiagnosticsListener)
-            player.removeListener(listener)
-            player.release()
-            it.release()
-            mediaLibrarySession = null
-        }
         onlinePlaybackCache.release()
-        pauseAllPlayersAndStopSelf()
+        DiagLogger.flush()
         super.onDestroy()
     }
 
 
     @UnstableApi
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val isPlaying = mediaLibrarySession?.player?.isPlaying
+        val player = mediaLibrarySession?.player
+        val playbackRequested = player?.let { isPlaybackRequested(it.playWhenReady, it.playbackState) } == true
+        val stayInBackground = keepAliveEnabled && playbackRequested && isPlaybackOngoing()
         DiagLogger.i(
             "PlaybackService",
-            "onTaskRemoved keepAlive=$keepAliveEnabled isPlaying=$isPlaying"
+            "onTaskRemoved keepAlive=$keepAliveEnabled playbackRequested=$playbackRequested retained=$stayInBackground"
         )
-        if (keepAliveEnabled && mediaLibrarySession!!.player.isPlaying) {
+        if (stayInBackground) {
+            // Media3's default onTaskRemoved checks isPlaying, which is false while buffering.
             DiagLogger.flush()
-            super.onTaskRemoved(rootIntent)
             return
         }
+        pauseAllPlayersAndStopSelf()
+        // Disconnect bound controllers too; stopSelf alone will not do that.
+        releasePlaybackSession()
+    }
+
+    @UnstableApi
+    private fun releasePlaybackSession() {
+        val session = mediaLibrarySession ?: return
+        mediaLibrarySession = null
+        equalizerInitJob?.cancel()
+        equalizerInitJob = null
         statsRecorder.onPlaybackEnded()
         equalizerManager.releaseDynamicsProcessing()
-        mediaLibrarySession?.let {
-            val player = it.player
-            if (player is ExoPlayer) player.removeAnalyticsListener(audioDiagnosticsListener)
-            player.removeListener(listener)
-            player.release()
-            it.release()
-            mediaLibrarySession = null
-        }
-        pauseAllPlayersAndStopSelf()
-        super.onTaskRemoved(rootIntent)
+        val player = session.player
+        player.removeListener(listener)
+        if (player is ExoPlayer) player.removeAnalyticsListener(audioDiagnosticsListener)
+        session.release()
+        player.release()
+        updateWidgetTransport(false)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
