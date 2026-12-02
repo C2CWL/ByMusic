@@ -61,10 +61,6 @@ fun Player.playRandom() {
     shuffleModeEnabled = true
 }
 
-fun Player.playOrPause() {
-    if (isPlaying) pause() else play()
-}
-
 fun Player.restartCurrentTrackIfRepeatOne(): Boolean {
     if (repeatMode != Player.REPEAT_MODE_ONE) return false
     val index = currentMediaItemIndex

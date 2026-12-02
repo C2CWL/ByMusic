@@ -38,7 +38,7 @@ import com.sosauce.nekobites.helpers.rememberInteractionSource
 fun PlayPauseButton(
     modifier: Modifier = Modifier,
     buttonModifier: Modifier = Modifier,
-    isPlaying: Boolean,
+    showPause: Boolean,
     onHandlePlayerActions: (PlayerActions) -> Unit
 ) {
 
@@ -57,7 +57,7 @@ fun PlayPauseButton(
     ) {
         AnimatedDrawable(
             drawable = AnimatedDrawableFile.PLAY,
-            atEnd = isPlaying,
+            atEnd = showPause,
             modifier = modifier
                 .graphicsLayer {
                     scaleX = scale
@@ -135,7 +135,7 @@ fun ActionButtonsRow(
             ) {
                 AnimatedDrawable(
                     drawable = AnimatedDrawableFile.PLAY,
-                    atEnd = musicState.isPlaying
+                    atEnd = musicState.showPauseButton
                 )
             }
 

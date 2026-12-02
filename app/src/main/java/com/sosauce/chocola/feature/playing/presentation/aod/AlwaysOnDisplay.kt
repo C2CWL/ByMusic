@@ -41,7 +41,7 @@ import com.sosauce.nekobites.components.Spacer
 fun AlwaysOnDisplay(
     title: String,
     artist: String,
-    isPlaying: Boolean,
+    showPause: Boolean,
     onHandlePlayerActions: (PlayerActions) -> Unit,
     onExitAod: () -> Unit
 ) {
@@ -149,7 +149,7 @@ fun AlwaysOnDisplay(
                         )
                     }
                     PlayPauseButton(
-                        isPlaying = isPlaying,
+                        showPause = showPause,
                         onHandlePlayerActions = onHandlePlayerActions
                     )
                     IconButton(

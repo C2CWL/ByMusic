@@ -193,7 +193,7 @@ internal fun PortraitVinylBody(
                 ) {
                     val reduceMotion = systemAnimationsDisabled()
                     AnimatedContent(
-                        targetState = musicState.isPlaying,
+                        targetState = musicState.showPauseButton,
                         transitionSpec = {
                             if (reduceMotion) {
                                 fadeIn(tween(0)) togetherWith fadeOut(tween(0))

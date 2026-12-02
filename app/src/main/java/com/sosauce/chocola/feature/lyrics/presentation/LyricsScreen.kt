@@ -288,7 +288,7 @@ internal fun LyricsPage(
                         )
                     }
                     PlayPauseButton(
-                        isPlaying = musicState.isPlaying,
+                        showPause = musicState.showPauseButton,
                         onHandlePlayerActions = onHandlePlayerActions
                     )
                     IconButton(

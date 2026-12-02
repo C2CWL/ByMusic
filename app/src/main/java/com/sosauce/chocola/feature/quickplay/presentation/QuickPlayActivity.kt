@@ -126,7 +126,7 @@ class QuickPlayActivity : ComponentActivity() {
                                 }
                                 Spacer(5.dp)
                                 ToggleButton(
-                                    checked = state.isPlaying,
+                                    checked = state.showPauseButton,
                                     onCheckedChange = { viewModel.handlePlayerAction(PlayerActions.PlayOrPause) },
                                     colors = ToggleButtonDefaults.colors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -135,7 +135,7 @@ class QuickPlayActivity : ComponentActivity() {
                                 ) {
                                     AnimatedDrawable(
                                         drawable = AnimatedDrawableFile.PLAY,
-                                        atEnd = state.isPlaying
+                                        atEnd = state.showPauseButton
                                     )
                                 }
                             }
