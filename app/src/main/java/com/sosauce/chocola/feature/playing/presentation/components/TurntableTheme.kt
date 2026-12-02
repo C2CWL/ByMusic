@@ -36,8 +36,8 @@ import com.materialkolor.DynamicMaterialThemeState
 import com.materialkolor.rememberDynamicMaterialThemeState
 import com.sosauce.chocola.core.designsystem.theme.anyDarkColorScheme
 import com.sosauce.chocola.core.presentation.preferences.rememberUseTurntable
-import kotlin.random.Random
 import kotlinx.coroutines.delay
+import kotlin.random.Random
 
 /**
  * Set by the mini-player expand overlay, which already wraps both the
@@ -205,8 +205,8 @@ internal val turntableLabelWhite = Color.White
 internal val turntableSteelShadow = Color(0xFF38383D)
 internal val turntableSteelLight = Color(0xFFD3CED0)
 
-/** Bring out the artwork hue in the vinyl without changing the page palette. */
-internal fun portraitVinylTint(accent: Color): Color {
+/** Preserve the existing landscape record tint. */
+internal fun legacyVinylTint(accent: Color): Color {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(accent.toArgb(), hsv)
     val hue = if (hsv[1] < .055f) 32f else hsv[0]

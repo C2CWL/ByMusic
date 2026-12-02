@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
@@ -48,16 +49,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -89,10 +90,10 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.sosauce.chocola.R
+import com.sosauce.chocola.core.designsystem.components.liquidGlass
 import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.player.PlayerActions
 import com.sosauce.chocola.core.presentation.components.MiniPlayerCard
-import com.sosauce.chocola.core.designsystem.components.liquidGlass
 import com.sosauce.chocola.core.presentation.components.MiniPlayerDefaults
 import com.sosauce.chocola.core.presentation.components.MiniPlayerFace
 import com.sosauce.chocola.core.presentation.components.drawMusicPosition
@@ -109,19 +110,24 @@ import com.sosauce.chocola.feature.playing.presentation.components.LocalOpenViny
 import com.sosauce.chocola.feature.playing.presentation.components.LocalTurntableEnabledOverride
 import com.sosauce.chocola.feature.playing.presentation.components.LocalTurntableMotionPaused
 import com.sosauce.chocola.feature.playing.presentation.components.LocalTurntableShared
+import com.sosauce.chocola.feature.playing.presentation.components.PortraitVinylColors
+import com.sosauce.chocola.feature.playing.presentation.components.TURNTABLE_COLOR_CHANGE_MS
 import com.sosauce.chocola.feature.playing.presentation.components.TURNTABLE_COVER_SWAP_MS
 import com.sosauce.chocola.feature.playing.presentation.components.TurntableColors
 import com.sosauce.chocola.feature.playing.presentation.components.TurntableDisc
 import com.sosauce.chocola.feature.playing.presentation.components.TurntableSharedState
-import com.sosauce.chocola.feature.playing.presentation.components.TURNTABLE_COLOR_CHANGE_MS
 import com.sosauce.chocola.feature.playing.presentation.components.playerTurntableThemeState
+import com.sosauce.chocola.feature.playing.presentation.components.portraitLabelColor
+import com.sosauce.chocola.feature.playing.presentation.components.portraitLabelIcon
+import com.sosauce.chocola.feature.playing.presentation.components.portraitVinylBackdrop
 import com.sosauce.chocola.feature.playing.presentation.components.rememberPlayerArtworkSeed
+import com.sosauce.chocola.feature.playing.presentation.components.rememberPortraitVinylAccent
 import com.sosauce.chocola.feature.playing.presentation.components.turntableBackdrop
 import com.sosauce.chocola.feature.playing.presentation.expand.PlayerExpandMath.DockSwipe
 import com.sosauce.chocola.feature.playing.presentation.expand.PlayerExpandMath.smoothstep
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun PlayerSheet(
@@ -138,7 +144,8 @@ internal fun PlayerSheet(
     val landscape = rememberIsLandscape()
     val portraitVinyl = vinyl && !landscape
     val artworkSeed = rememberPlayerArtworkSeed(musicState.track.artUri.takeIf { musicState.isPlayerReady })
-    val turntableTheme = playerTurntableThemeState(artworkSeed)
+    val turntableTheme = if (vinyl && landscape) playerTurntableThemeState(artworkSeed) else null
+    val reflected = if (portraitVinyl) rememberPortraitVinylAccent(artworkSeed) else null
     val turntable = remember { TurntableSharedState() }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
@@ -371,15 +378,8 @@ internal fun PlayerSheet(
             val fullPlayer: @Composable () -> Unit = {
                 val vinylColors = MaterialTheme.colorScheme
                 if (vinyl) {
-                    val backdropModifier = if (portraitVinyl) {
-                        val brush = remember(vinylColors.surface, vinylColors.primary) {
-                            Brush.verticalGradient(
-                                0f to vinylColors.surface,
-                                .64f to vinylColors.surface,
-                                1f to lerp(vinylColors.surface, vinylColors.primary, .16f)
-                            )
-                        }
-                        Modifier.background(brush)
+                    val backdropModifier = if (reflected != null) {
+                        Modifier.portraitVinylBackdrop(reflected.value)
                     } else Modifier.background(vinylColors.surface).turntableBackdrop()
                     Box(
                         Modifier.fillMaxSize()
@@ -433,7 +433,7 @@ internal fun PlayerSheet(
                                 musicState = musicState,
                                 blur = 0,
                                 drawLabel = portraitVinyl,
-                                slideTracks = portraitVinyl,
+                                portrait = portraitVinyl,
                                 recordAlpha = { VinylExpandMath.discAlpha(state.progress) },
                                 armAlpha = { VinylExpandMath.armAlpha(state.progress) },
                                 armOffset = { VinylExpandMath.armOffset(state.progress) },
@@ -443,7 +443,11 @@ internal fun PlayerSheet(
                     }
                 }
             }
-            if (vinyl) TurntableColors(turntableTheme, fullPlayer) else fullPlayer()
+            when {
+                reflected != null -> PortraitVinylColors(reflected.value, fullPlayer)
+                turntableTheme != null -> TurntableColors(turntableTheme, fullPlayer)
+                else -> fullPlayer()
+            }
 
             val showDockFace by remember(state) {
                 derivedStateOf { PlayerExpandMath.miniFaceAlpha(state.progress) > 0f }
@@ -538,7 +542,7 @@ internal fun PlayerSheet(
             }
 
             if (lyricsVisible && fullArt != null && window != null) {
-                TurntableColors(turntableTheme) {
+                val lyricsPage: @Composable () -> Unit = {
                     VinylLyricsLayer(
                         progress = state.lyricsProgress,
                         musicState = musicState,
@@ -551,6 +555,10 @@ internal fun PlayerSheet(
                         onNavigate = goTo,
                         onHandlePlayerActions = onHandlePlayerActions
                     )
+                }
+                when {
+                    reflected != null -> PortraitVinylColors(reflected.value, lyricsPage)
+                    turntableTheme != null -> TurntableColors(turntableTheme, lyricsPage)
                 }
             }
         }
@@ -762,6 +770,9 @@ private fun SheetArtwork(
     }
     var lastCover by remember { mutableStateOf<Painter?>(null) }
     val background = colors.surfaceContainerHigh
+    val coverTint = {
+        if (portraitVinyl) smoothstep(.6f, .85f, state.progress) else 0f
+    }
     Box(
         Modifier.fixedSlot(baseSide, baseSide)
             .graphicsLayer {
@@ -788,6 +799,9 @@ private fun SheetArtwork(
                 }
             }
             .background(background)
+            .then(if (portraitVinyl) Modifier.drawBehind {
+                drawRect(portraitLabelColor, alpha = coverTint())
+            } else Modifier)
             .sheetSemantics(interactive)
             .then(if (artLyrics && interactive) Modifier.clickable { showLyrics = !showLyrics } else Modifier)
             .then(if (carousel && interactive && !vinyl) Modifier.pointerInput(rtl) {
@@ -814,7 +828,10 @@ private fun SheetArtwork(
                 scaleX = PlayerExpandMath.lerp(expectedMiniFraction / .4f, 1f, state.progress)
                 scaleY = scaleX
             },
-            tint = contentColorFor(background)
+            tint = if (portraitVinyl) {
+                val miniTint = contentColorFor(background).takeOrElse { LocalContentColor.current }
+                lerp(miniTint, portraitLabelIcon, coverTint())
+            } else contentColorFor(background)
         )
         AsyncImage(
             model = request,

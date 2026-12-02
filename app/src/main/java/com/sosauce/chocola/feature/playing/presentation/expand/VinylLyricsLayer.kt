@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -19,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -37,12 +35,16 @@ import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.feature.lyrics.presentation.LyricsLayout
 import com.sosauce.chocola.feature.lyrics.presentation.LyricsPage
 import com.sosauce.chocola.feature.lyrics.presentation.LyricsPageReveal
-import com.sosauce.chocola.feature.playing.presentation.VinylLayout
+import com.sosauce.chocola.feature.playing.presentation.components.LocalPortraitVinylAccent
 import com.sosauce.chocola.feature.playing.presentation.components.TurntableMotion
 import com.sosauce.chocola.feature.playing.presentation.components.TurntableSharedState
 import com.sosauce.chocola.feature.playing.presentation.components.drawTurntableArm
+import com.sosauce.chocola.feature.playing.presentation.components.legacyVinyl
+import com.sosauce.chocola.feature.playing.presentation.components.portraitLabelColor
 import com.sosauce.chocola.feature.playing.presentation.components.portraitTonearm
-import com.sosauce.chocola.feature.playing.presentation.components.portraitVinyl
+import com.sosauce.chocola.feature.playing.presentation.components.pressedVinyl
+import com.sosauce.chocola.feature.playing.presentation.components.pressedVinylGlints
+import com.sosauce.chocola.feature.playing.presentation.components.pressedVinylGrain
 import com.sosauce.chocola.feature.playing.presentation.components.turntableHalo
 import com.sosauce.chocola.feature.playing.presentation.components.turntableLabelWhite
 import com.sosauce.chocola.feature.playing.presentation.components.turntableSheen
@@ -125,7 +127,8 @@ private fun VinylLyricsFlight(
     val density = LocalDensity.current
     val accent = MaterialTheme.colorScheme.primary
     val surface = MaterialTheme.colorScheme.surface
-    val metal = if (portraitVinyl) accent else MaterialTheme.colorScheme.secondary
+    val metal = MaterialTheme.colorScheme.secondary
+    val reflected = LocalPortraitVinylAccent.current
 
     val startLabel = VinylExpandMath.labelRectFor(fullArt, rtl, portraitVinyl)
     val cover = VinylLyricsMath.coverRect(progress, startLabel, headerArt ?: startLabel)
@@ -148,13 +151,16 @@ private fun VinylLyricsFlight(
 
     val currentHaloAlpha by rememberUpdatedState(haloAlpha)
     val currentArmDegrees by rememberUpdatedState(armDegrees)
-    val vinylLayer = remember(accent, portraitVinyl) {
-        Modifier.portraitVinyl(
-            accent = accent,
-            haloAlpha = if (portraitVinyl) ({ currentHaloAlpha }) else ({ 0f }),
-        )
+    val vinylLayer = remember(reflected, portraitVinyl) {
+        if (portraitVinyl) Modifier.pressedVinyl(reflected) { currentHaloAlpha } else Modifier
     }
-    val armLayer = remember(metal) { Modifier.portraitTonearm(metal) { currentArmDegrees } }
+    val rotatingTexture = remember(portraitVinyl, accent) {
+        if (portraitVinyl) Modifier.pressedVinylGrain() else Modifier.legacyVinyl(accent)
+    }
+    val glintLayer = remember(portraitVinyl, reflected, turntable) {
+        if (portraitVinyl) Modifier.pressedVinylGlints(reflected) { turntable.glintSeconds.floatValue } else Modifier
+    }
+    val armLayer = remember(reflected) { Modifier.portraitTonearm(reflected) { currentArmDegrees } }
 
     Box(Modifier.fillMaxSize()) {
         if (!portraitVinyl && haloAlpha > 0f) {
@@ -171,28 +177,22 @@ private fun VinylLyricsFlight(
                     .placeRect(disc)
                     .graphicsLayer {
                         alpha = discAlpha
-                        rotationZ = degrees
-                        // Keep the particles outside the disc bounds visible during the fade.
+                        // Keep the soft glow outside the disc bounds during the fade.
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     }
                     .then(vinylLayer)
-            )
-        }
-        if (portraitVinyl && discAlpha > 0f) {
-            val labelSide = disc.width * VinylLayout.PORTRAIT_LABEL_FRACTION
-            val label = Rect(disc.center - Offset(labelSide / 2f, labelSide / 2f), Size(labelSide, labelSide))
-            Box(
-                Modifier.placeRect(label)
-                    .graphicsLayer { alpha = discAlpha }
-                    .background(turntableLabelWhite, CircleShape)
-            )
+                    .graphicsLayer { rotationZ = degrees }
+                    .then(rotatingTexture)
+            ) {
+                if (portraitVinyl) Box(Modifier.matchParentSize().graphicsLayer().then(glintLayer))
+            }
         }
         Box(
             modifier = Modifier
                 .placeRect(cover)
                 .graphicsLayer { rotationZ = degrees }
                 .clip(RoundedCornerShape(cornerPx))
-                .background(turntableLabelWhite),
+                .background(if (portraitVinyl) portraitLabelColor else turntableLabelWhite),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -208,8 +208,8 @@ private fun VinylLyricsFlight(
                 modifier = Modifier.fillMaxSize()
             )
         }
-        if (discAlpha > 0f) {
-            // Over the cover, as on the page: the light does not turn with the record.
+        if (!portraitVinyl && discAlpha > 0f) {
+            // The landscape sheen stays fixed as the record rotates.
             Box(
                 Modifier
                     .placeRect(disc)

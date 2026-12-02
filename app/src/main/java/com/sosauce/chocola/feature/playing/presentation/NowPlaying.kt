@@ -1,7 +1,5 @@
 package com.sosauce.chocola.feature.playing.presentation
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
@@ -10,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,13 +19,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import io.github.suqi8.coui.kmp.basic.Scaffold
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
@@ -55,10 +55,15 @@ import com.sosauce.chocola.core.presentation.preferences.rememberUseArtAsBackgro
 import com.sosauce.chocola.feature.playing.presentation.components.Artwork
 import com.sosauce.chocola.feature.playing.presentation.components.LocalArtworkSlot
 import com.sosauce.chocola.feature.playing.presentation.components.MoreOptionsButton
+import com.sosauce.chocola.feature.playing.presentation.components.PortraitVinylColors
 import com.sosauce.chocola.feature.playing.presentation.components.QuickActionsRow
 import com.sosauce.chocola.feature.playing.presentation.components.TurntableTheme
-import com.sosauce.chocola.feature.playing.presentation.components.rememberTurntableEnabled
 import com.sosauce.chocola.feature.playing.presentation.components.hasVisibleQuickActions
+import com.sosauce.chocola.feature.playing.presentation.components.portraitVinylBackdrop
+import com.sosauce.chocola.feature.playing.presentation.components.rememberPlayerArtworkSeed
+import com.sosauce.chocola.feature.playing.presentation.components.rememberPortraitVinylAccent
+import com.sosauce.chocola.feature.playing.presentation.components.rememberTurntableEnabled
+import io.github.suqi8.coui.kmp.basic.Scaffold
 
 @Composable
 fun NowPlaying(
@@ -125,6 +130,12 @@ fun NowPlayingLayout(
     }
     if (LocalArtworkSlot.current != null) {
         content()
+    } else if (useTurntable && !isLandscape) {
+        val seed = rememberPlayerArtworkSeed(musicState.track.artUri)
+        val accent by rememberPortraitVinylAccent(seed)
+        PortraitVinylColors(accent) {
+            Box(Modifier.fillMaxSize().portraitVinylBackdrop(accent)) { content() }
+        }
     } else {
         TurntableTheme(enabled = useTurntable, artworkUri = musicState.track.artUri) {
             content()

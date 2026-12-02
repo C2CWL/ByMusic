@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -23,11 +24,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -37,6 +33,7 @@ import kotlin.random.Random
 @Stable
 internal class TurntableSharedState {
     val rotation: Animatable<Float, AnimationVector1D> = Animatable(0f)
+    val glintSeconds = mutableFloatStateOf(0f)
 }
 
 internal val LocalTurntableShared = staticCompositionLocalOf<TurntableSharedState?> { null }
@@ -221,10 +218,8 @@ internal fun DrawScope.drawTurntableArm(
     }
 }
 
-private const val PORTRAIT_HALO_RADIUS = 1.14f
-
 /** Normalized positions keep the same grooves across sizes, colors and track swaps. */
-private object PortraitVinylTexture {
+private object LegacyVinylTexture {
     const val GROOVE_COUNT = 210
     val grooveRadius = FloatArray(GROOVE_COUNT)
     val grooveAlpha = FloatArray(GROOVE_COUNT)
@@ -232,21 +227,16 @@ private object PortraitVinylTexture {
     init {
         val random = Random(719)
         for (index in 0 until GROOVE_COUNT) {
-            // Grooves start just outside the cover label (~0.24 of the disc radius)
-            // and run to the rim, matching the reference disc.
             grooveRadius[index] = .26f + (index + random.nextFloat() * .35f) / GROOVE_COUNT * .73f
             grooveAlpha[index] = if (index % 17 == 0) .16f else .028f + random.nextFloat() * .055f
         }
     }
 }
 
-/** The body and soft outer glow share the cover's rotation layer. */
-internal fun Modifier.portraitVinyl(
-    accent: Color,
-    haloAlpha: () -> Float = { 1f },
-): Modifier = drawWithCache {
+/** Preserve the existing landscape pressing. */
+internal fun Modifier.legacyVinyl(accent: Color): Modifier = drawWithCache {
     val radius = size.minDimension / 2f
-    val tint = portraitVinylTint(accent)
+    val tint = legacyVinylTint(accent)
     val inner = lerp(Color.Black, lerp(tint, turntableSteelShadow, .52f), .65f)
     val body = Brush.radialGradient(
         0f to inner,
@@ -257,63 +247,17 @@ internal fun Modifier.portraitVinyl(
         1f to lerp(tint, inner, .25f),
         radius = radius,
     )
-    val haloRadius = radius * PORTRAIT_HALO_RADIUS
-    val halo = Brush.radialGradient(
-        0f to tint.copy(alpha = 0f),
-        .84f to tint.copy(alpha = 0f),
-        1f / PORTRAIT_HALO_RADIUS to tint.copy(alpha = .41f),
-        .94f to tint.copy(alpha = .14f),
-        1f to tint.copy(alpha = 0f),
-        radius = haloRadius,
-    )
     val groove = lerp(tint, turntableLabelWhite, .42f)
     val grooveStroke = Stroke(.28.dp.toPx())
     onDrawBehind {
-        val haloOpacity = haloAlpha()
-        if (haloOpacity > 0f) drawCircle(halo, haloRadius, alpha = haloOpacity)
         drawCircle(body, radius)
-        val texture = PortraitVinylTexture
+        val texture = LegacyVinylTexture
         for (index in 0 until texture.GROOVE_COUNT) {
             drawCircle(
                 groove,
                 radius * texture.grooveRadius[index],
                 alpha = texture.grooveAlpha[index],
                 style = grooveStroke,
-            )
-        }
-    }
-}
-
-/**
- * Starlight over the portrait record. Drawn on its own unrotated layer and
- * driven by [elapsedSeconds], so the specks keep moving after the record stops
- * spinning. Each speck crawls along its own groove and only pulses in brightness.
- * [elapsedSeconds] is read at draw time.
- */
-internal fun Modifier.portraitStarlight(
-    accent: Color,
-    elapsedSeconds: () -> Float,
-): Modifier = drawWithCache {
-    val radius = size.minDimension / 2f
-    val tint = lerp(portraitVinylTint(accent), turntableLabelWhite, .78f)
-    val sparkles = vinylSparkles()
-    onDrawBehind {
-        val time = elapsedSeconds()
-        val middle = center
-        for (sparkle in sparkles) {
-            val cycle = ((time / sparkle.periodSeconds + sparkle.phase) % 1f)
-            val pulse = 0.5f - 0.5f * cos((cycle * 2.0 * PI)).toFloat()
-            val angle = atan2(sparkle.y.toDouble(), sparkle.x.toDouble()) +
-                sparkle.orbitTurnsPerSecond * time * (2.0 * PI)
-            val distance = hypot(sparkle.x.toDouble(), sparkle.y.toDouble()).toFloat()
-            drawCircle(
-                color = tint,
-                radius = sparkle.radiusFraction * radius,
-                center = middle + Offset(
-                    (cos(angle) * distance).toFloat() * radius,
-                    (sin(angle) * distance).toFloat() * radius,
-                ),
-                alpha = sparkle.alpha * (0.55f + 0.45f * pulse),
             )
         }
     }
@@ -332,10 +276,9 @@ internal fun Modifier.portraitTonearm(accent: Color, angle: () -> Float): Modifi
             head.x, head.y,
         )
     }
-    val tint = portraitVinylTint(accent)
-    val brass = lerp(tint, turntableSteelShadow, .36f)
-    val bright = lerp(brass, turntableLabelWhite, .43f)
-    val dark = lerp(brass, Color.Black, .52f)
+    val metal = lerp(Color(0xFF4A515E), accent, .38f)
+    val bright = lerp(metal, turntableSteelLight, .34f)
+    val dark = lerp(metal, Color.Black, .47f)
     val plateWidth = unit * .126f
     val plateOrigin = pivot - Offset(plateWidth / 2f, unit * .084f)
     val plateSize = Size(plateWidth, unit * .204f)
@@ -349,20 +292,20 @@ internal fun Modifier.portraitTonearm(accent: Color, angle: () -> Float): Modifi
     val pivotRadius = unit * .046f
     val hub = Brush.radialGradient(
         0f to bright,
-        .64f to brass,
+        .64f to metal,
         1f to dark,
         center = pivot - Offset(pivotRadius * .25f, pivotRadius * .25f),
         radius = pivotRadius * 1.31f,
     )
     val recessRadius = pivotRadius * .46f
     val recess = Brush.radialGradient(
-        listOf(dark, brass),
+        listOf(dark, metal),
         center = pivot - Offset(0f, recessRadius * .24f),
         radius = recessRadius * 1.24f,
     )
     val rodWidth = unit * .027f
     val rod = Brush.horizontalGradient(
-        listOf(dark, bright, brass, dark),
+        listOf(dark, bright, metal, dark),
         startX = pivot.x - rodWidth / 2f,
         endX = pivot.x + rodWidth / 2f,
     )
@@ -370,7 +313,7 @@ internal fun Modifier.portraitTonearm(accent: Color, angle: () -> Float): Modifi
     val headOrigin = head - Offset(headSize.width / 2f, headSize.height / 2f)
     val headCorners = CornerRadius(unit * .011f)
     val cartridge = Brush.linearGradient(
-        0f to bright, .30f to brass, .76f to brass, 1f to dark,
+        0f to bright, .30f to metal, .76f to metal, 1f to dark,
         start = headOrigin,
         end = headOrigin + Offset(headSize.width, headSize.height * .52f),
     )
@@ -410,9 +353,9 @@ internal fun Modifier.portraitTonearm(accent: Color, angle: () -> Float): Modifi
                 rotate(31f, head) {
                     val fingerSize = Size(headSize.width * .46f, headSize.height * .25f)
                     val fingerOrigin = head + Offset(-fingerSize.width / 2f, headSize.height * .39f)
-                    drawRoundRect(brass, headJoint, jointSize, CornerRadius(unit * .004f))
+                    drawRoundRect(metal, headJoint, jointSize, CornerRadius(unit * .004f))
                     drawRoundRect(
-                        brass, fingerOrigin, fingerSize, CornerRadius(unit * .004f), style = fingerStroke,
+                        metal, fingerOrigin, fingerSize, CornerRadius(unit * .004f), style = fingerStroke,
                     )
                     drawRoundRect(
                         Color.Black.copy(alpha = .23f),
