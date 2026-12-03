@@ -24,9 +24,11 @@ import kotlin.coroutines.resumeWithException
  */
 internal class DownloadTransfer(base: OkHttpClient) {
     private val client = base.newBuilder().callTimeout(5, TimeUnit.MINUTES).build()
+    private val sourceCalls = PluginNetwork.mediaCalls(client, PluginNetwork.MediaRequest.SOURCE)
+    private val fallbackCalls = PluginNetwork.mediaCalls(client, PluginNetwork.MediaRequest.FALLBACK)
 
     suspend fun fetch(source: PluginMediaSource, target: File): Boolean {
-        val url = PluginNetwork.parseUrl(source.url) ?: return false
+        val url = PluginNetwork.parseMediaUrl(source.url, source.fromGetMediaSource) ?: return false
         val headers = PluginHttpPolicy.sanitizeHeaders(source.headers)
         val request = Request.Builder().url(url).headers(headers)
         if (headers["User-Agent"] == null) {
@@ -35,14 +37,14 @@ internal class DownloadTransfer(base: OkHttpClient) {
                     ?.let { value -> request.header("User-Agent", value) }
             }
         }
-        return transfer(request.removeHeader("Range").build(), target)
+        val calls = if (source.fromGetMediaSource) sourceCalls else fallbackCalls
+        return transfer(calls.newCall(request.removeHeader("Range").build()), target)
     }
 
-    private suspend fun transfer(request: Request, target: File): Boolean =
+    private suspend fun transfer(call: Call, target: File): Boolean =
         // Open before enqueuing so a canceled callback cannot recreate a deleted temp file.
         target.outputStream().use { output ->
             suspendCancellableCoroutine { continuation ->
-                val call = client.newCall(request)
                 continuation.invokeOnCancellation { call.cancel() }
                 call.enqueue(object : Callback {
                     override fun onFailure(call: Call, e: IOException) {

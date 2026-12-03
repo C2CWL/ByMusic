@@ -34,4 +34,8 @@
     <string name="online_download_no_audio">无可用音频</string>
     <string name="online_download_timeout">下载超时</string>
     <string name="online_download_failed">下载失败</string>
+    <string name="online_resolve_plugin_unavailable">当前音源插件不可用</string>
+    <string name="online_resolve_timeout">音源插件获取播放地址超时</string>
+    <string name="online_resolve_plugin_error">音源插件获取播放地址时出错</string>
+    <string name="online_resolve_invalid_url">音源插件没有提供有效的公网音频链接</string>
 </resources>

@@ -1,11 +1,14 @@
 package com.sosauce.chocola.core.data.plugin
 
 import okhttp3.Authenticator
+import okhttp3.Call
 import okhttp3.CookieJar
+import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import java.net.Proxy
@@ -14,7 +17,12 @@ import java.net.URISyntaxException
 
 /** Shared by every transport that consumes a plugin-controlled URL. */
 object PluginNetwork {
-    fun parseUrl(raw: String?): HttpUrl? {
+    fun parseUrl(raw: String?): HttpUrl? = parseUrl(raw, allowCleartext = false)
+
+    internal fun parseMediaUrl(raw: String?, fromGetMediaSource: Boolean): HttpUrl? =
+        parseUrl(raw, allowCleartext = fromGetMediaSource)
+
+    private fun parseUrl(raw: String?, allowCleartext: Boolean): HttpUrl? {
         if (raw == null || raw.length > 8192) return null
         val uri = try {
             URI(raw)
@@ -22,12 +30,18 @@ object PluginNetwork {
             return null
         }
         // OkHttp normalizes some malformed URLs, so check the original authority first.
-        if (!uri.scheme.equals("https", ignoreCase = true) || uri.host == null || uri.rawUserInfo != null) return null
-        return raw.toHttpUrlOrNull()?.takeIf(::isAllowed)
+        if (uri.host == null || uri.rawUserInfo != null) return null
+        if (!uri.scheme.equals("https", ignoreCase = true) && !uri.scheme.equals("http", ignoreCase = true)) return null
+        return raw.toHttpUrlOrNull()?.takeIf { isAllowed(it, allowCleartext) }
     }
 
-    private fun isAllowed(url: HttpUrl): Boolean = url.isHttps && url.toString().length <= 8192 &&
-        url.username.isEmpty() && url.password.isEmpty() && !PluginHttpPolicy.isBlockedHostName(url.host)
+    // The pinned plugin identifies this CDN by suffix because the server supplies the host.
+    private const val MEDIA_CDN = "music.126.net"
+
+    private fun isAllowed(url: HttpUrl, allowCleartext: Boolean): Boolean =
+        (url.isHttps || (allowCleartext && (url.host == MEDIA_CDN || url.host.endsWith(".$MEDIA_CDN")))) &&
+            url.toString().length <= 8192 &&
+            url.username.isEmpty() && url.password.isEmpty() && !PluginHttpPolicy.isBlockedHostName(url.host)
 
     fun client(base: OkHttpClient = OkHttpClient()): OkHttpClient = base.newBuilder()
         .dns(PublicOnlyDns)
@@ -41,16 +55,38 @@ object PluginNetwork {
         .apply { interceptors().add(0, Interceptor(::intercept)) }
         .build()
 
+    internal enum class MediaRequest { SOURCE, FALLBACK }
+
+    internal fun mediaCalls(base: Call.Factory, media: MediaRequest): Call.Factory = Call.Factory { request ->
+        base.newCall(request.newBuilder().tag(MediaRequest::class.java, media).build())
+    }
+
     private val redirectCodes = setOf(301, 302, 303, 307, 308)
+
+    private fun redirectHeaders(request: Request, media: Boolean): Headers {
+        val allowed = if (media) mediaRedirectHeaders else transportRedirectHeaders
+        val headers = Headers.Builder()
+        for (name in allowed) {
+            request.header(name)?.let { headers.addUnsafeNonAscii(name, it) }
+        }
+        return headers.build()
+    }
+
+    // Credentials and custom headers stay on their original origin.
+    private val transportRedirectHeaders = listOf("Range")
+    private val mediaRedirectHeaders = transportRedirectHeaders + listOf("User-Agent", "Referer")
 
     private fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.request()
+        val media = original.tag(MediaRequest::class.java)
         val redirects = original.tag(PluginRedirects::class.java)
         var request = original.newBuilder()
             .headers(PluginHttpPolicy.sanitizeHeaders(original.headers.toMultimap().mapValues { it.value.last() }))
             .build()
         repeat(6) { hop ->
-            if (!isAllowed(request.url)) throw IOException("只允许访问公网 HTTPS 链接")
+            if (!isAllowed(request.url, allowCleartext = media == MediaRequest.SOURCE)) {
+                throw IOException("请求地址不符合网络访问规则")
+            }
             val response = chain.proceed(request)
             val location = response.header("Location")
             if (redirects?.follow == false || response.code !in redirectCodes || location == null) {
@@ -66,10 +102,7 @@ object PluginNetwork {
             if (!sameOrigin && !toGet && request.body != null) throw IOException("拒绝跨域转发请求正文")
             request = request.newBuilder().url(target).apply {
                 if (!sameOrigin) {
-                    // Keep only a safe transport header, needed for playback seeks across CDNs.
-                    val range = request.header("Range")
-                    headers(okhttp3.Headers.Builder().build())
-                    range?.let { header("Range", it) }
+                    headers(redirectHeaders(request, media != null))
                 }
                 if (toGet) {
                     get()

@@ -1,5 +1,7 @@
 package com.sosauce.chocola.core.data.plugin
 
+import com.sosauce.chocola.core.data.diagnostics.DiagLogger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.Serializable
 import okhttp3.Call
@@ -17,6 +19,7 @@ import java.io.InterruptedIOException
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.net.URI
 import java.net.UnknownHostException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
@@ -162,6 +165,32 @@ class OkHttpPluginHttpClient(base: OkHttpClient) : PluginHttpClient {
         .build()
 
     override suspend fun execute(request: PluginHttpRequest): PluginHttpResponse {
+        val start = System.nanoTime()
+        fun logResult(url: String, outcome: String) {
+            val uri = runCatching { URI(url) }.getOrNull()
+            val scheme = uri?.scheme?.lowercase()?.takeIf { it == "http" || it == "https" } ?: "other"
+            val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)
+            DiagLogger.i("PluginHttp", "scheme=$scheme host=${uri?.host ?: "-"} duration_ms=$elapsedMs $outcome")
+        }
+
+        return try {
+            val response = perform(request)
+            val outcome = if (response.error == null) "status=${response.status}" else "error=${response.code}"
+            logResult(response.url ?: request.url, outcome)
+            response
+        } catch (e: CancellationException) {
+            logResult(request.url, "error=cancelled")
+            throw e
+        } catch (e: InterruptedIOException) {
+            logResult(request.url, "error=${e.javaClass.simpleName}")
+            PluginHttpResponse.failure("请求超时", "ECONNABORTED")
+        } catch (e: IOException) {
+            logResult(request.url, "error=${e.javaClass.simpleName}")
+            PluginHttpResponse.failure(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    private suspend fun perform(request: PluginHttpRequest): PluginHttpResponse {
         PluginHttpPolicy.check(request)?.let { return PluginHttpResponse.failure(it, "ERR_BLOCKED") }
         val method = request.method.uppercase()
         val headers = PluginHttpPolicy.sanitizeHeaders(request.headers)
@@ -196,14 +225,7 @@ class OkHttpPluginHttpClient(base: OkHttpClient) : PluginHttpClient {
 
         val call = client.newCall(okRequest)
         call.timeout().timeout(PluginHttpPolicy.timeoutOf(request), TimeUnit.MILLISECONDS)
-        return try {
-            call.awaitBody(request.binary)
-        } catch (e: InterruptedIOException) {
-            // SocketTimeoutException and OkHttp's call timeout both land here.
-            PluginHttpResponse.failure("请求超时", "ECONNABORTED")
-        } catch (e: IOException) {
-            PluginHttpResponse.failure(e.message ?: e::class.java.simpleName)
-        }
+        return call.awaitBody(request.binary)
     }
 
     private fun read(response: Response, binary: Boolean): PluginHttpResponse {

@@ -27,7 +27,8 @@ data class ResolvedMedia(
     /** Tier actually served, if known. Null means "not reported / not measured yet". */
     val servedTier: QualityTier? = null,
     /** What was tried before this result, for the UI and diagnostics. */
-    val attempts: List<FallbackAttempt> = emptyList()
+    val attempts: List<FallbackAttempt> = emptyList(),
+    val fromGetMediaSource: Boolean = false
 ) {
     /**
      * Headers to send with the audio request. [userAgent] is added as `User-Agent`
@@ -60,11 +61,12 @@ object UnavailableOnlineMediaResolver : OnlineMediaResolver {
 }
 
 /**
- * Audio must be public HTTPS. Artwork may be public http(s). Neither may embed
+ * Audio is public HTTPS or an approved cleartext media CDN. Artwork metadata may use http(s). Neither may embed
  * credentials, use a private host, or point at the phone itself.
  */
 object OnlineUrlPolicy {
-    fun isAllowedMedia(url: String): Boolean = PluginNetwork.parseUrl(url) != null
+    fun isAllowedMedia(url: String, fromGetMediaSource: Boolean = false): Boolean =
+        PluginNetwork.parseMediaUrl(url, fromGetMediaSource) != null
 
     /** Public http(s) for artwork. The host is checked with the same gate as plugin HTTP. */
     fun isAllowed(url: String?): Boolean {

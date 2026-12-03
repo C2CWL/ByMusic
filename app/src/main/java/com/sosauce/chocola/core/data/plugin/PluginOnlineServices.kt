@@ -1,5 +1,7 @@
 package com.sosauce.chocola.core.data.plugin
 
+import com.sosauce.chocola.R
+import com.sosauce.chocola.core.data.diagnostics.DiagLogger
 import com.sosauce.chocola.core.data.plugin.MusicFreeItems.string
 import com.sosauce.chocola.core.domain.model.CuteTrack
 import com.sosauce.chocola.core.domain.online.OnlineLyricsProvider
@@ -14,7 +16,9 @@ import com.sosauce.chocola.core.domain.online.ResolvedMedia
 import com.sosauce.chocola.core.domain.online.tryInOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -37,7 +41,8 @@ data class PluginMediaSource(
     val url: String,
     val headers: Map<String, String>,
     val userAgent: String?,
-    val quality: String?
+    val quality: String?,
+    val fromGetMediaSource: Boolean = false
 )
 
 /**
@@ -93,7 +98,7 @@ class PluginMusicService(
         return JsonObject(mapOf("id" to JsonPrimitive(id.trackId), "platform" to JsonPrimitive(platform)))
     }
 
-    suspend fun mediaSource(id: OnlineMediaId, qualityKey: String, timeoutMillis: Long): PluginMediaSource? {
+    suspend fun mediaSource(id: OnlineMediaId, qualityKey: String): PluginMediaSource? {
         val runtime = manager.runtime(id.pluginId)
         val item = itemFor(id, runtime.manifest.platform)
         val quality = (item["qualities"] as? JsonObject)?.get(qualityKey) as? JsonObject
@@ -102,7 +107,15 @@ class PluginMusicService(
             .firstOrNull()
         if (!runtime.manifest.has("getMediaSource")) return fallback
 
-        val raw = runtime.call("getMediaSource", listOf(item, JsonPrimitive(qualityKey)), timeoutMillis)
+        val raw = withTimeoutOrNull(MEDIA_SOURCE_TIMEOUT_MS) {
+            try {
+                runtime.call("getMediaSource", listOf(item, JsonPrimitive(qualityKey)), MEDIA_SOURCE_TIMEOUT_MS)
+            } catch (e: PluginException) {
+                // The runtime can map a timeout or QuickJS interruption to a plugin error.
+                coroutineContext.ensureActive()
+                throw e
+            }
+        } ?: throw PluginException(PluginErrorType.TIMEOUT, "插件响应超时")
         val result = raw as? JsonObject
         val url = ((raw as? JsonPrimitive) ?: (result?.get("url") as? JsonPrimitive))
             ?.takeIf { it.isString }?.contentOrNull?.takeIf { it.isNotBlank() }
@@ -110,7 +123,8 @@ class PluginMusicService(
         val headers = (result?.get("headers") as? JsonObject).orEmpty()
             .mapNotNull { (key, value) -> (value as? JsonPrimitive)?.contentOrNull?.let { key to it } }
             .toMap()
-        return normalizedSource(url, headers, result?.string("userAgent"), result?.string("quality")) ?: fallback
+        return normalizedSource(url, headers, result?.string("userAgent"), result?.string("quality"))
+            ?.copy(fromGetMediaSource = true) ?: fallback
     }
 
     /** getLyric → raw lyrics + optional translation; falls back to the remembered item. */
@@ -196,7 +210,7 @@ class PluginMusicService(
  */
 class PluginOnlineMediaResolver(
     private val service: PluginMusicService,
-    private val perTierTimeoutMillis: Long = PER_TIER_TIMEOUT_MS
+    private val getString: (Int) -> String
 ) : OnlineMediaResolver {
 
     override suspend fun resolve(request: ResolveRequest): ResolvedMedia {
@@ -206,37 +220,38 @@ class PluginOnlineMediaResolver(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            throw OnlineResolveException(e.message ?: "插件不可用", e)
+            throw OnlineResolveException(getString(R.string.online_resolve_plugin_unavailable))
         }
 
         val asked = HashMap<String, Result<PluginMediaSource?>>()
-        var lastError: String? = null
+        var firstError: Int? = null
         val outcome = request.quality.tryInOrder { tier ->
             val key = tier.musicFreeKey
             val result = asked.getOrPut(key) {
                 try {
-                    Result.success(service.mediaSource(request.id, key, perTierTimeoutMillis))
+                    Result.success(service.mediaSource(request.id, key))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    lastError = e.message
-                    Result.failure(e)
+                    val type = e.resolveErrorType()
+                    val reason = if ((e as? PluginException)?.type == PluginErrorType.TIMEOUT) {
+                        R.string.online_resolve_timeout
+                    } else {
+                        R.string.online_resolve_plugin_error
+                    }
+                    if (firstError == null) {
+                        firstError = reason
+                        DiagLogger.w("PluginOnlineServices", "stage=resolve tier=$key error=$type")
+                    }
+                    Result.failure(OnlineResolveException(getString(reason)))
                 }
             }
             val source = result.getOrThrow() ?: return@tryInOrder null
-            val normalized = normalizedSource(source.url, source.headers, source.userAgent, source.quality)
-            if (normalized == null ||
-                !OnlineUrlPolicy.isAllowedMedia(normalized.url) ||
-                PluginNetwork.parseUrl(normalized.url) == null
-            ) {
-                val reason = "插件没有提供有效的公网 HTTPS 音频链接"
-                lastError = reason
-                throw OnlineResolveException(reason)
+            if (!OnlineUrlPolicy.isAllowedMedia(source.url, source.fromGetMediaSource)) {
+                throw OnlineResolveException(getString(R.string.online_resolve_invalid_url))
             }
-            normalized
-        } ?: throw OnlineResolveException(
-            "插件没有给出可播放的地址" + (lastError?.let { "（$it）" } ?: "")
-        )
+            source
+        } ?: throw OnlineResolveException(getString(firstError ?: R.string.online_resolve_invalid_url))
 
         val source = outcome.value
         return ResolvedMedia(
@@ -245,14 +260,16 @@ class PluginOnlineMediaResolver(
             userAgent = source.userAgent,
             // Only what the plugin reports; real quality is measured in a later step.
             servedTier = QualityTier.fromMusicFreeKey(source.quality),
-            attempts = outcome.attempts
+            attempts = outcome.attempts,
+            fromGetMediaSource = source.fromGetMediaSource
         )
     }
-
-    companion object {
-        const val PER_TIER_TIMEOUT_MS = 8_000L
-    }
 }
+
+private const val MEDIA_SOURCE_TIMEOUT_MS = 12_000L
+
+private fun Exception.resolveErrorType(): String =
+    (this as? PluginException)?.type?.name ?: javaClass.simpleName
 
 internal data class NormalizedSourceUrl(val url: String, val authorization: String?)
 
@@ -281,7 +298,7 @@ private fun acceptedSource(
     quality: String?
 ): PluginMediaSource? {
     val source = normalizedSource(rawUrl, headers, userAgent, quality) ?: return null
-    if (!OnlineUrlPolicy.isAllowedMedia(source.url) || PluginNetwork.parseUrl(source.url) == null) return null
+    if (!OnlineUrlPolicy.isAllowedMedia(source.url)) return null
     return source
 }
 

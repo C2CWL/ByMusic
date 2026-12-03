@@ -8,6 +8,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.sosauce.chocola.core.data.plugin.PluginNetwork
 import okhttp3.Call
 
 /**
@@ -30,10 +31,13 @@ object OnlineDataSources {
         callFactory: () -> Call.Factory
     ): DataSource.Factory {
         val remote = DataSource.Factory {
-            LazyDataSource {
+            LazyDataSource { dataSpec ->
+                val base = callFactory()
+                val media = dataSpec.customData as? PluginNetwork.MediaRequest
+                val upstream = if (media == null) base else PluginNetwork.mediaCalls(base, media)
                 CacheDataSource.Factory()
                     .setCache(cache.get())
-                    .setUpstreamDataSourceFactory(OkHttpDataSource.Factory(callFactory()))
+                    .setUpstreamDataSourceFactory(OkHttpDataSource.Factory(upstream))
                     .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
                     .createDataSource()
             }

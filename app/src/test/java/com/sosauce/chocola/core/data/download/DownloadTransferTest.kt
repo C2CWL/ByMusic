@@ -20,7 +20,7 @@ import java.io.IOException
 class DownloadTransferTest {
     @get:Rule val files = TemporaryFolder()
 
-    @Test fun stripsPluginHeadersOnCrossOriginRedirect() = runBlocking {
+    @Test fun keepsMediaHeadersButStripsCredentialsOnCrossOriginRedirect() = runBlocking {
         val requests = mutableListOf<Request>()
         val transfer = transfer { request ->
             requests += request
@@ -35,7 +35,38 @@ class DownloadTransferTest {
         assertEquals(2, requests.size)
         assertEquals("test", requests.first().header("Authorization"))
         assertNull(requests.last().header("Authorization"))
-        assertNull(requests.last().header("User-Agent"))
+        assertNull(requests.last().header("Cookie"))
+        assertEquals("plugin", requests.last().header("User-Agent"))
+        assertEquals("https://source.example/", requests.last().header("Referer"))
+    }
+
+    @Test fun keepsPluginCredentialsOnSameOriginRedirect() = runBlocking {
+        val requests = mutableListOf<Request>()
+        val transfer = transfer { request ->
+            requests += request
+            if (request.url.encodedPath == "/song") response(request, 302, location = "/audio")
+            else response(request, 200, body = "audio")
+        }
+        assertTrue(transfer.fetch(source(), files.newFile()))
+        assertEquals(2, requests.size)
+        assertEquals("test", requests.last().header("Authorization"))
+        assertEquals("session=test", requests.last().header("Cookie"))
+    }
+
+    @Test fun onlyGetMediaSourceAudioCanFollowCleartextCdnRedirect() = runBlocking {
+        val urls = mutableListOf<String>()
+        val transfer = transfer { request ->
+            urls += request.url.toString()
+            if (request.url.isHttps) response(request, 302, location = "http://m1.music.126.net/song")
+            else response(request, 200, body = "audio")
+        }
+        assertFalse(transfer.fetch(source().copy(fromGetMediaSource = false), files.newFile()))
+        assertEquals(listOf("https://source.example/song"), urls)
+        urls.clear()
+        assertTrue(transfer.fetch(source(), files.newFile()))
+        assertEquals(listOf("https://source.example/song", "http://m1.music.126.net/song"), urls)
+        assertTrue(transfer.fetch(source().copy(url = "http://m1.music.126.net/song"), files.newFile()))
+        assertFalse(transfer.fetch(source().copy(url = "http://localhost/song"), files.newFile()))
     }
 
     @Test fun rejectsLocalRedirectBeforeConnecting() = runBlocking {
@@ -78,7 +109,16 @@ class DownloadTransferTest {
     }
 
     private fun source() = PluginMediaSource(
-        "https://source.example/song", mapOf("Authorization" to "test", "Range" to "bytes=0-"), "plugin", null
+        "https://source.example/song",
+        mapOf(
+            "Authorization" to "test",
+            "Cookie" to "session=test",
+            "Range" to "bytes=0-",
+            "Referer" to "https://source.example/"
+        ),
+        "plugin",
+        null,
+        fromGetMediaSource = true
     )
 
     private fun transfer(reply: (Request) -> Response) = DownloadTransfer(
