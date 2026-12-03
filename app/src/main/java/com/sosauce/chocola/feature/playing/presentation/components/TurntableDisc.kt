@@ -8,6 +8,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -65,6 +66,18 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** Cover swap while skipping (design value: 120ms). */
 internal const val TURNTABLE_COVER_SWAP_MS = 120
 
+private const val PORTRAIT_REVOLUTION_MS = 6000
+private const val PORTRAIT_START_RAMP_MS = 150
+private const val PORTRAIT_FIRST_REVOLUTION_MS = PORTRAIT_REVOLUTION_MS + PORTRAIT_START_RAMP_MS / 2
+
+private val portraitStartEasing = Easing { fraction ->
+    val time = fraction * PORTRAIT_FIRST_REVOLUTION_MS
+    val ramp = PORTRAIT_START_RAMP_MS.toFloat()
+    // Integrate a linear speed ramp, then continue at the full 60 degrees per second.
+    val distance = if (time < ramp) time * time / (2f * ramp) else time - ramp / 2f
+    distance / PORTRAIT_REVOLUTION_MS
+}
+
 @Composable
 internal fun TurntableDisc(
     musicState: MusicState,
@@ -91,14 +104,20 @@ internal fun TurntableDisc(
     val motionPaused = LocalTurntableMotionPaused.current
     // Respect the system animation setting.
     val animationsDisabled = com.sosauce.chocola.feature.playing.presentation.expand.systemAnimationsDisabled()
-    LaunchedEffect(musicState.isPlaying, lifecycle, motionPaused, animationsDisabled) {
+    LaunchedEffect(musicState.isPlaying, lifecycle, motionPaused, animationsDisabled, portrait) {
         // Stop producing frames when the host lifecycle leaves the foreground.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             if (musicState.isPlaying && !motionPaused && !animationsDisabled) {
+                if (portrait) {
+                    val start = rotation.value % 360f
+                    rotation.snapTo(start)
+                    rotation.animateTo(start + 360f, tween(PORTRAIT_FIRST_REVOLUTION_MS, easing = portraitStartEasing))
+                }
                 while (true) {
                     val start = rotation.value % 360f
                     rotation.snapTo(start)
-                    rotation.animateTo(start + 360f, tween(20000, easing = LinearEasing))
+                    val duration = if (portrait) PORTRAIT_REVOLUTION_MS else 20000
+                    rotation.animateTo(start + 360f, tween(duration, easing = LinearEasing))
                 }
             }
         }
@@ -175,14 +194,8 @@ internal fun TurntableDisc(
             ArtworkShape.toShape(artworkShape)
         }
     }
-    val vinylLayer = remember(reflected, portrait) {
-        if (portrait) Modifier.pressedVinyl(reflected) else Modifier
-    }
-    val rotatingTexture = remember(accent, portrait) {
-        if (portrait) Modifier.pressedVinylGrain() else Modifier.legacyVinyl(accent)
-    }
-    val glintLayer = remember(portrait, reflected, shared) {
-        if (portrait) Modifier.pressedVinylGlints(reflected) { shared.glintSeconds.floatValue } else Modifier
+    val legacyTexture = remember(accent, portrait) {
+        if (portrait) Modifier else Modifier.legacyVinyl(accent)
     }
     val haloLayer = remember(surface, accent) { Modifier.turntableHalo(surface, accent) }
     val sheenLayer = remember(surface, accent) {
@@ -193,6 +206,20 @@ internal fun TurntableDisc(
         Modifier.portraitTonearm(reflected) { armAngle.value + currentArmOffset() }
     }
     val record: @Composable (String?) -> Unit = { artUri ->
+        val tint = if (portrait) rememberPortraitRecordTint(artUri) else reflected
+        val vinylLayer = remember(tint, portrait) {
+            if (portrait) Modifier.pressedVinyl(tint).pressedVinylGrain(tint) else Modifier
+        }
+        val glintLayer = remember(portrait, tint, shared, animationsDisabled) {
+            if (portrait && !animationsDisabled) {
+                Modifier.pressedVinylGlints(tint) { shared.glintSeconds.floatValue }
+            } else {
+                Modifier
+            }
+        }
+        val discRotation = Modifier.graphicsLayer {
+            rotationZ = rotationDegrees?.invoke(rotation.value) ?: rotation.value
+        }
         Box(Modifier.fillMaxSize().graphicsLayer {
             alpha = recordAlpha()
             compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -204,13 +231,15 @@ internal fun TurntableDisc(
                         .fillMaxSize(discFraction)
                         .align(Alignment.CenterStart)
                         .then(vinylLayer)
-                        .graphicsLayer { rotationZ = rotationDegrees?.invoke(rotation.value) ?: rotation.value }
-                        .then(rotatingTexture),
+                        .then(if (portrait) Modifier else discRotation)
+                        .then(legacyTexture),
                 contentAlignment = Alignment.Center,
             ) {
                 if (portrait) Box(Modifier.matchParentSize().graphicsLayer().then(glintLayer))
                 if (drawLabel) Box(
-                    modifier = Modifier.fillMaxSize(labelFraction).clip(labelShape)
+                    modifier = Modifier.fillMaxSize(labelFraction)
+                        .then(if (portrait) discRotation else Modifier)
+                        .clip(labelShape)
                         .background(if (portrait) portraitLabelColor else turntableLabelWhite),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -256,6 +285,9 @@ internal fun TurntableDisc(
                 musicState.loadedMedias.indexOfFirst { it.mediaId == track.mediaId }
                     .takeIf { it >= 0 } ?: musicState.mediaIndex
             }
+            // Prime the most likely incoming tints before the record begins sliding.
+            rememberPortraitRecordTint(musicState.loadedMedias.getOrNull(trackIndex - 1)?.artUri)
+            rememberPortraitRecordTint(musicState.loadedMedias.getOrNull(trackIndex + 1)?.artUri)
             AnimatedContent(
                 targetState = trackIndex to track,
                 contentKey = { it.second.mediaId },

@@ -2,6 +2,8 @@
 
 package com.sosauce.chocola.feature.playing.presentation.components
 
+import android.content.Context
+import android.util.LruCache
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -94,19 +96,7 @@ internal fun rememberPlayerArtworkSeed(artworkUri: String?): Color? {
         // further skip cancels this effect before any decode or color pick.
         // The very first pick (no seed yet) runs at once.
         if (seed != null) delay(TurntableNeedle.SKIP_SETTLE_MS)
-        val request =
-            ImageRequest
-                .Builder(context)
-                .data(artworkUri)
-                .size(128)
-                .allowHardware(false)
-                .build()
-        val bitmap: ImageBitmap? =
-            context.imageLoader
-                .execute(request)
-                .image
-                ?.toBitmap()
-                ?.asImageBitmap()
+        val bitmap = loadPlayerArtwork(context, artworkUri)
         if (bitmap == null) {
             seed = null
         } else {
@@ -115,6 +105,46 @@ internal fun rememberPlayerArtworkSeed(artworkUri: String?): Color? {
         }
     }
     return seed
+}
+
+private suspend fun loadPlayerArtwork(context: Context, artworkUri: String): ImageBitmap? {
+    val request =
+        ImageRequest
+            .Builder(context)
+            .data(artworkUri)
+            .size(128)
+            .allowHardware(false)
+            .build()
+    return context.imageLoader
+        .execute(request)
+        .image
+        ?.toBitmap()
+        ?.asImageBitmap()
+}
+
+// Each sliding record retains the tint of its own artwork.
+private val portraitRecordTints = LruCache<String, Color>(24)
+
+@Composable
+internal fun rememberPortraitRecordTint(artworkUri: String?): Color {
+    val context = LocalContext.current
+    val palette = rememberDominantColorState()
+    var tint by remember(artworkUri) {
+        mutableStateOf(artworkUri?.let(portraitRecordTints::get) ?: portraitVinylTint(null))
+    }
+    LaunchedEffect(artworkUri) {
+        if (artworkUri == null) return@LaunchedEffect
+        val cached = portraitRecordTints.get(artworkUri)
+        if (cached != null) {
+            tint = cached
+        } else {
+            val bitmap = loadPlayerArtwork(context, artworkUri) ?: return@LaunchedEffect
+            palette.updateFrom(bitmap)
+            tint = portraitVinylTint(palette.color)
+            portraitRecordTints.put(artworkUri, tint)
+        }
+    }
+    return tint
 }
 
 /** Color change for the track the user stopped on (design value: 300ms). */

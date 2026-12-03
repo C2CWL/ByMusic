@@ -4,17 +4,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.feature.playing.presentation.VinylLayout
+import kotlin.math.cos
+import kotlin.math.sin
 
-/** Fixed lighting over charcoal vinyl; only the artwork and surface grain rotate. */
+/** Fixed lighting over the tinted pressing. */
 internal fun Modifier.pressedVinyl(
     accent: Color,
     haloAlpha: () -> Float = { 1f },
@@ -23,84 +28,64 @@ internal fun Modifier.pressedVinyl(
         val radius = size.minDimension / 2f
         val middle = Offset(size.width / 2f, size.height / 2f)
         val label = VinylLayout.PORTRAIT_COVER_FRACTION
-        val edge = Color(0xFF0A0D12)
-        val body =
-            Brush.radialGradient(
-                0f to portraitLabelColor,
-                label to portraitLabelColor,
-                label + .012f to edge,
-                label + .048f to Color(0xFF1B212B),
-                .77f to Color(0xFF171C25),
-                .92f to Color(0xFF121720),
-                1f to edge,
-                center = middle,
-                radius = radius,
-            )
-        val playingSurface =
-            Path().apply {
-                fillType = PathFillType.EvenOdd
-                addOval(Rect(center = middle, radius = radius * .989f))
-                addOval(Rect(center = middle, radius = radius * label))
-            }
-        val key =
-            Brush.radialGradient(
-                0f to accent.copy(alpha = .64f),
-                .40f to accent.copy(alpha = .40f),
-                .75f to accent.copy(alpha = .11f),
-                1f to accent.copy(alpha = 0f),
-                center = middle + Offset(-.19f, -.56f) * radius,
-                radius = radius * 1.19f,
-            )
-        val fillColor = lerp(accent, Color(0xFFA3B1C5), .70f)
-        val fill =
-            Brush.radialGradient(
-                0f to fillColor.copy(alpha = .28f),
-                .42f to fillColor.copy(alpha = .16f),
-                1f to fillColor.copy(alpha = 0f),
-                center = middle + Offset(.75f, .14f) * radius,
-                radius = radius * .69f,
-            )
-        val rimFalloff =
-            Brush.radialGradient(
-                0f to edge.copy(alpha = 0f),
-                .79f to edge.copy(alpha = 0f),
-                .94f to edge.copy(alpha = .28f),
-                1f to edge.copy(alpha = .88f),
-                center = middle,
-                radius = radius,
-            )
-        val haloRadius = radius * 1.10f
-        val halo =
-            Brush.radialGradient(
-                0f to accent.copy(alpha = 0f),
-                .89f to accent.copy(alpha = 0f),
-                .91f to accent.copy(alpha = .095f),
-                1f to accent.copy(alpha = 0f),
-                center = middle,
-                radius = haloRadius,
-            )
-        val grooveColor = Color(0xFFB7C6D9)
-        val grooveLight =
-            Brush.sweepGradient(
-                0f to grooveColor.copy(alpha = .80f),
-                .17f to grooveColor.copy(alpha = .43f),
-                .44f to grooveColor.copy(alpha = .24f),
-                .72f to grooveColor,
-                .90f to grooveColor.copy(alpha = .65f),
-                1f to grooveColor.copy(alpha = .80f),
-                center = middle,
-            )
-        val fine = Stroke(.31.dp.toPx())
-        val seam = Stroke(.62.dp.toPx())
+        val rim = lerp(Color.Black, accent, .30f)
+        val body = Brush.radialGradient(
+            0f to portraitLabelColor,
+            label to portraitLabelColor,
+            (label + .005f) to accent,
+            .68f to lerp(Color.Black, accent, .94f),
+            .83f to lerp(Color.Black, accent, .78f),
+            .94f to lerp(Color.Black, accent, .48f),
+            .98f to rim,
+            1f to lerp(Color.Black, rim, .42f),
+            center = middle,
+            radius = radius,
+        )
+        val surface = vinylRing(middle, radius)
+        val dark = lerp(Color.Black, accent, .12f)
+        val shade = Brush.sweepGradient(
+            *vinylLobeStops(.62f, 0f).map { (position, opacity) ->
+                position to dark.copy(alpha = opacity)
+            }.toTypedArray(),
+            center = middle,
+        )
+        val grooveColor = lerp(accent, Color.White, .70f)
+        val grooveLight = Brush.sweepGradient(
+            *vinylLobeStops(.38f, 1f).map { (position, opacity) ->
+                position to grooveColor.copy(alpha = opacity)
+            }.toTypedArray(),
+            center = middle,
+        )
+        val haloRadius = radius * 1.065f
+        val halo = Brush.radialGradient(
+            0f to Color.Transparent,
+            .92f to accent.copy(alpha = 0f),
+            .94f to accent.copy(alpha = .21f),
+            .97f to accent.copy(alpha = .075f),
+            1f to accent.copy(alpha = 0f),
+            center = middle,
+            radius = haloRadius,
+        )
+        val shadowCenter = middle + Offset(0f, radius * .03f)
+        val shadowRadius = radius * 1.06f
+        val shadow = Brush.radialGradient(
+            .93f to Color.Black.copy(alpha = .35f),
+            1f to Color.Transparent,
+            center = shadowCenter,
+            radius = shadowRadius,
+        )
+        val fine = Stroke(.4.dp.toPx())
+        val seam = Stroke(.6.dp.toPx())
+        val grooves = PressedVinylTexture.grooves
         onDrawBehind {
             val haloOpacity = haloAlpha()
-            if (haloOpacity > 0f) drawCircle(halo, haloRadius, alpha = haloOpacity)
+            drawCircle(shadow, shadowRadius, shadowCenter, alpha = haloOpacity)
+            drawCircle(halo, haloRadius, alpha = haloOpacity)
             drawCircle(body, radius)
-            clipPath(playingSurface) {
-                drawCircle(key, radius)
-                drawCircle(fill, radius)
-                drawCircle(rimFalloff, radius)
-                for (groove in PressedVinylTexture.grooves) {
+            clipPath(surface) {
+                drawCircle(shade, radius)
+                for (index in grooves.indices) {
+                    val groove = grooves[index]
                     drawCircle(
                         grooveLight,
                         radius * groove.radius,
@@ -112,44 +97,112 @@ internal fun Modifier.pressedVinyl(
         }
     }
 
-/** Tiny matte flecks pressed into the disc, not a separate moving star field. */
-internal fun Modifier.pressedVinylGrain(): Modifier =
+/** Tiny matte flecks embedded in the pressing. */
+internal fun Modifier.pressedVinylGrain(accent: Color = portraitVinylTint(null)): Modifier =
     drawWithCache {
         val radius = size.minDimension / 2f
-        val grain = Color(0xFFC6D3E3)
+        val grain = lerp(accent, Color.White, .58f)
+        val specks = PressedVinylTexture.grain
         onDrawBehind {
-            val middle = center
-            for (speck in PressedVinylTexture.grain) {
+            for (index in specks.indices) {
+                val speck = specks[index]
                 drawCircle(
                     grain,
                     radius = radius * speck.size,
-                    center = middle + Offset(speck.x, speck.y) * radius,
+                    center = center + Offset(speck.x, speck.y) * radius,
                     alpha = speck.alpha,
                 )
             }
         }
     }
 
-/** Pinpoint reflections on the rotating groove layer. No independent orbit. */
+/** Screen-space reflections driven by the shared clock, including during playback pauses. */
 internal fun Modifier.pressedVinylGlints(
     accent: Color,
     elapsedSeconds: () -> Float,
-): Modifier =
-    drawWithCache {
+): Modifier {
+    val lights = PressedVinylLights()
+    return drawWithCache {
         val radius = size.minDimension / 2f
-        val light = lerp(accent, Color(0xFFE3EBF4), .78f)
+        val radiusDp = radius / density
         val middle = Offset(size.width / 2f, size.height / 2f)
-        val centers = PressedVinylTexture.glints.map { middle + Offset(it.x, it.y) * radius }
+        val surface = vinylRing(middle, radius)
+        val light = lerp(accent, Color.White, .78f)
+        val sweep = Brush.sweepGradient(
+            0f to light.copy(alpha = 0f),
+            .0625f to light.copy(alpha = .11f),
+            .125f to light.copy(alpha = 0f),
+            1f to light.copy(alpha = 0f),
+            center = middle,
+        )
+        val tail = Stroke(.65.dp.toPx(), cap = StrokeCap.Round)
+        val headRadius = .43.dp.toPx()
+        val radiansPerDegree = (kotlin.math.PI / 180).toFloat()
+        val tailSegments = 8
         onDrawBehind {
             val elapsed = elapsedSeconds()
-            PressedVinylTexture.glints.forEachIndexed { index, glint ->
-                val strength = glint.intensity(elapsed)
-                val point = centers[index]
-                val dot = radius * glint.size
-                drawCircle(light, dot, point, alpha = strength)
-                if (strength > .26f) {
-                    drawCircle(light, dot * 2.15f, point, alpha = (strength - .26f) * .26f)
+            lights.update(elapsed, radiusDp)
+            clipPath(surface) {
+                val strength = .8f - .2f * cos(elapsed * (60f * radiansPerDegree))
+                rotate((elapsed * 32f) % 360f, pivot = middle) {
+                    drawCircle(sweep, radius, alpha = strength)
                 }
+            }
+            for (comet in lights.comets) {
+                val strength = comet.alpha
+                val track = radius * comet.radius
+                val topLeft = middle - Offset(track, track)
+                val bounds = Size(track * 2f, track * 2f)
+                val segment = comet.tail / tailSegments
+                for (index in 0 until tailSegments) {
+                    val fraction = (index + 1f) / tailSegments
+                    drawArc(
+                        color = light,
+                        startAngle = comet.angle - comet.tail + segment * index,
+                        sweepAngle = segment,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = bounds,
+                        alpha = strength * fraction * fraction * .42f,
+                        style = tail,
+                    )
+                }
+                val angle = comet.angle * radiansPerDegree
+                val head = middle + Offset(cos(angle), sin(angle)) * track
+                drawCircle(light, headRadius * 2f, head, alpha = strength * .18f)
+                drawCircle(light, headRadius, head, alpha = strength)
+            }
+            for (dust in lights.dust) {
+                val opacity = dust.alpha
+                val point = middle + Offset(dust.x, dust.y) * radius
+                val dot = dust.size * density
+                if (opacity > .45f) drawCircle(light, dot * 1.9f, point, alpha = opacity * .16f)
+                drawCircle(light, dot, point, alpha = opacity)
             }
         }
     }
+}
+
+private fun vinylRing(middle: Offset, radius: Float): Path =
+    Path().apply {
+        fillType = PathFillType.EvenOdd
+        addOval(Rect(center = middle, radius = radius))
+        addOval(Rect(center = middle, radius = radius * VinylLayout.PORTRAIT_COVER_FRACTION))
+    }
+
+private fun vinylLobeStops(dark: Float, bright: Float): List<Pair<Float, Float>> {
+    val fill = (TurntableSheen.FILL_LOBE_DEGREES + 23f) / 360f
+    val key = (TurntableSheen.KEY_LOBE_DEGREES + 23f) / 360f
+    val shoulder = (dark + bright) / 2f
+    return listOf(
+        0f to dark,
+        fill - .12f to shoulder,
+        fill to bright,
+        fill + .12f to shoulder,
+        .5f to dark,
+        key - .12f to shoulder,
+        key to bright,
+        key + .12f to shoulder,
+        1f to dark,
+    )
+}
