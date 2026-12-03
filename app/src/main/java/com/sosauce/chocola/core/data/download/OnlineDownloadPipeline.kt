@@ -11,8 +11,10 @@ import android.util.Log
 import com.kyant.taglib.Picture
 import com.kyant.taglib.TagLib
 import com.sosauce.chocola.core.data.diagnostics.DiagLogger
+import com.sosauce.chocola.core.data.plugin.PluginErrorType
 import com.sosauce.chocola.core.data.plugin.PluginException
 import com.sosauce.chocola.core.data.plugin.PluginMusicService
+import com.sosauce.chocola.core.data.plugin.PluginNetwork
 import com.sosauce.chocola.core.domain.online.OnlineMediaId
 import com.sosauce.chocola.core.domain.online.QualityRequest
 import com.sosauce.chocola.core.domain.online.QualityTier
@@ -20,12 +22,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
+import java.util.concurrent.TimeUnit
 
 internal sealed interface OnlineDownloadResult {
     data class Saved(val uri: Uri, val quality: QualityTier, val downgraded: Boolean) : OnlineDownloadResult
@@ -44,8 +47,14 @@ internal data class OnlineDownloadMetadata(
 internal class OnlineDownloadPipeline(
     private val context: Context,
     private val music: PluginMusicService,
-    private val transfer: DownloadTransfer
+    private val transfer: DownloadTransfer,
+    client: OkHttpClient
 ) {
+    private val artworkClient = client.newBuilder()
+        .connectTimeout(ART_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .readTimeout(ART_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .build()
+
     suspend fun download(
         id: OnlineMediaId,
         metadata: OnlineDownloadMetadata,
@@ -60,9 +69,11 @@ internal class OnlineDownloadPipeline(
         try {
             val result = validateDownload(quality, expectedDurationMs) { key ->
                 val source = try {
-                    music.mediaSource(id, key, SOURCE_TIMEOUT_MS)
-                } catch (_: PluginException) {
-                    null
+                    music.mediaSource(id, key)
+                } catch (e: PluginException) {
+                    val reason = if (e.type == PluginErrorType.TIMEOUT) "timeout" else "plugin_exception"
+                    DiagLogger.w(TAG, "tier=$key stage=resolve $reason type=${e.type}")
+                    return@validateDownload DownloadAttempt.Failed(DownloadRejection.UNAVAILABLE)
                 }
                 if (source == null) {
                     DiagLogger.w(TAG, "tier=$key stage=resolve no_source")
@@ -178,13 +189,12 @@ internal class OnlineDownloadPipeline(
         return try {
             when {
                 artUri.startsWith("http://", ignoreCase = true) || artUri.startsWith("https://", ignoreCase = true) -> {
-                    val connection = URL(artUri).openConnection() as HttpURLConnection
-                    connection.connectTimeout = SOURCE_TIMEOUT_MS.toInt()
-                    connection.readTimeout = SOURCE_TIMEOUT_MS.toInt()
-                    connection.inputStream.use { stream ->
-                        val mime = connection.contentType?.substringBefore(';')?.trim().orEmpty()
-                            .ifBlank { "image/jpeg" }
-                        stream.readLimited(MAX_ART_BYTES) to mime
+                    val url = PluginNetwork.parseUrl(artUri) ?: return null
+                    artworkClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                        if (!response.isSuccessful) return null
+                        val body = response.body ?: return null
+                        val mime = body.contentType()?.toString()?.substringBefore(';') ?: "image/jpeg"
+                        body.byteStream().readLimited(MAX_ART_BYTES) to mime
                     }
                 }
                 else -> {
@@ -195,7 +205,7 @@ internal class OnlineDownloadPipeline(
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "read artwork failed: ${e.message}")
+            Log.w(TAG, "read artwork failed: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -215,7 +225,7 @@ internal class OnlineDownloadPipeline(
 
     private companion object {
         const val TAG = "OnlineDownload"
-        const val SOURCE_TIMEOUT_MS = 8_000L
+        const val ART_TIMEOUT_MS = 8_000L
         const val MAX_ART_BYTES = 2_000_000
     }
 }

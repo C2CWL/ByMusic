@@ -8,14 +8,14 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 
 /**
- * Creates the real DataSource only when it is first opened.
+ * Creates the real DataSource on open, based on the current request.
  *
  * DefaultDataSource builds its "remote" source eagerly for every item, including local
  * files. Wrapping the network + cache stack in this class means local playback never
  * creates the OkHttp client or opens the playback cache.
  */
 @OptIn(UnstableApi::class)
-class LazyDataSource(private val create: () -> DataSource) : DataSource {
+class LazyDataSource(private val create: (DataSpec) -> DataSource) : DataSource {
 
     private var delegate: DataSource? = null
     private val listeners = ArrayList<TransferListener>()
@@ -26,7 +26,7 @@ class LazyDataSource(private val create: () -> DataSource) : DataSource {
     }
 
     override fun open(dataSpec: DataSpec): Long {
-        val source = delegate ?: create().also { created ->
+        val source = delegate ?: create(dataSpec).also { created ->
             listeners.forEach(created::addTransferListener)
             delegate = created
         }
@@ -42,6 +42,9 @@ class LazyDataSource(private val create: () -> DataSource) : DataSource {
         delegate?.responseHeaders ?: emptyMap()
 
     override fun close() {
-        delegate?.close()
+        val source = delegate
+        // A later open can carry a different media request policy.
+        delegate = null
+        source?.close()
     }
 }

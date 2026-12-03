@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.ResolvingDataSource
+import com.sosauce.chocola.core.data.plugin.PluginNetwork.MediaRequest
 import com.sosauce.chocola.core.domain.online.OnlineCacheKey
 import com.sosauce.chocola.core.domain.online.OnlineMediaResolver
 import com.sosauce.chocola.core.domain.online.OnlinePlaybackUri
@@ -45,7 +46,10 @@ class OnlineDataSourceResolver(
         return dataSpec.buildUpon()
             .setUri(resolved.url.toUri())
             .setKey(OnlineCacheKey.of(id, resolved.servedTier, resolved.url))
-            .setHttpRequestHeaders(dataSpec.httpRequestHeaders + resolved.requestHeaders())
+            .setCustomData(if (resolved.fromGetMediaSource) MediaRequest.SOURCE else MediaRequest.FALLBACK)
+            .setHttpRequestHeaders(dataSpec.httpRequestHeaders.filterKeys {
+                !it.equals("Cookie", ignoreCase = true) && !it.equals("Authorization", ignoreCase = true)
+            } + resolved.requestHeaders())
             .build()
     }
 
@@ -68,18 +72,18 @@ class OnlineDataSourceResolver(
         } catch (e: Exception) {
             throw OnlineMediaLoadException("Online resolve failed", e)
         }
-        if (!OnlineUrlPolicy.isAllowedMedia(resolved.url)) {
-            throw OnlineMediaLoadException("Online resolver returned a URL that is not public HTTPS")
+        if (!OnlineUrlPolicy.isAllowedMedia(resolved.url, resolved.fromGetMediaSource)) {
+            throw OnlineMediaLoadException("Online resolver returned a disallowed media URL")
         }
         return resolved
     }
 
     companion object {
         /**
-         * Whole resolve, all quality tiers included. Plugins get up to 8 s per MusicFree
-         * quality key (4 keys), so this is a little above 4 × 8 s.
+         * Whole resolve, all quality tiers included. Plugins get up to 12 s per MusicFree
+         * quality key (4 keys), so this is a little above 4 × 12 s.
          */
-        const val DEFAULT_TIMEOUT_MS = 35_000L
+        const val DEFAULT_TIMEOUT_MS = 50_000L
     }
 }
 

@@ -1,5 +1,6 @@
 package com.sosauce.chocola.core.data.online
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,10 +24,13 @@ class OnlineNetworkConfigTest {
     }
 
     @Test
-    fun cleartextIsOffAndUserCertificatesAreNotTrusted() {
+    fun cleartextIsLimitedToTheMediaCdnAndUserCertificatesAreNotTrusted() {
         val config = locate("src/main/res/xml/network_security_config.xml").readText()
-        assertTrue(config.contains("cleartextTrafficPermitted=\"false\""))
-        assertFalse(config.contains("cleartextTrafficPermitted=\"true\""))
+        assertTrue(config.contains("<base-config cleartextTrafficPermitted=\"false\">"))
+        assertEquals(1, Regex("<domain-config").findAll(config).count())
+        assertTrue(config.contains("<domain-config cleartextTrafficPermitted=\"true\">"))
+        assertEquals(1, Regex("<domain ").findAll(config).count())
+        assertTrue(config.contains("<domain includeSubdomains=\"true\">music.126.net</domain>"))
         assertTrue(config.contains("src=\"system\""))
         assertFalse(config.contains("src=\"user\""))
     }

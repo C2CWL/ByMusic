@@ -1,8 +1,14 @@
 package com.sosauce.chocola.core.data.plugin
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -43,10 +49,63 @@ class PluginHttpPolicyTest {
 
     @Test
     fun otherSchemesAndMethodsAreBlocked() {
+        assertNotNull(check("http://api.example.com/"))
         assertNotNull(check("file:///data/data/com.sosauce.chocola/files/x"))
         assertNotNull(check("content://media/external"))
         assertNotNull(check("ftp://example.com/"))
         assertNotNull(check("https://example.com/", method = "CONNECT"))
+    }
+
+    @Test
+    fun cleartextCdnIsReservedForGetMediaSourceAudio() {
+        val url = "http://m1.music.126.net/song"
+        assertNotNull(check(url))
+        assertNull(PluginNetwork.parseMediaUrl(url, fromGetMediaSource = false))
+        assertNotNull(PluginNetwork.parseMediaUrl(url, fromGetMediaSource = true))
+        for (host in listOf("m1.music.126.net.example", "p1.126.net", "music.163.com", "a.163cn.tv", "127.0.0.1")) {
+            assertNull(host, PluginNetwork.parseMediaUrl("http://$host/song", fromGetMediaSource = true))
+        }
+    }
+
+    @Test
+    fun pluginApiCannotFollowCleartextMediaRedirect() = runBlocking {
+        val requests = mutableListOf<Request>()
+        val base = PluginNetwork.client(OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            requests += request
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .message("redirect").code(302).header("Location", "http://m1.music.126.net/song")
+                .body("".toResponseBody()).build()
+        }.build())
+        val response = OkHttpPluginHttpClient(base).execute(PluginHttpRequest(url = "https://api.example/start"))
+        assertNotNull(response.error)
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun pluginApiDoesNotForwardMediaHeadersOnCrossOriginRedirect() = runBlocking {
+        val requests = mutableListOf<Request>()
+        val base = PluginNetwork.client(OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            requests += request
+            val redirect = request.url.host == "api.example"
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .message("test").code(if (redirect) 302 else 200)
+                .apply { if (redirect) header("Location", "https://other.example/api") }
+                .body("".toResponseBody()).build()
+        }.build())
+        val response = OkHttpPluginHttpClient(base).execute(
+            PluginHttpRequest(
+                url = "https://api.example/start",
+                headers = mapOf("User-Agent" to "plugin", "Referer" to "https://api.example/", "Cookie" to "a=b")
+            )
+        )
+        assertEquals(200, response.status)
+        assertEquals(2, requests.size)
+        assertEquals("plugin", requests.first().header("User-Agent"))
+        assertNull(requests.last().header("User-Agent"))
+        assertNull(requests.last().header("Referer"))
+        assertNull(requests.last().header("Cookie"))
     }
 
     @Test

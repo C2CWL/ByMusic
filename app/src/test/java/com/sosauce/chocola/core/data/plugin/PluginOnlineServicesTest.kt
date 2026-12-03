@@ -1,5 +1,6 @@
 package com.sosauce.chocola.core.data.plugin
 
+import com.sosauce.chocola.R
 import com.sosauce.chocola.core.data.plugin.PluginTestSupport.fictionalPlugin
 import com.sosauce.chocola.core.domain.online.OnlineMediaId
 import com.sosauce.chocola.core.domain.online.OnlineResolveException
@@ -9,6 +10,7 @@ import com.sosauce.chocola.core.domain.online.ResolveRequest
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -43,6 +45,16 @@ class PluginOnlineServicesTest {
 
     private suspend fun install(code: String) {
         manager.install(manager.inspect(code, PluginSourceKind.LOCAL_FILE))
+    }
+
+    private fun resolver() = PluginOnlineMediaResolver(service) { resource ->
+        when (resource) {
+            R.string.online_resolve_plugin_unavailable -> "当前音源插件不可用"
+            R.string.online_resolve_timeout -> "音源插件获取播放地址超时"
+            R.string.online_resolve_plugin_error -> "音源插件获取播放地址时出错"
+            R.string.online_resolve_invalid_url -> "音源插件没有提供有效的公网音频链接"
+            else -> error("Unexpected string resource: $resource")
+        }
     }
 
     @Test
@@ -89,7 +101,7 @@ class PluginOnlineServicesTest {
         assertEquals(id.encode(), result.tracks.single().mediaId)
         assertEquals(
             "https://cdn.example.com/song.mp3",
-            service.mediaSource(id, "standard", timeoutMillis = 2_000)?.url
+            service.mediaSource(id, "standard")?.url
         )
     }
 
@@ -97,7 +109,7 @@ class PluginOnlineServicesTest {
     fun mediaSourceStartsAtTopAndStepsDownOneTierAtATime() = runBlocking {
         install(fictionalPlugin)
         service.searchMusic("虚构音源", "周", 1)
-        val resolver = PluginOnlineMediaResolver(service)
+        val resolver = resolver()
         val media = resolver.resolve(
             ResolveRequest(OnlineMediaId("虚构音源", "1"), QualityRequest.autoFromTop())
         )
@@ -109,7 +121,7 @@ class PluginOnlineServicesTest {
             listOf(QualityTier.HIRES, QualityTier.LOSSLESS, QualityTier.LOSSY_320),
             media.attempts.map { it.tier }
         )
-        assertTrue(media.attempts[0].error!!.contains("super"))
+        assertEquals("音源插件获取播放地址时出错", media.attempts[0].error)
         assertNull(media.attempts.last().error)
     }
 
@@ -121,17 +133,19 @@ class PluginOnlineServicesTest {
               platform: '总失败',
               async getMediaSource(item, quality) {
                 console.log('ask ' + quality);
-                throw new Error('不行');
+                throw new Error('https://example.com/?token=' + quality);
               }
             };
             """.trimIndent()
         )
-        val resolver = PluginOnlineMediaResolver(service)
+        val resolver = resolver()
         try {
             resolver.resolve(ResolveRequest(OnlineMediaId("总失败", "x"), QualityRequest.autoFromTop()))
             fail("expected failure")
         } catch (e: OnlineResolveException) {
-            assertTrue(e.message, e.message!!.contains("不行"))
+            assertEquals("音源插件获取播放地址时出错", e.message)
+            assertNull(e.cause)
+            assertFalse(e.message!!.contains("token"))
         }
         assertEquals(listOf("ask super", "ask high", "ask standard", "ask low"), logs.lines.filter { it.startsWith("ask") })
     }
@@ -147,7 +161,7 @@ class PluginOnlineServicesTest {
             """.trimIndent()
         )
         service.searchMusic("直链", "q", 1)
-        val media = PluginOnlineMediaResolver(service).resolve(
+        val media = resolver().resolve(
             ResolveRequest(OnlineMediaId("直链", "a"), QualityRequest.autoFromTop())
         )
         assertEquals("https://cdn.example.com/a.mp3", media.url)
@@ -167,8 +181,8 @@ class PluginOnlineServicesTest {
         )
         service.searchMusic("quality-direct", "q", 1)
         val id = OnlineMediaId("quality-direct", "a")
-        assertEquals("https://cdn.example.com/a.flac", service.mediaSource(id, "high", 8_000)?.url)
-        assertEquals("https://cdn.example.com/a.mp3", service.mediaSource(id, "low", 8_000)?.url)
+        assertEquals("https://cdn.example.com/a.flac", service.mediaSource(id, "high")?.url)
+        assertEquals("https://cdn.example.com/a.mp3", service.mediaSource(id, "low")?.url)
     }
 
     @Test
@@ -190,11 +204,12 @@ class PluginOnlineServicesTest {
         service.searchMusic("quality-fallback", "q", 1)
         val id = OnlineMediaId("quality-fallback", "a")
         // An omitted result falls back to that quality, then to the item's own url.
-        assertEquals("https://cdn.example.com/a.mp3", service.mediaSource(id, "low", 8_000)?.url)
-        assertEquals("https://cdn.example.com/generic.mp3", service.mediaSource(id, "standard", 8_000)?.url)
-        val media = PluginOnlineMediaResolver(service).resolve(ResolveRequest(id, QualityRequest.autoFromTop()))
+        assertEquals("https://cdn.example.com/a.mp3", service.mediaSource(id, "low")?.url)
+        assertEquals("https://cdn.example.com/generic.mp3", service.mediaSource(id, "standard")?.url)
+        val media = resolver().resolve(ResolveRequest(id, QualityRequest.autoFromTop()))
         assertEquals("https://cdn.example.com/a.flac", media.url)
-        assertTrue(media.attempts.first().error.orEmpty().contains("HTTPS"))
+        assertEquals("音源插件没有提供有效的公网音频链接", media.attempts.first().error)
+        assertFalse(media.fromGetMediaSource)
     }
 
     @Test
@@ -214,7 +229,7 @@ class PluginOnlineServicesTest {
         )
         service.searchMusic("auth-source", "q", 1)
         val id = OnlineMediaId("auth-source", "a")
-        val media = PluginOnlineMediaResolver(service).resolve(ResolveRequest(id, QualityRequest.autoFromTop()))
+        val media = resolver().resolve(ResolveRequest(id, QualityRequest.autoFromTop()))
         assertEquals("url", "https://cdn.example.com/a.mp3?sig=1", media.url)
         assertEquals(
             "auth",
@@ -223,6 +238,27 @@ class PluginOnlineServicesTest {
         )
         assertEquals(QualityTier.HIRES, media.attempts.single().tier)
         assertNull(media.attempts.single().error)
+    }
+
+    @Test
+    fun onlyGetMediaSourceCanSupplyCleartextCdnAudio() = runBlocking {
+        install(
+            """
+            module.exports = {
+              platform: 'cleartext-media',
+              search() { return { data: [{ id: 'a', title: 'T', url: 'http://m1.music.126.net/item.mp3' }] }; },
+              getMediaSource(item, quality) {
+                if (quality === 'high') return { url: 'http://m1.music.126.net/source.mp3' };
+              }
+            };
+            """.trimIndent()
+        )
+        service.searchMusic("cleartext-media", "q", 1)
+        val id = OnlineMediaId("cleartext-media", "a")
+        assertNull(service.mediaSource(id, "super"))
+        val media = resolver().resolve(ResolveRequest(id, QualityRequest.autoFromTop()))
+        assertEquals("http://m1.music.126.net/source.mp3", media.url)
+        assertTrue(media.fromGetMediaSource)
     }
 
     @Test
@@ -236,7 +272,7 @@ class PluginOnlineServicesTest {
             """.trimIndent()
         )
         try {
-            PluginOnlineMediaResolver(service).resolve(
+            resolver().resolve(
                 ResolveRequest(OnlineMediaId("坏链接", "x"), QualityRequest.autoFromTop())
             )
             fail("file: must be refused")
@@ -249,7 +285,7 @@ class PluginOnlineServicesTest {
     fun disabledOrMissingPluginFailsFast() = runBlocking {
         install(fictionalPlugin)
         manager.setEnabled("虚构音源", false)
-        val resolver = PluginOnlineMediaResolver(service)
+        val resolver = resolver()
         for (id in listOf("虚构音源", "不存在")) {
             try {
                 resolver.resolve(ResolveRequest(OnlineMediaId(id, "1"), QualityRequest.autoFromTop()))
