@@ -2,7 +2,7 @@ package com.sosauce.chocola.feature.lyrics.presentation
 
 /**
  * Visual levels for the lyrics list (lyrics page v2). Calm by design: the current
- * line is larger and bright, other lines fade and soften with distance, and every
+ * line is larger and bright, other lines fade with distance, and every
  * change is an eased transition without overshoot. No floating, glowing or bouncing.
  *
  * Lines drawn over the artwork or vinyl ("on artwork") keep close to the previous
@@ -20,7 +20,8 @@ object LyricsLineStyle {
 
     /** Translation / romanization lines, relative to the user's font size. */
     const val ExtraSizeFactor = 0.62f
-    const val ExtraAlpha = 0.7f
+    const val CurrentExtraAlpha = 0.7f
+    const val ExtraAlpha = 0.85f
 
     /** Soft edge of the word fill. */
     const val FillEdgeDp = 14
@@ -47,22 +48,22 @@ object LyricsLineStyle {
         } else {
             when (distance) {
                 0 -> 1f
-                1 -> 0.55f
-                2 -> 0.32f
-                else -> 0.2f
+                1 -> 0.8f
+                2 -> 0.7f
+                else -> 0.6f
             }
         }
-        return if (passed && distance > 0) base * 0.85f else base
+        return if (passed && distance > 0) base * 0.95f else base
     }
 
-    /** Blur radius in dp; 0 for the current line and for lyrics drawn over artwork. */
+    /** Blur radius in dp. */
     fun blurFor(distance: Int, onArtwork: Boolean): Float {
         if (onArtwork) return 0f
         return when (distance) {
             0 -> 0f
-            1 -> 0.6f
-            2 -> 1.4f
-            else -> 2f
+            1 -> 0f
+            2 -> 0f
+            else -> 0f
         }
     }
 }
