@@ -28,6 +28,25 @@ class PortraitVinylColorsTest {
     }
 
     @Test
+    fun recordTintPreservesHueAndRaisesSaturationForChromaticArtwork() {
+        for (hue in 0 until 360 step 15) {
+            val seed = Color.hsv(hue.toFloat(), .30f, .72f)
+            val expected = Color.hsv(hue.toFloat(), .55f, .80f)
+            val actual = portraitVinylTint(seed)
+            assertEquals(expected.red, actual.red, .01f)
+            assertEquals(expected.green, actual.green, .01f)
+            assertEquals(expected.blue, actual.blue, .01f)
+        }
+        assertEquals(Color.hsv(0f, .92f, .80f), portraitVinylTint(Color.Red))
+    }
+
+    @Test
+    fun recordTintUsesNeutralFallbacksForGrayAndMissingArtwork() {
+        assertEquals(portraitVinylAccent(null), portraitVinylTint(null))
+        assertEquals(Color.hsv(35f, .12f, .78f), portraitVinylTint(Color.Gray))
+    }
+
+    @Test
     fun darkPlayGlyphHasAtLeastThreeToOneContrastAcrossCoverHues() {
         val glyphLuminance = Color(0xFF151515).luminance()
         for (hue in 0 until 360 step 5) {

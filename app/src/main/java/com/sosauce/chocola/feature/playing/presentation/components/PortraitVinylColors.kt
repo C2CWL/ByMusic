@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.lerp
 
 internal val portraitLabelColor = Color(0xFF1D2025)
@@ -71,6 +72,21 @@ internal fun portraitVinylAccent(seed: Color?): Color {
     fun channel(value: Float) = .15f + (value - min) / chroma * .61f
     val light = Color(channel(seed.red), channel(seed.green), channel(seed.blue))
     return lerp(neutralVinylAccent, light, strength)
+}
+
+internal fun portraitVinylTint(seed: Color?): Color {
+    val color = seed?.convert(ColorSpaces.Srgb) ?: return neutralVinylAccent
+    val high = maxOf(color.red, color.green, color.blue)
+    val low = minOf(color.red, color.green, color.blue)
+    val chroma = high - low
+    if (chroma < .06f) return Color.hsv(35f, .12f, .78f)
+
+    val sector = when (high) {
+        color.red -> (color.green - color.blue) / chroma
+        color.green -> 2f + (color.blue - color.red) / chroma
+        else -> 4f + (color.red - color.green) / chroma
+    }
+    return Color.hsv((sector * 60f + 360f) % 360f, (chroma / high).coerceIn(.55f, .92f), .80f)
 }
 
 internal fun portraitPlayButtonColor(accent: Color): Color = lerp(accent, Color.White, .24f)

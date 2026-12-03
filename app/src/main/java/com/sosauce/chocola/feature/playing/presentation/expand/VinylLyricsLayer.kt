@@ -45,6 +45,7 @@ import com.sosauce.chocola.feature.playing.presentation.components.portraitTonea
 import com.sosauce.chocola.feature.playing.presentation.components.pressedVinyl
 import com.sosauce.chocola.feature.playing.presentation.components.pressedVinylGlints
 import com.sosauce.chocola.feature.playing.presentation.components.pressedVinylGrain
+import com.sosauce.chocola.feature.playing.presentation.components.rememberPortraitRecordTint
 import com.sosauce.chocola.feature.playing.presentation.components.turntableHalo
 import com.sosauce.chocola.feature.playing.presentation.components.turntableLabelWhite
 import com.sosauce.chocola.feature.playing.presentation.components.turntableSheen
@@ -151,14 +152,20 @@ private fun VinylLyricsFlight(
 
     val currentHaloAlpha by rememberUpdatedState(haloAlpha)
     val currentArmDegrees by rememberUpdatedState(armDegrees)
-    val vinylLayer = remember(reflected, portraitVinyl) {
-        if (portraitVinyl) Modifier.pressedVinyl(reflected) { currentHaloAlpha } else Modifier
+    val tint = if (portraitVinyl) rememberPortraitRecordTint(musicState.track.artUri) else reflected
+    val animationsDisabled = portraitVinyl && systemAnimationsDisabled()
+    val vinylLayer = remember(tint, portraitVinyl) {
+        if (portraitVinyl) Modifier.pressedVinyl(tint) { currentHaloAlpha }.pressedVinylGrain(tint) else Modifier
     }
-    val rotatingTexture = remember(portraitVinyl, accent) {
-        if (portraitVinyl) Modifier.pressedVinylGrain() else Modifier.legacyVinyl(accent)
+    val legacyTexture = remember(portraitVinyl, accent) {
+        if (portraitVinyl) Modifier else Modifier.legacyVinyl(accent)
     }
-    val glintLayer = remember(portraitVinyl, reflected, turntable) {
-        if (portraitVinyl) Modifier.pressedVinylGlints(reflected) { turntable.glintSeconds.floatValue } else Modifier
+    val glintLayer = remember(portraitVinyl, tint, turntable, animationsDisabled) {
+        if (portraitVinyl && !animationsDisabled) {
+            Modifier.pressedVinylGlints(tint) { turntable.glintSeconds.floatValue }
+        } else {
+            Modifier
+        }
     }
     val armLayer = remember(reflected) { Modifier.portraitTonearm(reflected) { currentArmDegrees } }
 
@@ -181,8 +188,8 @@ private fun VinylLyricsFlight(
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     }
                     .then(vinylLayer)
-                    .graphicsLayer { rotationZ = degrees }
-                    .then(rotatingTexture)
+                    .then(if (portraitVinyl) Modifier else Modifier.graphicsLayer { rotationZ = degrees })
+                    .then(legacyTexture)
             ) {
                 if (portraitVinyl) Box(Modifier.matchParentSize().graphicsLayer().then(glintLayer))
             }
