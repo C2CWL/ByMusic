@@ -210,7 +210,6 @@ private fun LyricsListContent(
         }
     }
 
-    // Plain holder (not state): only read when a tap starts.
     val userScroll = remember { UserScrollTracker() }
 
     LaunchedEffect(lazyListState) {
@@ -226,8 +225,8 @@ private fun LyricsListContent(
             }
     }
 
-    LaunchedEffect(suppressAutoScroll) {
-        if (suppressAutoScroll) {
+    LaunchedEffect(suppressAutoScroll, userScroll.active) {
+        if (suppressAutoScroll && !userScroll.active) {
             delay(LyricsLayout.AutoScrollResumeMs)
             suppressAutoScroll = false
         }
@@ -478,9 +477,9 @@ private fun LyricLine(
     }
 }
 
-/** When the user last scrolled the list by hand; read only when a tap starts. */
+/** Tracks manual scrolling for auto-follow and tap handling. */
 private class UserScrollTracker {
-    var active: Boolean = false
+    var active by mutableStateOf(false)
     var lastEndMs: Long = Long.MIN_VALUE / 2
 }
 
