@@ -356,7 +356,9 @@ private fun LyricLine(
         fontSize = (fontSizeSp * LyricsLineStyle.ExtraSizeFactor).sp,
         lineHeight = (fontSizeSp * LyricsLineStyle.ExtraSizeFactor * 1.35f).sp,
         textAlign = textAlign,
-        color = contentColor.copy(alpha = LyricsLineStyle.ExtraAlpha),
+        color = contentColor.copy(
+            alpha = if (isCurrent) LyricsLineStyle.CurrentExtraAlpha else LyricsLineStyle.ExtraAlpha
+        ),
         shadow = shadow
     )
     val phonetic = lyric.phonetic?.takeIf { showPhonetic }
