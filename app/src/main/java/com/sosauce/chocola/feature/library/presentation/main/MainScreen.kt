@@ -151,7 +151,7 @@ fun SharedTransitionScope.MainScreen(
 
     val drawerState = rememberSwipeDrawerState()
     val drawerCommands = rememberDrawerCommands(drawerState)
-    BackHandler(enabled = section != LibrarySection.Tracks && !drawerState.backEnabled) {
+    BackHandler(enabled = section != LibrarySection.Tracks && !drawerState.backEnabled && !fullPlayerVisible) {
         section = LibrarySection.Tracks
     }
     SwipeModalDrawer(
