@@ -33,9 +33,6 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
-
       - name: Build Release APK (unsigned)
         run: ./gradlew assembleRelease
 
