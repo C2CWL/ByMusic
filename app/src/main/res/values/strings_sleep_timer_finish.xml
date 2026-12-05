@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sleep_finish_current_track">到点后播完当前歌曲再停</string>
+    <string name="sleep_wait_for_track_end">正在等待当前歌曲播完</string>
+</resources>
