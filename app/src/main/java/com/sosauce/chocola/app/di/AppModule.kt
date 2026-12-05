@@ -32,6 +32,7 @@ import com.sosauce.chocola.core.data.plugin.PluginOnlineMediaResolver
 import com.sosauce.chocola.core.data.plugin.PluginStore
 import com.sosauce.chocola.core.domain.online.OnlineLyricsProvider
 import com.sosauce.chocola.core.domain.online.OnlineMediaResolver
+import com.sosauce.chocola.core.data.search.OnlineSearchHistoryStore
 import com.sosauce.chocola.feature.online.OnlineSearchViewModel
 import com.sosauce.chocola.feature.plugins.presentation.PluginsViewModel
 import com.sosauce.chocola.core.data.widgets.WidgetsHelper
@@ -132,6 +133,7 @@ val appModule = module {
     single<OnlineMediaResolver> { PluginOnlineMediaResolver(get(), androidApplication()::getString) }
     single<OnlineLyricsProvider> { PluginOnlineLyricsProvider(get()) }
     viewModelOf(::PluginsViewModel)
+    single { OnlineSearchHistoryStore(androidApplication(), get()) }
     viewModelOf(::OnlineSearchViewModel)
 
     singleOf(::AbstractTracksScanner)
