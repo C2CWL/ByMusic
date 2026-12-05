@@ -41,6 +41,7 @@ import com.sosauce.chocola.core.data.datastore.PreferencesKeys.PALETTE_STYLE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.PAUSE_ON_MUTE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.PLAYLIST_SORT
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.REGEX_FILTER
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.REPLAY_GAIN_MODE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SAF_TRACKS
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SEEK_BUTTONS_DURATION
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SHOW_ALBUM_NAME
@@ -71,11 +72,16 @@ import com.sosauce.chocola.core.designsystem.NowPlayingButton
 import com.sosauce.chocola.core.designsystem.ThumbStyle
 import com.sosauce.chocola.core.designsystem.TrackStyle
 import com.sosauce.chocola.core.designsystem.toHiddenNowPlayingButtons
+import com.sosauce.chocola.core.domain.player.ReplayGainMode
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.runBlocking
+
+@Composable
+internal fun rememberReplayGainMode() =
+    rememberPreference(key = REPLAY_GAIN_MODE, defaultValue = ReplayGainMode.OFF.name)
 
 @Composable
 fun rememberAppTheme() =
