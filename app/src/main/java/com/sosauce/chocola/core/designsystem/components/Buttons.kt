@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.designsystem.NowPlayingButton
@@ -49,10 +51,11 @@ fun PlayPauseButton(
     )
 
 
+    val actionLabel = playPauseActionLabel(showPause)
     IconButton(
         onClick = { onHandlePlayerActions(PlayerActions.PlayOrPause) },
         shapes = IconButtonDefaults.shapes(),
-        modifier = buttonModifier,
+        modifier = buttonModifier.semantics { contentDescription = actionLabel },
         interactionSource = interactionSource
     ) {
         AnimatedDrawable(
@@ -123,20 +126,23 @@ fun ActionButtonsRow(
                 )
             }
 
-            NowPlayingButton.PLAY_PAUSE -> FilledIconButton(
-                onClick = { onHandlePlayerActions(PlayerActions.PlayOrPause) },
-                shapes = IconButtonDefaults.shapes(),
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = contentColorFor(MaterialTheme.colorScheme.primary)
-                ),
-                interactionSource = interactionSources[index],
-                modifier = buttonModifier
-            ) {
-                AnimatedDrawable(
-                    drawable = AnimatedDrawableFile.PLAY,
-                    atEnd = musicState.showPauseButton
-                )
+            NowPlayingButton.PLAY_PAUSE -> {
+                val actionLabel = playPauseActionLabel(musicState.showPauseButton)
+                FilledIconButton(
+                    onClick = { onHandlePlayerActions(PlayerActions.PlayOrPause) },
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = contentColorFor(MaterialTheme.colorScheme.primary)
+                    ),
+                    interactionSource = interactionSources[index],
+                    modifier = buttonModifier.semantics { contentDescription = actionLabel }
+                ) {
+                    AnimatedDrawable(
+                        drawable = AnimatedDrawableFile.PLAY,
+                        atEnd = musicState.showPauseButton
+                    )
+                }
             }
 
             NowPlayingButton.FORWARD -> IconButton(
@@ -181,3 +187,8 @@ private val actionButtonsGroup = listOf(
     NowPlayingButton.FORWARD,
     NowPlayingButton.NEXT
 )
+
+
+@Composable
+private fun playPauseActionLabel(showPause: Boolean): String =
+    stringResource(if (showPause) R.string.vinyl_pause else R.string.play)
