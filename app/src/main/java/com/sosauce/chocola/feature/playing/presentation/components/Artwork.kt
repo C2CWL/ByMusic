@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.skydoves.cloudy.cloudy
 import com.sosauce.chocola.R
+import com.sosauce.chocola.core.designsystem.PlaybackPageStyle
 import com.sosauce.chocola.core.designsystem.ArtworkShape
 import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.player.PlayerActions
@@ -162,7 +163,9 @@ fun Artwork(
     var artworkShape by rememberArtworkShape()
     val artLyrics by rememberArtLyrics()
     val shapeMorph by rememberNowPlayingShapeMorph()
-    val useTurntable = rememberTurntableEnabled()
+    val style = currentPlaybackPageStyle()
+    val useTurntable = style == PlaybackPageStyle.VINYL
+    val immersive = style == PlaybackPageStyle.IMMERSIVE
 
     var showLyrics by remember { mutableStateOf(false) }
     val blur by animateIntAsState(
@@ -172,7 +175,7 @@ fun Artwork(
     val scale by animateFloatAsState(
         targetValue = if (useTurntable || musicState.isPlaying) 1f else 0.9f
     )
-    val animatedShape = if (shapeMorph) {
+    val animatedShape = if (immersive) androidx.compose.foundation.shape.CircleShape else if (shapeMorph) {
         rememberAnimatedShape(
             condition = musicState.isPlaying,
             shapeA = MaterialShapes.Circle,
@@ -200,7 +203,7 @@ fun Artwork(
                 portrait = !isLandscape,
                 onHandlePlayerActions = onHandlePlayerActions
             )
-        } else if (useCarousel) {
+        } else if (useCarousel && !immersive) {
 
             val carouselState = rememberCarouselState(
                 initialItem = musicState.mediaIndex
