@@ -185,6 +185,7 @@ private class OboePcmOutput(
         if (!failed && !released) {
             val position = OboeBridge.positionFrames(handle)
             if (position >= 0L) readFrames = position.coerceIn(readFrames, writtenFrames)
+            else markFailed()
             if (playing && !positionReported && readFrames > 0L) {
                 positionReported = true
                 listeners.toList().forEach { it.onPositionAdvancing(System.currentTimeMillis()) }
@@ -194,6 +195,11 @@ private class OboePcmOutput(
         // After a device failure let Media3 drain/recreate rather than waiting forever.
         return (if (failed) writtenFrames else readFrames) * 1_000_000L / rate
     }
+
+    // If an unplug drops the last native buffers, Media3 still counts the submitted
+    // frames. Carry that count forward to AudioTrack so end-of-stream can drain.
+    fun submittedPositionUs(): Long = writtenFrames * 1_000_000L / rate
+
     override fun getPlaybackParameters(): PlaybackParameters = PlaybackParameters.DEFAULT
     override fun isStalled(): Boolean = failed
     override fun addListener(listener: AudioOutput.Listener) { listeners += listener }
@@ -259,6 +265,7 @@ private class FallbackOboeOutput(
     private var volume = 1f
     private var preferredDevice: AudioDeviceInfo? = null
     private var playerId: PlayerId? = null
+    private var detachedNative = false
 
     override fun play() {
         started = true
@@ -271,21 +278,24 @@ private class FallbackOboeOutput(
     }
 
     override fun write(buffer: ByteBuffer, encodedAccessUnitCount: Int, presentationTimeUs: Long): Boolean {
-        if (delegate === oboe && !keepNative()) useAudioTrack()
+        if (delegate === oboe && !keepNative()) useAudioTrack(reportFailure = false)
         return try {
             delegate.write(buffer, encodedAccessUnitCount, presentationTimeUs)
         } catch (e: AudioOutput.WriteException) {
             if (delegate !== oboe) throw e
-            useAudioTrack()
+            useAudioTrack(reportFailure = true)
             delegate.write(buffer, encodedAccessUnitCount, presentationTimeUs)
         }
     }
 
-    private fun useAudioTrack() {
+    private fun useAudioTrack(reportFailure: Boolean) {
         if (delegate !== oboe) return
-        offsetUs = oboe.getPositionUs()
-        listeners.forEach(oboe::removeListener)
-        oboe.release()
+        if (!detachedNative) {
+            offsetUs = oboe.submittedPositionUs()
+            listeners.forEach(oboe::removeListener)
+            oboe.release()
+            detachedNative = true
+        }
         // The normal provider retains AudioTrack's supported format and routing.
         val fallback = try {
             openFallback()
@@ -297,7 +307,7 @@ private class FallbackOboeOutput(
         fallback.setVolume(volume)
         fallback.setPreferredDevice(preferredDevice)
         playerId?.let(fallback::setPlayerId)
-        AudioOutputState.publish(UsbAudioStatus.Unsupported)
+        if (reportFailure) AudioOutputState.publish(UsbAudioStatus.Unsupported)
         if (started) fallback.play()
     }
 
@@ -306,7 +316,15 @@ private class FallbackOboeOutput(
         delegate.flush()
     }
     override fun stop() = delegate.stop()
-    override fun release() = delegate.release()
+    override fun release() {
+        if (delegate === oboe && detachedNative) {
+            val callbacks = listeners.toList()
+            listeners.clear()
+            callbacks.forEach { it.onReleased() }
+        } else {
+            delegate.release()
+        }
+    }
     override fun setVolume(volume: Float) {
         this.volume = volume
         delegate.setVolume(volume)

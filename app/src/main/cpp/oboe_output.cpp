@@ -128,7 +128,7 @@ JNIEXPORT jint JNICALL Java_com_sosauce_chocola_core_data_audio_OboeBridge_write
 JNIEXPORT jlong JNICALL Java_com_sosauce_chocola_core_data_audio_OboeBridge_positionFrames(
         JNIEnv*, jobject, jlong handle) {
     auto* p = fromHandle(handle);
-    if (!p) return 0;
+    if (!p || p->stream->getState() == oboe::StreamState::Disconnected) return -1;
     const auto timestamp = p->stream->getTimestamp(CLOCK_MONOTONIC);
     if (timestamp) return static_cast<jlong>(timestamp.value().position);
     return p->stream->getFramesRead();
