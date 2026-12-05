@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.LazyColumn
@@ -109,7 +110,9 @@ fun SharedTransitionScope.OnlineMusicScreen(
     onlineLyrics: OnlineLyricsProvider,
     onNavigateBack: () -> Unit,
     onQueryChange: (String) -> Unit,
-    onSearch: () -> Unit,
+    onSearch: (String) -> Unit,
+    onDeleteHistoryTerm: (String) -> Unit,
+    onClearHistory: () -> Unit,
     onRetry: () -> Unit,
     onSelectPlugin: (String) -> Unit,
     onLoadMore: () -> Unit,
@@ -172,12 +175,12 @@ fun SharedTransitionScope.OnlineMusicScreen(
     val activeId = musicState.track.mediaId
     val selected = state.selected
     val submittedQuery = state.submittedQuery
-    val canSearch = selected != null && state.query.isNotBlank() &&
-        !(state.isLoading && state.query.trim() == submittedQuery)
-    val submit = {
-        if (canSearch) {
+    fun canSubmit(term: String): Boolean = selected != null && term.isNotBlank() &&
+        !(state.isLoading && term.trim() == submittedQuery)
+    val submit: (String) -> Unit = { term ->
+        if (canSubmit(term)) {
             focus.clearFocus()
-            onSearch()
+            onSearch(term)
         }
     }
     val layoutDirection = LocalLayoutDirection.current
@@ -321,9 +324,19 @@ fun SharedTransitionScope.OnlineMusicScreen(
                                             focus.clearFocus()
                                             onSelectPlugin(id)
                                         },
-                                        canSearch = canSearch,
-                                        onSearch = submit
+                                        canSearch = canSubmit(state.query),
+                                        onSearch = { submit(state.query) },
                                     )
+                                }
+                                if (state.searchHistory.isNotEmpty()) {
+                                    item(contentType = "searchHistory") {
+                                        OnlineSearchHistory(
+                                            terms = state.searchHistory,
+                                            onSearch = submit,
+                                            onRemove = onDeleteHistoryTerm,
+                                            onClear = onClearHistory,
+                                        )
+                                    }
                                 }
                                 if (submittedQuery != null) {
                                     item(contentType = "heading") {
@@ -365,7 +378,7 @@ fun SharedTransitionScope.OnlineMusicScreen(
                                             }
                                         }
                                     }
-                                } else {
+                                } else if (state.searchHistory.isEmpty()) {
                                     item(contentType = "notice") {
                                         OnlineNotice(
                                             title = stringResource(R.string.online_search_start_title),
@@ -854,6 +867,63 @@ private fun SearchPanel(
                     Icon(painterResource(R.drawable.search), null, Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.online_search))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnlineSearchHistory(
+    terms: List<String>,
+    onSearch: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val pill = RoundedCornerShape(50)
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.online_history_title),
+                modifier = Modifier.weight(1f).padding(start = 4.dp).semantics { heading() },
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.onSurface,
+            )
+            TextButton(onClick = onClear) { Text(stringResource(R.string.online_history_clear)) }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(terms, key = { it }) { term ->
+                Row(
+                    Modifier.clip(pill).background(colors.surfaceContainer),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .clickable(role = Role.Button, onClick = { onSearch(term) })
+                            .heightIn(min = 48.dp)
+                            .padding(start = 14.dp, end = 4.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            term,
+                            modifier = Modifier.widthIn(max = 182.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(onClick = { onRemove(term) }) {
+                        Icon(
+                            painterResource(R.drawable.close),
+                            stringResource(R.string.online_history_remove, term),
+                            modifier = Modifier.size(16.dp),
+                            tint = colors.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
