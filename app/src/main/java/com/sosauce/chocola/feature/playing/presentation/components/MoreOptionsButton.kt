@@ -71,6 +71,7 @@ fun MoreOptionsButton(
     var showPlaylistDialog by remember { mutableStateOf(false) }
     var showDeletionDialog by remember { mutableStateOf(false) }
     val interactionSources = List(3) { rememberInteractionSource() }
+    val openPlayerLyrics = LocalOpenVinylLyrics.current
 
     if (showDetailsDialog) {
         TracksDetailsDialog(
@@ -123,7 +124,7 @@ fun MoreOptionsButton(
 
         when (item.key) {
             NowPlayingButton.LYRICS -> IconButton(
-                onClick = { onNavigate(Screen.Lyrics) },
+                onClick = { openPlayerLyrics?.invoke() ?: onNavigate(Screen.Lyrics) },
                 shape = shape,
                 colors = colors,
                 interactionSource = interactionSources[index],

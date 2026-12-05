@@ -56,6 +56,7 @@ import com.sosauce.chocola.core.presentation.preferences.rememberSnapSpeedAndPit
 import com.sosauce.chocola.core.presentation.preferences.rememberUseArtAsBackground
 import com.sosauce.chocola.feature.playing.presentation.components.Artwork
 import com.sosauce.chocola.feature.playing.presentation.components.LocalArtworkSlot
+import com.sosauce.chocola.feature.playing.presentation.components.LocalOpenVinylLyrics
 import com.sosauce.chocola.feature.playing.presentation.components.MoreOptionsButton
 import com.sosauce.chocola.feature.playing.presentation.components.PortraitVinylColors
 import com.sosauce.chocola.feature.playing.presentation.components.QuickActionsRow
@@ -167,6 +168,7 @@ private fun NowPlayingContent(
     var showPlaylistDialog by remember { mutableStateOf(false) }
     var showDetailsDialog by remember { mutableStateOf(false) }
     val useArtBackground by rememberUseArtAsBackground()
+    val openPlayerLyrics = LocalOpenVinylLyrics.current
 
     if (showDetailsDialog) {
         TracksDetailsDialog(
@@ -230,7 +232,7 @@ private fun NowPlayingContent(
                 hiddenButtons = hiddenButtons,
                 onHandlePlayerActions = onHandlePlayerActions,
                 onShowSpeed = { showSpeedCard = true },
-                onOpenLyrics = { onNavigate(Screen.Lyrics) },
+                onOpenLyrics = { openPlayerLyrics?.invoke() ?: onNavigate(Screen.Lyrics) },
                 artwork = artwork
             )
         } else {
