@@ -85,6 +85,7 @@ import com.sosauce.chocola.feature.settings.presentation.components.SettingsScre
 import com.sosauce.chocola.feature.settings.presentation.nowplayingbuttons.NowPlayingButtonsRoot
 import com.sosauce.nekobites.animations.AnimatedFab
 import com.sosauce.nekobites.animations.rememberAnimatedShape
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsSubpage
 import com.sosauce.nekobites.components.settings.ScrollPage
 import com.sosauce.nekobites.components.settings.SettingsCard
 import com.sosauce.nekobites.components.settings.SettingsEntry
@@ -193,7 +194,7 @@ fun SettingsScreen(
                 }
 
                 entry<SettingsScreen.Lyrics> {
-                    ScrollPage(paddingValues) {
+                    SettingsSubpage(stringResource(R.string.lyrics), paddingValues) {
                         SettingsLyrics()
                     }
                 }
@@ -202,7 +203,7 @@ fun SettingsScreen(
                     val viewModel = koinViewModel<PlaybackSettingsViewModel>()
                     val state by viewModel.state.collectAsStateWithLifecycle()
 
-                    ScrollPage(paddingValues) {
+                    SettingsSubpage(stringResource(R.string.playback_controls), paddingValues) {
                         SettingsPlayback(
                             state = state,
                             onHandlePlaybackSettingsActions = viewModel::handlePlaybackSettingsActions
@@ -264,7 +265,7 @@ fun SettingsScreen(
                             }
                         }
                     } else {
-                        ScrollPage(paddingValues) {
+                        SettingsSubpage(stringResource(R.string.backup_and_restore), paddingValues) {
                             SettingsBackup(onBackupAction = viewModel::onAction)
                         }
                     }

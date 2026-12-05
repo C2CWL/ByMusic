@@ -7,7 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.sosauce.chocola.R
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsClickable
-import com.sosauce.nekobites.components.settings.SettingsGroup
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsRowDivider
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsSection
 
 @Composable
 fun ColumnScope.SettingsBackup(
@@ -24,13 +25,14 @@ fun ColumnScope.SettingsBackup(
         uri?.let { onBackupAction(BackupAction.Import(it)) }
     }
 
-    SettingsGroup {
+    SettingsSection {
         SettingsClickable(
             title = stringResource(R.string.export_settings),
             description = stringResource(R.string.export_settings_desc),
             icon = R.drawable.export,
             onClick = { exportLauncher.launch("chocola_backup.json") }
         )
+        SettingsRowDivider()
         SettingsClickable(
             title = stringResource(R.string.import_settings),
             description = stringResource(R.string.import_settings_desc),
