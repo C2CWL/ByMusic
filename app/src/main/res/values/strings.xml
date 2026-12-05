@@ -186,6 +186,7 @@
     <string name="lockscreen_lyrics_enabled_desc">默认关闭。开启后锁屏亮屏时会显示当前歌词行，解锁后自动消失。</string>
     <string name="play_next">下一首播放</string>
     <string name="default_launch_screen">默认启动屏幕</string>
+    <string name="launch_now_playing">播放页</string>
     <string name="main">主界面</string>
     <string name="start">靠左</string>
     <string name="center">中间</string>

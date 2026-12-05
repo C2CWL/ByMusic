@@ -24,6 +24,7 @@ internal class LocalCrossfade(
     private val scope: CoroutineScope,
     private val ownAuthority: String,
     private val newStandby: () -> ExoPlayer,
+    private val releaseStandby: (ExoPlayer) -> Unit,
     private val promote: (outgoing: ExoPlayer, incoming: ExoPlayer) -> Unit,
 ) : Player.Listener {
     private data class Pairing(val source: MediaItem, val target: MediaItem, val targetIndex: Int)
@@ -103,7 +104,7 @@ internal class LocalCrossfade(
         val active = fade ?: return
         fade = null
         primary.volume = active.baseVolume
-        active.player.release()
+        releaseStandby(active.player)
     }
 
     private fun MediaItem.isLocal(): Boolean {
@@ -156,7 +157,7 @@ internal class LocalCrossfade(
                 standby.prepare()
             } catch (_: RuntimeException) {
                 failedPairing = pairing
-                standby.release()
+                releaseStandby(standby)
                 return
             }
             Fade(pairing, standby, primary.volume).also { fade = it }

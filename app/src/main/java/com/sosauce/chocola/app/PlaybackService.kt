@@ -33,6 +33,9 @@ import com.google.common.util.concurrent.SettableFuture
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.data.audio.AudioDiagnostics
 import com.sosauce.chocola.core.data.audio.EqualizerManager
+import com.sosauce.chocola.core.data.audio.PlaybackRenderersFactory
+import com.sosauce.chocola.core.data.audio.ReplayGainAudioProcessor
+import com.sosauce.chocola.core.data.audio.ReplayGainBinding
 import com.sosauce.chocola.core.data.diagnostics.DiagLogger
 import com.sosauce.chocola.core.data.online.OnlineDataSourceResolver
 import com.sosauce.chocola.core.data.online.OnlineDataSources
@@ -57,12 +60,15 @@ import com.sosauce.chocola.core.data.widgets.WIDGET_TITLE
 import com.sosauce.chocola.core.data.widgets.WidgetsHelper
 import com.sosauce.chocola.core.designsystem.CUTE_MUSIC_ID
 import com.sosauce.chocola.core.domain.player.PlaybackCheckpoint
+import com.sosauce.chocola.core.domain.player.LaunchPlayback
 import com.sosauce.chocola.core.domain.player.isPlaybackRequested
 import com.sosauce.chocola.core.domain.player.playOrPause
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
@@ -94,6 +100,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
     private var keepAliveEnabled = false
     private var keepAliveJob: Job? = null
+    private val replayGainBindings = mutableMapOf<ExoPlayer, ReplayGainBinding>()
     private var localCrossfade: LocalCrossfade? = null
     private var equalizerInitJob: Job? = null
     private var widgetShowsPause = false
@@ -257,17 +264,31 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
     @OptIn(UnstableApi::class)
     private fun loadSavedQueue(session: MediaSession) {
-        if (queueTouched || session.player.mediaItemCount != 0) return
+        val player = session.player
+        if (queueTouched || player.mediaItemCount != 0) {
+            _launchPlayback.value = LaunchPlayback.Resolved(player.currentMediaItem?.mediaId)
+            return
+        }
         val restore = readRestoreQueue()
         restore.addListener({
-            if (mediaLibrarySession !== session || queueTouched || session.player.mediaItemCount != 0) return@addListener
-            val saved = runCatching { Futures.getDone(restore) }.getOrNull() ?: return@addListener
-            val player = session.player
-            saved.applySettings(player)
-            if (saved.items.isNotEmpty()) {
-                // Stay idle: opening the app must not start or resolve a stream.
-                player.setMediaItems(saved.items, saved.checkpoint.index, saved.checkpoint.positionMs)
+            if (mediaLibrarySession !== session) return@addListener
+            if (queueTouched || player.mediaItemCount != 0) {
+                // Preserve an earlier restore's result, but never treat the user's
+                // first manual play during a cold restore as the startup target.
+                if (_launchPlayback.value == LaunchPlayback.Pending) {
+                    _launchPlayback.value = LaunchPlayback.Resolved(null)
+                }
+                return@addListener
             }
+            val saved = runCatching { Futures.getDone(restore) }.getOrNull()
+            if (saved != null) {
+                saved.applySettings(player)
+                if (saved.items.isNotEmpty()) {
+                    // Stay idle: opening the app must not start or resolve a stream.
+                    player.setMediaItems(saved.items, saved.checkpoint.index, saved.checkpoint.positionMs)
+                }
+            }
+            _launchPlayback.value = LaunchPlayback.Resolved(player.currentMediaItem?.mediaId)
         }, MoreExecutors.directExecutor())
     }
 
@@ -434,6 +455,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
     @UnstableApi
     override fun onCreate() {
         super.onCreate()
+        _launchPlayback.value = LaunchPlayback.Pending
         DiagLogger.i("PlaybackService", "onCreate")
         val resolver = OnlineDataSourceResolver(resolverProvider = { onlineMediaResolver })
         val dataSourceFactory = OnlineDataSources.create(
@@ -442,15 +464,21 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             cache = onlinePlaybackCache,
             callFactory = { okHttpClient }
         )
-        fun createPlayer(primary: Boolean): ExoPlayer = ExoPlayer.Builder(applicationContext)
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(dataSourceFactory)
-                    .setLoadErrorHandlingPolicy(OnlineLinkRetryPolicy(resolver::invalidateRejectedLink))
-            )
-            .setDeviceVolumeControlEnabled(true)
-            .setHandleAudioBecomingNoisy(primary)
-            .setAudioAttributes(audioAttributes, primary)
-            .build()
+        fun createPlayer(primary: Boolean): ExoPlayer {
+            val replayGain = ReplayGainAudioProcessor()
+            val renderers = PlaybackRenderersFactory(applicationContext, replayGain)
+            return ExoPlayer.Builder(applicationContext, renderers)
+                .setMediaSourceFactory(
+                    DefaultMediaSourceFactory(dataSourceFactory)
+                        .setLoadErrorHandlingPolicy(OnlineLinkRetryPolicy(resolver::invalidateRejectedLink))
+                )
+                .setDeviceVolumeControlEnabled(true)
+                .setHandleAudioBecomingNoisy(primary)
+                .setAudioAttributes(audioAttributes, primary)
+                .build().also { player ->
+                    replayGainBindings[player] = ReplayGainBinding(player, replayGain, applicationContext, lifecycleScope)
+                }
+        }
         val player = createPlayer(primary = true)
         mediaLibrarySession = MediaLibrarySession
             .Builder(this, player, callback)
@@ -479,6 +507,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             scope = lifecycleScope,
             ownAuthority = "$packageName.diag.fileprovider",
             newStandby = { createPlayer(primary = false) },
+            releaseStandby = ::releasePlaybackDecoder,
             promote = ::promoteCrossfadePlayer,
         )
 
@@ -531,6 +560,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         val session = mediaLibrarySession ?: return
         saveCheckpoint()
         mediaLibrarySession = null
+        _launchPlayback.value = LaunchPlayback.Pending
         periodicSave?.cancel()
         periodicSave = null
         equalizerInitJob?.cancel()
@@ -543,8 +573,13 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         player.removeListener(listener)
         if (player is ExoPlayer) player.removeAnalyticsListener(audioDiagnosticsListener)
         session.release()
-        player.release()
+        if (player is ExoPlayer) releasePlaybackDecoder(player) else player.release()
         updateWidgetTransport(false)
+    }
+
+    private fun releasePlaybackDecoder(player: ExoPlayer) {
+        replayGainBindings.remove(player)?.close()
+        player.release()
     }
 
     @UnstableApi
@@ -557,7 +592,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         incoming.addListener(listener)
         incoming.addAnalyticsListener(audioDiagnosticsListener)
         session.setPlayer(incoming)
-        outgoing.release()
+        releasePlaybackDecoder(outgoing)
 
         // The running decoder doesn't emit a fresh transition when the session is
         // attached to it. Refresh the service-owned state explicitly.
@@ -586,6 +621,10 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
 
     companion object {
+        // The service and the library UI run in the same process.
+        private val _launchPlayback = MutableStateFlow<LaunchPlayback>(LaunchPlayback.Pending)
+        internal val launchPlayback = _launchPlayback.asStateFlow()
+
         private const val ROOT_ID = "CHOCOLA_ROOT_ID"
         private const val CHECKPOINT_INTERVAL_MS = 5_000L
 

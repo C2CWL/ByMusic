@@ -55,6 +55,8 @@ sealed interface PlayerActions {
         val cuteTrack: CuteTrack
     ) : PlayerActions
 
+    data class SetLyricTimingOffset(val track: CuteTrack, val offsetMs: Int) : PlayerActions
+
     data class LoadLyrics(
         val uri: Uri
     ) : PlayerActions

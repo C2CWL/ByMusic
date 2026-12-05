@@ -1,6 +1,7 @@
 package com.sosauce.chocola.app.di
 
 import androidx.room.Room
+import com.sosauce.chocola.app.App
 import com.sosauce.chocola.core.data.audio.EqualizerManager
 import com.sosauce.chocola.core.data.auto.AndroidAutoHelper
 import com.sosauce.chocola.core.data.datastore.UserPreferences
@@ -26,12 +27,12 @@ import com.sosauce.chocola.core.data.plugin.PluginHttpClient
 import com.sosauce.chocola.core.data.plugin.PluginLogcat
 import com.sosauce.chocola.core.data.plugin.PluginManager
 import com.sosauce.chocola.core.data.plugin.PluginMusicService
-import com.sosauce.chocola.core.data.plugin.PluginNetwork
 import com.sosauce.chocola.core.data.plugin.PluginOnlineLyricsProvider
 import com.sosauce.chocola.core.data.plugin.PluginOnlineMediaResolver
 import com.sosauce.chocola.core.data.plugin.PluginStore
 import com.sosauce.chocola.core.domain.online.OnlineLyricsProvider
 import com.sosauce.chocola.core.domain.online.OnlineMediaResolver
+import com.sosauce.chocola.core.data.search.OnlineSearchHistoryStore
 import com.sosauce.chocola.feature.online.OnlineSearchViewModel
 import com.sosauce.chocola.feature.plugins.presentation.PluginsViewModel
 import com.sosauce.chocola.core.data.widgets.WidgetsHelper
@@ -95,12 +96,11 @@ val appModule = module {
 
     // Online playback foundation. Koin singles are created on first use only.
     single {
-        PluginNetwork.client(
-            OkHttpClient.Builder()
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
-                .build()
-        )
+        val access = (androidApplication() as App).networkAccess
+        val builder = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+        access.createClient(builder)
     }
     // MusicFree-format plugins imported by the user. ByMusic ships no plugin and no source;
     // without an imported plugin nothing here makes a network request.
@@ -133,6 +133,7 @@ val appModule = module {
     single<OnlineMediaResolver> { PluginOnlineMediaResolver(get(), androidApplication()::getString) }
     single<OnlineLyricsProvider> { PluginOnlineLyricsProvider(get()) }
     viewModelOf(::PluginsViewModel)
+    single { OnlineSearchHistoryStore(androidApplication(), get()) }
     viewModelOf(::OnlineSearchViewModel)
 
     singleOf(::AbstractTracksScanner)

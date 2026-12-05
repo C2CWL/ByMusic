@@ -41,10 +41,11 @@ internal fun SettingsSwitch(
     description: String? = null,
     @DrawableRes icon: Int? = null,
     baseShape: Shape = RoundedCornerShape(10.dp),
+    enabled: Boolean = true,
 ) {
     SettingsRow(
         title, description, icon,
-        modifier.clip(baseShape).toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange),
+        modifier.clip(baseShape).toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
         endActions = { Switch(checked = checked, onCheckedChange = null) },
     )
 }

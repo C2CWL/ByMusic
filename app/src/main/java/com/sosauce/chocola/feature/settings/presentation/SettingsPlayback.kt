@@ -37,7 +37,9 @@ import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.designsystem.components.WavySlider
 import com.sosauce.chocola.core.presentation.preferences.rememberEnableEqualizer
+import com.sosauce.chocola.core.domain.player.ReplayGainMode
 import com.sosauce.chocola.core.presentation.preferences.rememberKeepAlive
+import com.sosauce.chocola.core.presentation.preferences.rememberReplayGainMode
 import com.sosauce.chocola.core.presentation.preferences.rememberLocalCrossfade
 import com.sosauce.chocola.core.presentation.preferences.rememberPauseOnMute
 import com.sosauce.chocola.core.presentation.preferences.rememberSeekButtonsDuration
@@ -92,6 +94,8 @@ fun ColumnScope.SettingsPlayback(
         )
     }
 
+    ReplayGainSettings()
+
     SettingsSection(title = stringResource(R.string.equalizer)) {
         SettingsSwitch(
             title = stringResource(R.string.enable_equalizer),
@@ -143,6 +147,33 @@ fun ColumnScope.SettingsPlayback(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReplayGainSettings() {
+    var mode by rememberReplayGainMode()
+    SettingsSection(title = stringResource(R.string.replay_gain_title)) {
+        Text(
+            text = stringResource(R.string.replay_gain_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+        SettingsPicker {
+            items(ReplayGainMode.entries) { option ->
+                val label = when (option) {
+                    ReplayGainMode.OFF -> R.string.replay_gain_off
+                    ReplayGainMode.TRACK -> R.string.replay_gain_track
+                    ReplayGainMode.ALBUM -> R.string.replay_gain_album
+                }
+                SelectableTile(
+                    selected = ReplayGainMode.stored(mode) == option,
+                    onClick = { mode = option.name },
+                    label = stringResource(label)
+                ) {}
             }
         }
     }

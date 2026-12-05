@@ -1,6 +1,6 @@
-# Chocola
+# ByMusic
 
-- Chocola is an offline Android music player for browsing and playing a local music library.
+- ByMusic is a local-first Android music player with optional online music plugins.
 - Work in the single `:app` module.
 
 ## Stack
@@ -26,8 +26,8 @@ app/src/main/res/      Strings, drawables and other Android resources
 - `./gradlew :app:assembleDebug`
 - `./gradlew :app:installDebug`
 - `./gradlew :app:lintDebug`
-- `./gradlew :app:testDebugUnitTest` (no tests yet)
-- `./gradlew :app:connectedDebugAndroidTest` (no tests yet)
+- `./gradlew :app:testDebugUnitTest`
+- `./gradlew :app:connectedDebugAndroidTest`
 - Don't run Gradle builds unprompted; ask first.
 
 ## Architecture and conventions
@@ -59,8 +59,8 @@ app/src/main/res/      Strings, drawables and other Android resources
 
 ## Gotchas
 
-- `namespace` is `com.sosauce.chocola`, but `applicationId` is `com.sosauce.cutemusic` (debug adds `.debug`); do not normalize them casually.
+- `namespace` is `com.sosauce.chocola`, but `applicationId` is `c2cw.bymusic` (debug adds `.debug`); do not normalize them casually.
 - Koin starts from `app/App.kt`; preserve its existing module composition when registering dependencies.
 - `PlaylistDatabase` is version 3 with migrations through `MIGRATION_2_3`; `BakeryDatabase` is a separate version-1 database with no migrations registered yet.
 - Nav3 entry decorators in `Navigation.kt` provide saved-state and ViewModel stores; keep entry-scoped ViewModels inside their entries.
-- There are no `app/src/test` or `app/src/androidTest` source trees; don't assume tests cover a change.
+- JVM tests live in `app/src/test`. Do not assume existing tests cover device behavior.

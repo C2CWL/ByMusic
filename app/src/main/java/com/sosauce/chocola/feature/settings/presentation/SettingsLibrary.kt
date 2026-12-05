@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.sosauce.chocola.feature.settings.presentation
 
@@ -9,11 +9,13 @@ import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -31,8 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
 import com.sosauce.chocola.R
-import com.sosauce.chocola.core.designsystem.NewFolderPolicy
-import com.sosauce.chocola.core.designsystem.components.WavySlider
 import com.sosauce.chocola.core.domain.player.PlaySource
 import com.sosauce.chocola.core.domain.player.PlayerActions
 import com.sosauce.chocola.core.presentation.components.MusicListItem
@@ -40,16 +39,16 @@ import com.sosauce.chocola.core.presentation.preferences.rememberAutoAddSubfolde
 import com.sosauce.chocola.core.presentation.preferences.rememberHideSingleAlbums
 import com.sosauce.chocola.core.presentation.preferences.rememberMinTrackDuration
 import com.sosauce.chocola.core.presentation.preferences.rememberNewFolderPolicy
+import com.sosauce.chocola.feature.settings.presentation.components.LibraryDurationFilter
+import com.sosauce.chocola.feature.settings.presentation.components.LibraryEmptyState
+import com.sosauce.chocola.feature.settings.presentation.components.LibraryFolderPolicy
+import com.sosauce.chocola.feature.settings.presentation.components.LibrarySectionLabel
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsRowDivider
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsSection
 import com.sosauce.chocola.feature.settings.presentation.components.foldersView
-import com.sosauce.nekobites.components.settings.SettingOption
-import com.sosauce.nekobites.components.settings.SettingsChoice
+import com.sosauce.chocola.feature.settings.presentation.components.libraryItemShape
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsClickable
-import com.sosauce.nekobites.components.settings.SettingsEmptyState
-import com.sosauce.nekobites.components.settings.SettingsGroup
-import com.sosauce.nekobites.components.settings.SettingsGroupLabel
-import com.sosauce.nekobites.components.settings.SettingsSlider
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSwitch
-import com.sosauce.nekobites.components.settings.settingsItemShape
 
 private val LazyItemModifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp)
 
@@ -65,11 +64,6 @@ fun SettingsLibrary(
     var autoAddSub by rememberAutoAddSubfolders()
     var newFolderPolicy by rememberNewFolderPolicy()
     var hideSingleAlbums by rememberHideSingleAlbums()
-
-    val policies = listOf(
-        SettingOption(value = NewFolderPolicy.WHITELIST, labelRes = R.string.whitelist),
-        SettingOption(value = NewFolderPolicy.BLACKLIST, labelRes = R.string.blacklist)
-    )
 
     val safAudioPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -109,52 +103,53 @@ fun SettingsLibrary(
     ) {
 
         item(key = "scan") {
-            SettingsGroup(title = stringResource(R.string.scan)) {
-                SettingsSlider(
-                    title = stringResource(R.string.min_track_length_text),
-                    description = stringResource(R.string.min_track_duration_desc),
-                    value = minTrackDuration,
-                    onValueChange = { minTrackDuration = it },
-                    unit = "s",
-                    slider = { state, onChange -> WavySlider(state, onChange) }
-                )
-                SettingsClickable(
-                    title = stringResource(R.string.rescan_tracks),
-                    description = stringResource(R.string.rescan_tracks_desc),
-                    icon = R.drawable.library,
-                    onClick = { onHandleLibraryActions(LibraryActions.ForceRescan) }
-                )
-                SettingsClickable(
-                    title = stringResource(R.string.whitelist_folder_tree),
-                    description = stringResource(R.string.whitelist_folder_tree_desc),
-                    icon = R.drawable.folder_rounded,
-                    onClick = {
-                        try {
-                            folderTreePicker.launch(null)
-                        } catch (_: ActivityNotFoundException) {
-                            Toast.makeText(context, R.string.no_folder_picker, Toast.LENGTH_SHORT)
-                                .show()
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                SettingsSection(title = stringResource(R.string.scan)) {
+                    LibraryDurationFilter(
+                        value = minTrackDuration,
+                        onValueChange = { minTrackDuration = it },
+                    )
+                    SettingsRowDivider()
+                    SettingsClickable(
+                        title = stringResource(R.string.rescan_tracks),
+                        description = stringResource(R.string.rescan_tracks_desc),
+                        icon = R.drawable.library,
+                        onClick = { onHandleLibraryActions(LibraryActions.ForceRescan) }
+                    )
+                    SettingsRowDivider()
+                    SettingsClickable(
+                        title = stringResource(R.string.whitelist_folder_tree),
+                        description = stringResource(R.string.whitelist_folder_tree_desc),
+                        icon = R.drawable.folder_rounded,
+                        onClick = {
+                            try {
+                                folderTreePicker.launch(null)
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, R.string.no_folder_picker, Toast.LENGTH_SHORT)
+                                    .show()
+                            }
                         }
-                    }
-                )
-                SettingsSwitch(
-                    title = stringResource(R.string.auto_whitelist_sub),
-                    description = stringResource(R.string.auto_whitelist_sub_desc),
-                    checked = autoAddSub,
-                    onCheckedChange = { autoAddSub = !autoAddSub }
-                )
-                SettingsChoice(
-                    title = stringResource(R.string.new_folder_policy),
-                    active = newFolderPolicy,
-                    options = policies,
-                    onSelect = { newFolderPolicy = it }
-                )
-                SettingsSwitch(
-                    title = stringResource(R.string.hide_single_album),
-                    description = stringResource(R.string.hide_single_album_desc),
-                    checked = hideSingleAlbums,
-                    onCheckedChange = { hideSingleAlbums = !hideSingleAlbums }
-                )
+                    )
+                    SettingsRowDivider()
+                    SettingsSwitch(
+                        title = stringResource(R.string.auto_whitelist_sub),
+                        description = stringResource(R.string.auto_whitelist_sub_desc),
+                        checked = autoAddSub,
+                        onCheckedChange = { autoAddSub = !autoAddSub }
+                    )
+                    SettingsRowDivider()
+                    LibraryFolderPolicy(
+                        active = newFolderPolicy,
+                        onSelect = { newFolderPolicy = it },
+                    )
+                    SettingsRowDivider()
+                    SettingsSwitch(
+                        title = stringResource(R.string.hide_single_album),
+                        description = stringResource(R.string.hide_single_album_desc),
+                        checked = hideSingleAlbums,
+                        onCheckedChange = { hideSingleAlbums = !hideSingleAlbums }
+                    )
+                }
             }
         }
 
@@ -166,14 +161,14 @@ fun SettingsLibrary(
         )
 
         item(key = "hidden_label") {
-            SettingsGroupLabel(stringResource(R.string.hidden_tracks))
+            LibrarySectionLabel(stringResource(R.string.hidden_tracks))
         }
         if (state.hiddenTracks.isEmpty()) {
             item(key = "hidden_empty") {
-                SettingsEmptyState(
+                LibraryEmptyState(
                     icon = R.drawable.hide,
                     text = stringResource(R.string.no_hidden_tracks),
-                    baseShape = settingsItemShape(isFirst = true, isLast = true),
+                    baseShape = libraryItemShape(isFirst = true, isLast = true),
                     modifier = LazyItemModifier
                 )
             }
@@ -190,7 +185,7 @@ fun SettingsLibrary(
                 isActive = false,
                 onShortClick = {},
                 backgroundColor = MaterialTheme.colorScheme.surfaceContainer,
-                shape = settingsItemShape(
+                shape = libraryItemShape(
                     isFirst = index == 0,
                     isLast = index == state.hiddenTracks.lastIndex
                 ),
@@ -201,7 +196,7 @@ fun SettingsLibrary(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.unhide),
-                            contentDescription = null
+                            contentDescription = stringResource(R.string.library_unhide_track)
                         )
                     }
                 }
@@ -209,23 +204,23 @@ fun SettingsLibrary(
         }
 
         item(key = "saf_label") {
-            SettingsGroupLabel(stringResource(R.string.saf_manager))
+            LibrarySectionLabel(stringResource(R.string.saf_manager))
         }
         item(key = "saf_open") {
             SettingsClickable(
                 title = stringResource(R.string.open_saf),
                 icon = R.drawable.open,
-                baseShape = settingsItemShape(isFirst = true, isLast = false),
+                baseShape = libraryItemShape(isFirst = true, isLast = false),
                 onClick = { safAudioPicker.launch(arrayOf("audio/*")) },
                 modifier = LazyItemModifier
             )
         }
         if (state.safTracks.isEmpty()) {
             item(key = "saf_empty") {
-                SettingsEmptyState(
+                LibraryEmptyState(
                     icon = R.drawable.db_off,
                     text = stringResource(R.string.no_saf_tracks),
-                    baseShape = settingsItemShape(isFirst = false, isLast = true),
+                    baseShape = libraryItemShape(isFirst = false, isLast = true),
                     modifier = LazyItemModifier
                 )
             }
@@ -240,7 +235,7 @@ fun SettingsLibrary(
                     .padding(start = 11.dp, end = 11.dp, bottom = 2.dp),
                 track = track,
                 backgroundColor = MaterialTheme.colorScheme.surfaceContainer,
-                shape = settingsItemShape(
+                shape = libraryItemShape(
                     isFirst = false,
                     isLast = index == state.safTracks.lastIndex
                 ),
@@ -267,7 +262,7 @@ fun SettingsLibrary(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.close),
-                            contentDescription = null
+                            contentDescription = stringResource(R.string.library_remove_imported_track)
                         )
                     }
                 }

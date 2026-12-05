@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyric_timing_title">校准歌词时间</string>
+    <string name="lyric_timing_hint">仅调整当前歌曲的歌词，不修改歌词文件。</string>
+    <string name="lyric_timing_current_earlier">提前 %1$d 毫秒</string>
+    <string name="lyric_timing_current_later">延后 %1$d 毫秒</string>
+    <string name="lyric_timing_current_synced">使用原始时间</string>
+    <string name="lyric_timing_earlier">提前 %1$d 毫秒</string>
+    <string name="lyric_timing_later">延后 %1$d 毫秒</string>
+    <string name="lyric_timing_reset">恢复原始时间</string>
+    <string name="lyric_timing_save_failed">歌词时间未保存，请重试。</string>
+</resources>

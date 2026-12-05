@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="replay_gain_title">音量统一（ReplayGain）</string>
+    <string name="replay_gain_description">按本地歌曲的音量标签调节响度。无标签的歌曲保持原音量。</string>
+    <string name="replay_gain_off">关闭</string>
+    <string name="replay_gain_track">按歌曲</string>
+    <string name="replay_gain_album">按专辑</string>
+</resources>
