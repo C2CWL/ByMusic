@@ -27,7 +27,7 @@ object OnlineTracks {
     ): CuteTrack = CuteTrack(
         mediaId = id.encode(),
         uriString = OnlinePlaybackUri.of(id),
-        artUri = artworkUrl?.takeIf(OnlineUrlPolicy::isAllowed),
+        artUri = OnlineUrlPolicy.normalizeArtwork(artworkUrl),
         title = title,
         artist = artist,
         album = album,

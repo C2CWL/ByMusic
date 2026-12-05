@@ -203,6 +203,8 @@ fun Nav(
                                 onNavigateBack = backStack::navigateBack,
                                 onQueryChange = onlineViewModel::setQuery,
                                 onSearch = onlineViewModel::search,
+                                onDeleteHistoryTerm = onlineViewModel::removeSearchHistory,
+                                onClearHistory = onlineViewModel::clearSearchHistory,
                                 onRetry = onlineViewModel::retry,
                                 onSelectPlugin = onlineViewModel::select,
                                 onLoadMore = onlineViewModel::loadMore,

@@ -68,6 +68,21 @@ object OnlineUrlPolicy {
     fun isAllowedMedia(url: String, fromGetMediaSource: Boolean = false): Boolean =
         PluginNetwork.parseMediaUrl(url, fromGetMediaSource) != null
 
+    /**
+     * Legacy plugins sometimes omit the scheme or return an HTTP cover. Images are only fetched
+     * over HTTPS: normalize before displaying, then require the same check used by the loader.
+     * Keep the raw path and signed query intact; never retry as cleartext.
+     */
+    internal fun normalizeArtwork(url: String?): String? {
+        val trimmed = url?.takeIf { it.length <= 8192 }?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val https = when {
+            trimmed.startsWith("//") -> "https:$trimmed"
+            trimmed.startsWith("http://", ignoreCase = true) -> "https:" + trimmed.substringAfter(':')
+            else -> trimmed
+        }
+        return https.takeIf { PluginNetwork.parseUrl(it) != null }
+    }
+
     /** Public http(s) for artwork. The host is checked with the same gate as plugin HTTP. */
     fun isAllowed(url: String?): Boolean {
         if (url == null || url != url.trim() || url.length > 8192) return false

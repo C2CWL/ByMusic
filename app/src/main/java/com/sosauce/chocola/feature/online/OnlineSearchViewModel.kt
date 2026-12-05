@@ -9,6 +9,7 @@ import com.sosauce.chocola.core.data.plugin.MusicFreeSheetTag
 import com.sosauce.chocola.core.data.plugin.MusicFreeSheetTagGroup
 import com.sosauce.chocola.core.data.plugin.PluginManager
 import com.sosauce.chocola.core.data.plugin.PluginMusicService
+import com.sosauce.chocola.core.data.search.OnlineSearchHistoryStore
 import com.sosauce.chocola.core.domain.model.CuteTrack
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -75,7 +76,8 @@ data class OnlineSearchUiState(
     val isEnd: Boolean = true,
     val isLoading: Boolean = false,
     val error: String? = null,
-    val submittedQuery: String? = null
+    val submittedQuery: String? = null,
+    val searchHistory: List<String> = emptyList(),
 ) {
     val selected: SearchablePlugin?
         get() = plugins.firstOrNull { it.id == selectedId } ?: plugins.firstOrNull()
@@ -85,7 +87,8 @@ data class OnlineSearchUiState(
 
 class OnlineSearchViewModel(
     private val manager: PluginManager,
-    private val service: PluginMusicService
+    private val service: PluginMusicService,
+    private val history: OnlineSearchHistoryStore,
 ) : ViewModel() {
 
     private val ui = MutableStateFlow(OnlineSearchUiState())
@@ -94,7 +97,7 @@ class OnlineSearchViewModel(
     private var discoverJob: Job? = null
     private var sheetJob: Job? = null
 
-    val state: StateFlow<OnlineSearchUiState> = combine(ui, manager.plugins) { s, entries ->
+    val state: StateFlow<OnlineSearchUiState> = combine(ui, manager.plugins, history.terms) { s, entries, recent ->
         val enabled = entries.filter { it.plugin.enabled }
         val searchable = enabled
             .filter { it.manifest.canSearchMusic }
@@ -119,7 +122,8 @@ class OnlineSearchViewModel(
                 ?: OnlineChartsState(),
             discover = s.discover.takeIf { discover -> discoverPlugins.any { it.id == discover.pluginId } }
                 ?: OnlineDiscoverState(),
-            hasAnyPlugin = entries.isNotEmpty()
+            hasAnyPlugin = entries.isNotEmpty(),
+            searchHistory = recent,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OnlineSearchUiState())
 
@@ -454,14 +458,21 @@ class OnlineSearchViewModel(
         if (currentPluginId() == id) return
         job?.cancel()
         ui.update { it.clearSearch().copy(selectedId = id) }
-        if (ui.value.query.isNotBlank()) search()
+        submit(ui.value.query, record = false)
     }
 
-    fun search() {
+    fun search(term: String) = submit(term, record = true)
+
+    fun removeSearchHistory(term: String) = history.remove(term)
+    fun clearSearchHistory() = history.clear()
+
+    private fun submit(term: String, record: Boolean) {
         val pluginId = currentPluginId() ?: return
         val s = ui.value
-        val query = s.query.trim()
+        val query = term.trim()
         if (query.isEmpty() || (s.isLoading && s.selectedId == pluginId && s.submittedQuery == query)) return
+        ui.update { it.copy(query = term) }
+        if (record) history.record(query)
         load(pluginId, query, page = 1, append = false)
     }
 
