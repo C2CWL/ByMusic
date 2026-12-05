@@ -42,7 +42,8 @@ import com.sosauce.chocola.core.presentation.preferences.rememberPauseOnMute
 import com.sosauce.chocola.core.presentation.preferences.rememberSeekButtonsDuration
 import com.sosauce.nekobites.animations.bouncySpec
 import com.sosauce.nekobites.components.settings.SelectableTile
-import com.sosauce.nekobites.components.settings.SettingsGroup
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsRowDivider
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsSection
 import com.sosauce.nekobites.components.settings.SettingsItem
 import com.sosauce.nekobites.components.settings.SettingsPicker
 import com.sosauce.nekobites.components.settings.SettingsSlider
@@ -58,7 +59,7 @@ fun ColumnScope.SettingsPlayback(
     var seekButtonsDuration by rememberSeekButtonsDuration()
     var enableEqualizer by rememberEnableEqualizer()
 
-    SettingsGroup(title = stringResource(R.string.playback)) {
+    SettingsSection(title = stringResource(R.string.playback)) {
         SettingsSlider(
             title = stringResource(R.string.seek_buttons_duration),
             value = seekButtonsDuration,
@@ -66,12 +67,14 @@ fun ColumnScope.SettingsPlayback(
             unit = "s",
             slider = { state, onChange -> WavySlider(state, onChange) }
         )
+        SettingsRowDivider()
         SettingsSwitch(
             title = stringResource(R.string.pause_on_mute),
             description = stringResource(R.string.pause_on_mute_desc),
             checked = pauseOnMute,
             onCheckedChange = { pauseOnMute = !pauseOnMute }
         )
+        SettingsRowDivider()
         SettingsSwitch(
             title = stringResource(R.string.keep_alive),
             description = stringResource(R.string.keep_alive_desc),
@@ -80,7 +83,7 @@ fun ColumnScope.SettingsPlayback(
         )
     }
 
-    SettingsGroup(title = stringResource(R.string.equalizer)) {
+    SettingsSection(title = stringResource(R.string.equalizer)) {
         SettingsSwitch(
             title = stringResource(R.string.enable_equalizer),
             icon = R.drawable.headphones,
@@ -91,7 +94,8 @@ fun ColumnScope.SettingsPlayback(
             }
         )
         AnimatedVisibility(visible = enableEqualizer) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column {
+                SettingsRowDivider()
                 SettingsPicker(title = stringResource(R.string.settings_eq_presets)) {
                     items(state.eqPresets) { preset ->
                         SelectableTile(
