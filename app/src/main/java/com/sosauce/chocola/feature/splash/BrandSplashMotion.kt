@@ -12,7 +12,7 @@ data class SplashIconBounds(val left: Float, val top: Float, val width: Float, v
 
 /**
  * Timeline and geometry of the seamless splash, as confirmed in the preview:
- * system frame (black + small disc) → identical first app frame → the disc grows
+ * black system frame → selected launcher icon → the disc grows
  * and moves to the artwork's real record centre while the artwork fades in →
  * wordmark and ring fade in → hold ≥ 700 ms (max 8 s overall) → 250 ms fade out.
  */
@@ -82,6 +82,8 @@ object BrandSplashMotion {
             r0 * (r1 / r0).pow(p)
         )
     }
+
+    fun launcherIconAlpha(t: Float): Float = 1f - smoothstep(0.08f, 0.32f, t)
 
     fun discAlpha(t: Float): Float = 1f - smoothstep(DISC_FADE_START, 1f, t)
 

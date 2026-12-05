@@ -28,11 +28,12 @@ class BrandSplashResourceTest {
     }
 
     @Test
-    fun systemSplashIsBlackPlusStaticMarkNotTheFullscreenArtwork() {
+    fun systemSplashDoesNotShowAnOldIconBeforeTheAppTakesOver() {
         val themes = locate("src/main/res/values/themes.xml").readText()
         val cute = themes.substringAfter("name=\"Theme.CuteSplash\"").substringBefore("</style>")
         assertTrue(cute.contains("@color/splash_system_background"))
-        assertTrue(cute.contains("@drawable/splash_system_mark"))
+        assertTrue(cute.contains("<item name=\"windowSplashScreenAnimatedIcon\">@android:color/transparent</item>"))
+        assertFalse(cute.contains("@drawable/splash_system_mark"))
         assertFalse(
             "the Android 12+ system splash cannot host the fullscreen vinyl image",
             cute.contains("splash_vinyl_bg")
@@ -45,18 +46,32 @@ class BrandSplashResourceTest {
             "do not let dynamic system colors override the brand first-frame black",
             v31.contains("splash_system_background")
         )
-        assertTrue(locate("src/main/res/drawable/splash_system_mark.xml").isFile)
-        assertFalse(
-            "the system mark is now a single vector drawable",
-            listOf(
-                File("src/main/res/drawable/splash_system_mark_glyph.xml"),
-                File("app/src/main/res/drawable/splash_system_mark_glyph.xml")
-            ).any { it.isFile }
-        )
         assertFalse(
             "no icon background: the disc sits directly on the black field",
             cute.contains("windowSplashScreenIconBackgroundColor")
         )
+    }
+
+    @Test
+    fun everyLauncherAliasUsesTheSameArtworkAsTheSplashPicker() {
+        val manifest = locate("src/main/AndroidManifest.xml").readText()
+        val icons = locate("src/main/java/com/sosauce/chocola/app/LauncherIcons.kt").readText()
+        val aliases = Regex("""<activity-alias android:name="\.([\w]+)"[^>]+android:icon="@mipmap/([\w]+)"""")
+            .findAll(manifest).associate { it.groupValues[1] to it.groupValues[2] }
+        assertEquals(12, aliases.size)
+        val catalog = Regex("""LauncherIcon\("([\w]+)", "[^"]+", R.drawable.([\w]+)\)""")
+            .findAll(icons).associate { it.groupValues[1] to it.groupValues[2] }
+        assertEquals(aliases, catalog)
+        catalog.values.forEach { locate("src/main/res/drawable-nodpi/$it.png") }
+    }
+
+    @Test
+    fun mediaNotificationUsesTheMonochromeLauncherGlyph() {
+        val service = locate("src/main/java/com/sosauce/chocola/app/PlaybackService.kt").readText()
+        val mark = locate("src/main/res/drawable/bymusic_notification_mark.xml").readText()
+        assertTrue(service.contains("setSmallIcon(R.drawable.bymusic_notification_mark)"))
+        assertTrue(mark.contains("@android:color/white"))
+        assertFalse(mark.contains("android:tint"))
     }
 
     @Test

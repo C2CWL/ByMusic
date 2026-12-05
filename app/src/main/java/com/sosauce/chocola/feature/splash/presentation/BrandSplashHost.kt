@@ -2,6 +2,7 @@ package com.sosauce.chocola.feature.splash.presentation
 
 import android.os.SystemClock
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -48,6 +49,7 @@ fun BrandSplashHost(
     hasMusicPermission: Boolean,
     isControllerConnected: StateFlow<Boolean>,
     handoff: BrandSplashHandoff,
+    @DrawableRes launcherIconRes: Int,
     onLeaveSystemSplash: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -97,7 +99,7 @@ fun BrandSplashHost(
             )
         }
 
-        // 1. Stay identical to the system frame until the system splash is gone.
+        // 1. Wait for the black system frame to be removed before moving the icon.
         withTimeoutOrNull(BrandSplashMotion.HANDOFF_FALLBACK_MS) {
             snapshotFlow { handoff.released }.first { it }
         }
@@ -172,7 +174,8 @@ fun BrandSplashHost(
                 grow = { grow.value },
                 chrome = { chrome.value },
                 ringActive = stage >= SplashStage.Formed,
-                systemIcon = handoff.iconBounds
+                systemIcon = handoff.iconBounds,
+                launcherIconRes = launcherIconRes
             )
         }
     }

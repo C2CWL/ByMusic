@@ -112,6 +112,14 @@ class BrandSplashMotionTest {
     }
 
     @Test
+    fun selectedIconCrossfadesIntoTheRecordBeforeTheArtworkTakesOver() {
+        assertEquals(1f, BrandSplashMotion.launcherIconAlpha(0f), eps)
+        assertTrue(BrandSplashMotion.launcherIconAlpha(0.2f) in 0.01f..0.99f)
+        assertEquals(0f, BrandSplashMotion.launcherIconAlpha(0.32f), eps)
+        assertEquals(1f, BrandSplashMotion.discAlpha(0.32f), eps)
+    }
+
+    @Test
     fun firstFrameShowsOnlyTheDiscAndLastFrameOnlyTheArtwork() {
         assertEquals(1f, BrandSplashMotion.discAlpha(0f), eps)
         assertEquals(0f, BrandSplashMotion.artAlpha(0f), eps)
