@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="settings_badge_blue_light">#0058AE</color>
+    <color name="settings_badge_blue_dark">#85BAFF</color>
+    <color name="settings_badge_teal_light">#006D67</color>
+    <color name="settings_badge_teal_dark">#66DBCA</color>
+    <color name="settings_badge_green_light">#357128</color>
+    <color name="settings_badge_green_dark">#A1D785</color>
+    <color name="settings_badge_violet_light">#6542AC</color>
+    <color name="settings_badge_violet_dark">#BEABFF</color>
+    <color name="settings_badge_pink_light">#9B3467</color>
+    <color name="settings_badge_pink_dark">#F3A5CA</color>
+    <color name="settings_badge_amber_light">#855100</color>
+    <color name="settings_badge_amber_dark">#FBC377</color>
+    <string name="settings_appearance_heading">外观与导航</string>
+    <string name="settings_playback_heading">播放与歌词</string>
+    <string name="settings_library_heading">音乐库与在线</string>
+    <string name="settings_data_heading">数据与诊断</string>
+</resources>
