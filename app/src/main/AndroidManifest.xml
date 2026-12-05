@@ -31,7 +31,7 @@
         android:resizeableActivity="true"
         android:roundIcon="@mipmap/bymusic_app_badge"
         android:supportsRtl="true"
-        android:theme="@style/Theme.CuteSplash"
+        android:theme="@style/Theme.ByMusic.Splash"
         tools:targetApi="tiramisu">
 
         <service
@@ -53,7 +53,7 @@
             android:enableOnBackInvokedCallback="true"
             android:exported="true"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.CuteSplash"
+            android:theme="@style/Theme.ByMusic.Splash"
             android:windowSoftInputMode="adjustResize"
             tools:targetApi="tiramisu">
             <intent-filter>
