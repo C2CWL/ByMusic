@@ -25,12 +25,14 @@ import com.sosauce.chocola.feature.library.presentation.main.drawer.rememberSwip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.SmallFloatingActionButton
@@ -148,6 +150,7 @@ fun SharedTransitionScope.MainScreen(
 
     val drawerState = rememberSwipeDrawerState()
     val drawerCommands = rememberDrawerCommands(drawerState)
+    var drawerPinnedFooterHeightPx by remember { mutableIntStateOf(0) }
     BackHandler(
         enabled = section == LibrarySection.Tracks && selecting && !drawerState.backEnabled && !fullPlayerVisible
     ) {
@@ -161,6 +164,8 @@ fun SharedTransitionScope.MainScreen(
         drawerState = drawerState,
         paneName = stringResource(R.string.navigation),
         onDismiss = drawerCommands::close,
+        pushContent = section == LibrarySection.Tracks,
+        pinnedFooterHeightPx = drawerPinnedFooterHeightPx,
         drawerContent = {
             LibraryDrawerSheet(
                 onClose = drawerCommands::close,
@@ -178,15 +183,15 @@ fun SharedTransitionScope.MainScreen(
                 onNavigate = onNavigate,
             )
         }
-    ) {
+    ) { drawerPushModifier ->
         when (section) {
             LibrarySection.Tracks -> {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            Column(Modifier.libraryGlass(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))) {
+            Column(drawerPushModifier.libraryGlass(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))) {
                 LibraryTopBar(
-                    handleBack = !fullPlayerVisible,
+                    handleBack = !fullPlayerVisible && !drawerState.backEnabled,
                     textFieldState = textFieldState,
                     onOpenDrawer = drawerCommands::open,
                     transparentSurface = true,
@@ -212,13 +217,14 @@ fun SharedTransitionScope.MainScreen(
                 SmallFloatingActionButton(onClick = {
                     textFieldState.edit { replace(0, length, "") }
                     locateTrackId = activeTrackId
-                }, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                }, modifier = drawerPushModifier, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Icon(painterResource(R.drawable.locate_track), stringResource(R.string.locate_current_track))
                 }
             }
         },
         bottomBar = {
             AnimatedContent(
+                modifier = Modifier.onSizeChanged { drawerPinnedFooterHeightPx = it.height },
                 targetState = multiSelectState.isInSelectionMode,
                 transitionSpec = { barsContentTransform },
             ) { isInSelectionMode ->
@@ -247,7 +253,7 @@ fun SharedTransitionScope.MainScreen(
     ) { paddingValues ->
 
         Box(
-            Modifier
+            drawerPushModifier
                 .fillMaxSize()
         ) {
             if (background.startsWith("content://")) {

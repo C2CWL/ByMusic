@@ -17,12 +17,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import kotlin.math.roundToInt
 
 internal class SwipeDrawerState(initialValue: DrawerValue) {
     private val drag = AnchoredDraggableState(initialValue)
     private var dragCanSettle = false
 
-    val offset: Float get() = drag.offset
+    val sheetOffsetPx: Int get() = drag.offset.takeIf { it.isFinite() }?.roundToInt() ?: 0
+    val pushOffsetPx: Int get() = drawerPushOffsetPx(sheetOffsetPx, closedAnchor)
     val isOpen: Boolean get() = drag.settledValue == DrawerValue.Open
     val targetValue: DrawerValue get() = drag.targetValue
     val isVisible: Boolean by derivedStateOf { progress > 0f }
