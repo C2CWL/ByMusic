@@ -26,6 +26,7 @@ import com.sosauce.chocola.core.data.datastore.PreferencesKeys.HAS_SEEN_TIP
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.HIDDEN_TRACKS
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.HIDE_SINGLE_ALBUM
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.INITIAL_SCREEN
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.FFMPEG_DECODER_FALLBACK
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.KEEP_ALIVE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.LYRICS_ALIGNMENT
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.LYRICS_FONT_SIZE
@@ -41,6 +42,7 @@ import com.sosauce.chocola.core.data.datastore.PreferencesKeys.PALETTE_STYLE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.PAUSE_ON_MUTE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.PLAYLIST_SORT
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.REGEX_FILTER
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.REPLAY_GAIN_MODE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SAF_TRACKS
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SEEK_BUTTONS_DURATION
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SHOW_ALBUM_NAME
@@ -50,6 +52,7 @@ import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SORT_ALBUMS_ASCEN
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SORT_ARTISTS_ASCENDING
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SORT_PLAYLISTS_ASCENDING
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SORT_TRACKS_ASCENDING
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SPLASH_STYLE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.THEME
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.OLED_BLACK
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.THUMB_STYLE
@@ -71,11 +74,20 @@ import com.sosauce.chocola.core.designsystem.NowPlayingButton
 import com.sosauce.chocola.core.designsystem.ThumbStyle
 import com.sosauce.chocola.core.designsystem.TrackStyle
 import com.sosauce.chocola.core.designsystem.toHiddenNowPlayingButtons
+import com.sosauce.chocola.core.domain.player.ReplayGainMode
+import com.sosauce.chocola.feature.splash.BrandSplashStyle
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.runBlocking
+
+@Composable
+internal fun rememberReplayGainMode() =
+    rememberPreference(key = REPLAY_GAIN_MODE, defaultValue = ReplayGainMode.OFF.name)
+
+@Composable
+internal fun rememberBrandSplashStyle() =
+    rememberPreference(key = SPLASH_STYLE, defaultValue = BrandSplashStyle.Classic.key)
 
 @Composable
 fun rememberAppTheme() =
@@ -252,8 +264,16 @@ fun rememberNowPlayingShapeMorph() =
     rememberPreference(key = NOW_PLAYING_SHAPE_MORPH, defaultValue = true)
 
 @Composable
+internal fun rememberFfmpegDecoderFallback() =
+    rememberPreference(key = FFMPEG_DECODER_FALLBACK, defaultValue = false)
+
+@Composable
 fun rememberKeepAlive() =
     rememberPreference(key = KEEP_ALIVE, defaultValue = false)
+
+@Composable
+fun rememberLocalCrossfade() =
+    rememberPreference(key = com.sosauce.chocola.core.data.datastore.PreferencesKeys.LOCAL_CROSSFADE, defaultValue = false)
 
 
 @Composable
@@ -309,15 +329,13 @@ fun rememberHideSingleAlbums() =
     rememberPreference(key = HIDE_SINGLE_ALBUM, defaultValue = false)
 
 @Composable
-fun rememberInitialScreenBlocking(): Screen {
+fun rememberStartupDestinationBlocking(): String {
     val context = LocalContext.current
-
-    val screen = runBlocking {
-        context.dataStore.data.mapLatest {
-            it[INITIAL_SCREEN] ?: Screen.Main.toString()
-        }.first()
+    return remember(context) {
+        runBlocking {
+            context.dataStore.data.first()[INITIAL_SCREEN] ?: Screen.Main.toString()
+        }
     }
-    return Screen.toScreen(screen)
 }
 //
 //suspend fun getPauseOnMute(context: Context) =

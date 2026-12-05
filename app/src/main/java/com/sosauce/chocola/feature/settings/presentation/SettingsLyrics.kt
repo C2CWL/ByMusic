@@ -31,7 +31,8 @@ import com.sosauce.chocola.core.presentation.preferences.rememberLyricsAlignment
 import com.sosauce.chocola.core.presentation.preferences.rememberLyricsFontSize
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsRowDivider
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSection
-import com.sosauce.nekobites.components.settings.SettingsStepper
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSwitch
 
 @Composable
@@ -84,12 +85,37 @@ fun ColumnScope.SettingsLyrics() {
             }
         }
         SettingsRowDivider()
-        SettingsStepper(
-            title = stringResource(R.string.font_size),
-            value = lyricsFontSize,
-            range = 20..30,
-            onValueChange = { lyricsFontSize = it }
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.font_size),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            FilledTonalIconButton(
+                onClick = { lyricsFontSize = (lyricsFontSize - 1).coerceIn(20, 30) },
+                enabled = lyricsFontSize > 20,
+                shapes = IconButtonDefaults.shapes(),
+            ) {
+                Icon(painterResource(R.drawable.remove), stringResource(R.string.lyrics_font_smaller))
+            }
+            Text(
+                text = lyricsFontSize.toString(),
+                modifier = Modifier.widthIn(min = 32.dp),
+                style = MaterialTheme.typography.titleLargeEmphasized,
+                textAlign = TextAlign.Center,
+            )
+            FilledTonalIconButton(
+                onClick = { lyricsFontSize = (lyricsFontSize + 1).coerceIn(20, 30) },
+                enabled = lyricsFontSize < 30,
+                shapes = IconButtonDefaults.shapes(),
+            ) {
+                Icon(painterResource(R.drawable.add), stringResource(R.string.lyrics_font_larger))
+            }
+        }
         SettingsRowDivider()
         SettingsSwitch(
             title = stringResource(R.string.art_lyrics),

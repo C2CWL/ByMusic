@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="online_search_start_title">搜索在线音乐</string>
+    <string name="online_search_start_body">输入歌曲、歌手或专辑，点击搜索或按键盘上的搜索键。</string>
+</resources>

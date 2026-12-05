@@ -3,6 +3,7 @@ package com.sosauce.chocola.core.data.plugin
 import com.sosauce.chocola.core.domain.model.CuteTrack
 import com.sosauce.chocola.core.domain.online.OnlineMediaId
 import com.sosauce.chocola.core.domain.online.OnlineTracks
+import com.sosauce.chocola.core.domain.online.OnlineUrlPolicy
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -24,6 +25,13 @@ object MusicFreeItems {
         else -> null
     }
 
+    /** MusicFree uses artwork for tracks; older lists also use coverImg/cover. */
+    fun JsonObject.artworkUrl(): String? = sequenceOf("artwork", "coverImg", "cover")
+        .mapNotNull { key ->
+            (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+        }
+        .firstNotNullOfOrNull(OnlineUrlPolicy::normalizeArtwork)
+
     /** `duration` is seconds in the protocol; some plugins send strings. */
     fun JsonObject.durationMillis(): Long {
         val p = this["duration"] as? JsonPrimitive ?: return 0
@@ -44,6 +52,19 @@ object MusicFreeItems {
         return Json.encodeToString(JsonArray.serializer(), JsonArray(values))
     }
 
+    /** Recover the component values of an evicted item, including numeric ids. */
+    internal fun restoreTrackItem(trackId: String, primaryKey: List<String>, platform: String): JsonObject? {
+        val keys = primaryKey.ifEmpty { listOf("id") }
+        if (keys == listOf("id")) return JsonObject(mapOf("id" to JsonPrimitive(trackId), "platform" to JsonPrimitive(platform)))
+        val values = runCatching { Json.parseToJsonElement(trackId) }.getOrNull() as? JsonArray ?: return null
+        if (values.size != keys.size || values.any { it !is JsonPrimitive }) return null
+        // Older keys that excluded id remain playable as long as their exact original item is
+        // present; if it was evicted there is no safe way to guess the plugin's real id.
+        val parts = keys.zip(values).toMap()
+        if ((parts["id"] as? JsonPrimitive)?.contentOrNull.isNullOrBlank()) return null
+        return JsonObject(parts + ("platform" to JsonPrimitive(platform)))
+    }
+
     /** Builds the player track for a search result; null when the item has no id or title. */
     fun toTrack(pluginId: String, primaryKey: List<String>, item: JsonObject): CuteTrack? {
         val trackId = trackIdOf(item, primaryKey) ?: return null
@@ -53,7 +74,7 @@ object MusicFreeItems {
             title = title,
             artist = item.string("artist").orEmpty(),
             album = item.string("album").orEmpty(),
-            artworkUrl = item.string("artwork"),
+            artworkUrl = item.artworkUrl(),
             durationMillis = item.durationMillis()
         )
     }
@@ -85,11 +106,17 @@ class OnlineMusicItemStore(
         map[id.encode()]
     }
 
-    fun putAll(items: Map<OnlineMediaId, JsonObject>) = synchronized(lock) {
+    fun putAll(items: Map<OnlineMediaId, JsonObject>, retainedTrackIds: Set<String> = emptySet()) = synchronized(lock) {
         if (items.isEmpty()) return
         ensureLoaded()
-        for ((id, item) in items) map[id.encode()] = item
-        persist()
+        var changed = false
+        for ((id, item) in items) {
+            val key = id.encode()
+            if (key in retainedTrackIds && map[key] != null) continue
+            map[key] = item
+            changed = true
+        }
+        if (changed) persist()
     }
 
     private fun ensureLoaded() {

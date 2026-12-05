@@ -1,1 +1,1 @@
-Chocola; basit, hızlı ve internet gerektirmeyen bir müzik çalma uygulamasıdır!
+Yerel arşiv ve isteğe bağlı çevrimiçi eklentilerle açık kaynak müzik çalar.

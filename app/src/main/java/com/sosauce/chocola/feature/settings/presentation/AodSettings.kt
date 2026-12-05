@@ -9,7 +9,8 @@ import com.sosauce.chocola.R
 import com.sosauce.chocola.core.presentation.preferences.rememberAodEnableGestures
 import com.sosauce.chocola.core.presentation.preferences.rememberAodShowControls
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsClickable
-import com.sosauce.nekobites.components.settings.SettingsGroup
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsSection
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsRowDivider
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSwitch
 
 @Composable
@@ -19,7 +20,7 @@ fun ColumnScope.AodSettings(
     var enableGestures by rememberAodEnableGestures()
     var showControls by rememberAodShowControls()
 
-    SettingsGroup {
+    SettingsSection {
         SettingsClickable(
             title = stringResource(R.string.start_aod),
             icon = R.drawable.brightness_medium,
@@ -27,13 +28,14 @@ fun ColumnScope.AodSettings(
         )
     }
 
-    SettingsGroup {
+    SettingsSection {
         SettingsSwitch(
             title = stringResource(R.string.enable_gestures),
             description = stringResource(R.string.enable_gestures_desc),
             checked = enableGestures,
             onCheckedChange = { enableGestures = !enableGestures }
         )
+        SettingsRowDivider()
         SettingsSwitch(
             title = stringResource(R.string.show_controls),
             checked = showControls,

@@ -19,6 +19,18 @@ class OutputObservationsTest {
         assertNull(reports.current.value)
     }
 
+    @Test fun closingOverlapRestoresAnOutputThatIsStillPlaying() {
+        val reports = OutputObservations()
+        val original = OutputObservation(OutputBackend.AudioTrack, 48000, listOf("Speaker"))
+        val outgoing = reports.open(original)
+        val incoming = reports.open(OutputObservation(OutputBackend.AudioTrack, 44100))
+        incoming.close()
+
+        assertEquals(original, reports.current.value)
+        outgoing.close()
+        assertNull(reports.current.value)
+    }
+
     @Test fun activeOutputCanReportRouteWithoutInventingHardwareRate() {
         val reports = OutputObservations()
         val initial = OutputObservation(OutputBackend.AudioTrack, 44100)

@@ -1,1 +1,1 @@
-Chocola est un lecteur de musique beau et puissant pour Android!
+Lecteur libre avec bibliothèque locale et extensions en ligne facultatives.

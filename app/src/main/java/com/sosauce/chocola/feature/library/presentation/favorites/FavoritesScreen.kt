@@ -1,5 +1,6 @@
 package com.sosauce.chocola.feature.library.presentation.favorites
 
+import com.sosauce.chocola.feature.library.presentation.main.drawer.LocalLibraryDrawerPlacement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,10 +43,12 @@ fun FavoritesScreen(
     val lazyState = rememberLazyListState()
     val multiSelectState = rememberSweetSelectState<CuteTrack>()
 
+    val drawer = LocalLibraryDrawerPlacement.current
     Scaffold(
-        bottomBar = { MiniPlayerBarHost(musicState = musicState) },
+        bottomBar = { Box(drawer.pinnedFooter) { MiniPlayerBarHost(musicState = musicState) } },
         topBar = {
             TopAppBar(
+                modifier = drawer.pushed,
                 title = { Text(stringResource(R.string.favorite)) },
                 navigationIcon = {
                     val openDrawer = onOpenDrawer
@@ -65,7 +68,7 @@ fun FavoritesScreen(
                 top = paddingValues.calculateTopPadding(),
                 bottom = paddingValues.calculateBottomPadding() + 72.dp
             ),
-            modifier = Modifier.fillMaxSize()
+            modifier = drawer.pushed.fillMaxSize()
         ) {
             item(key = "toolbar", contentType = "toolbar") {
                 LibraryListToolbar(

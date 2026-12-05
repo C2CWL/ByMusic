@@ -26,3 +26,5 @@
 
 # JNI names for the opt-in enhanced audio build.
 -keep class com.sosauce.chocola.core.data.audio.OboeBridge { native <methods>; }
+# Media3 discovers this optional renderer by name. These rules match nothing in the base APK.
+-keep class androidx.media3.decoder.ffmpeg.** { *; }

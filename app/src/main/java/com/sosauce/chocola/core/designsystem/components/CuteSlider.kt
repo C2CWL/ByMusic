@@ -36,6 +36,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,11 +45,13 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.R
+import com.sosauce.chocola.core.data.audio.LocalWaveformReader
 import com.sosauce.chocola.core.designsystem.ThumbStyle
 import com.sosauce.chocola.core.designsystem.TrackStyle
 import com.sosauce.chocola.core.domain.player.MusicState
@@ -68,6 +71,19 @@ fun CuteSlider(
     val thumbStyle by rememberThumbStyle()
     val trackStyle by rememberTrackStyle()
     val dynamicDuration by rememberDynamicDuration()
+    val track = musicState.track
+    val waveform = if (!compact && trackStyle == TrackStyle.WAVEFORM &&
+        musicState.isPlayerReady && !track.isOnline && musicState.duration > 0L
+    ) {
+        val context = LocalContext.current.applicationContext
+        // A new source gets a fresh null state immediately; never display the previous envelope.
+        key(track.mediaId, track.uriText, musicState.duration) {
+            val bars by produceState<FloatArray?>(initialValue = null) {
+                value = LocalWaveformReader.read(context, track.mediaId, track.uriText, musicState.duration)
+            }
+            bars
+        }
+    } else null
 
     var tempSliderValue by remember(musicState.track.mediaId) { mutableStateOf<Float?>(null) }
     var lastHapticSecond by remember { mutableLongStateOf(-1L) }
@@ -203,7 +219,14 @@ fun CuteSlider(
                         sliderState = trackState
                     )
 
-                    TrackStyle.STRAIGHT -> StraightTrack(trackState)
+                    TrackStyle.WAVEFORM -> {
+                        if (waveform == null) {
+                            StraightTrack(trackState)
+                        } else {
+                            WaveformProgressTrack(waveform, trackState)
+                        }
+                    }
+                    else -> StraightTrack(trackState)
                 }
             }
         )

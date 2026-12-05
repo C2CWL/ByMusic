@@ -156,6 +156,11 @@ dependencies {
     // Media
     implementation(libs.androidx.media3.common)
     implementation(libs.androidx.media3.exoplayer)
+    if (nativeAudio) {
+        val ffmpegAar = rootProject.layout.buildDirectory.file("native-audio/media3-ffmpeg.aar").get().asFile
+        require(ffmpegAar.isFile) { "Run scripts/native-audio/build-ffmpeg.sh before building enhanced audio." }
+        implementation(files(ffmpegAar))
+    }
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.effect)
