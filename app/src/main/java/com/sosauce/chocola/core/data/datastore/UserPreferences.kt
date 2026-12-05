@@ -47,6 +47,7 @@ import com.sosauce.chocola.core.designsystem.NewFolderPolicy
 import com.sosauce.chocola.core.designsystem.NowPlayingButton
 import com.sosauce.chocola.core.designsystem.toHiddenNowPlayingButtons
 import com.sosauce.chocola.core.domain.model.AlbumSort
+import com.sosauce.chocola.core.domain.model.LyricTimingOffset
 import com.sosauce.chocola.core.domain.model.ArtistSort
 import com.sosauce.chocola.core.domain.model.PlaylistSort
 import com.sosauce.chocola.core.domain.model.SearchSettings
@@ -55,6 +56,7 @@ import com.sosauce.chocola.core.domain.model.TracksSettings
 import com.sosauce.chocola.core.domain.util.addOrRemove
 import com.sosauce.chocola.core.domain.util.copyMutate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -71,9 +73,24 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 
+import java.io.IOException
+
 class UserPreferences(
     private val context: Context
 ) {
+
+    internal fun observeLyricTimingOffset(trackKey: String) =
+        PreferencesKeys.lyricTimingOffset(trackKey).let { key ->
+            context.dataStore.data.map { LyricTimingOffset.clamp(it[key] ?: 0) }
+                .catch { if (it is IOException) emit(0) else throw it }
+                .distinctUntilChanged()
+        }
+
+    internal suspend fun setLyricTimingOffset(trackKey: String, offsetMs: Int) {
+        val key = PreferencesKeys.lyricTimingOffset(trackKey)
+        val offset = LyricTimingOffset.clamp(offsetMs)
+        context.dataStore.edit { if (offset == 0) it.remove(key) else it[key] = offset }
+    }
 
     private val json = Json {
         prettyPrint = true

@@ -1,7 +1,7 @@
 package com.sosauce.chocola.core.data.plugin
 
 import com.sosauce.chocola.core.data.plugin.MusicFreeItems.string
-import com.sosauce.chocola.core.domain.online.OnlineUrlPolicy
+import com.sosauce.chocola.core.data.plugin.MusicFreeItems.artworkUrl
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -89,9 +89,7 @@ internal object MusicFreeRecommendationParser {
         if (this !is JsonObject) return null
         if (string("id").isNullOrBlank()) return null
         val title = firstString("title", "name").orEmpty().ifBlank { return null }
-        val artwork = sequenceOf("artwork", "coverImg", "cover")
-            .mapNotNull { string(it) }
-            .firstOrNull(OnlineUrlPolicy::isAllowed)
+        val artwork = artworkUrl()
         return MusicFreeSheetItem(title, artwork, this)
     }
 

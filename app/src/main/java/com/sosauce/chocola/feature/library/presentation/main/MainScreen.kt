@@ -370,6 +370,8 @@ private fun SharedTransitionScope.LibrarySectionContent(
                 onNavigateBack = onBackToTracks,
                 onQueryChange = onlineViewModel::setQuery,
                 onSearch = onlineViewModel::search,
+                onDeleteHistoryTerm = onlineViewModel::removeSearchHistory,
+                onClearHistory = onlineViewModel::clearSearchHistory,
                 onRetry = onlineViewModel::retry,
                 onSelectPlugin = onlineViewModel::select,
                 onLoadMore = onlineViewModel::loadMore,

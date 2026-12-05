@@ -1,7 +1,7 @@
 package com.sosauce.chocola.feature.playing.presentation.components
 
 import com.sosauce.chocola.feature.playing.presentation.VinylLayout
-import org.junit.Assert.assertSame
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.hypot
@@ -32,28 +32,11 @@ class PressedVinylTextureTest {
     }
 
     @Test
-    fun movingLightsStayInBoundsAndReuseSlotsAcrossRespawns() {
-        val lights = PressedVinylLights()
-        val dust = lights.dust.copyOf()
-        val comets = lights.comets.copyOf()
-        assertTrue(dust.size in 60..90)
-        assertTrue(comets.size in 3..5)
-        repeat(900) { frame ->
-            lights.update(frame / 30f, radiusDp = 180f)
-            for (index in comets.indices) {
-                val comet = lights.comets[index]
-                assertSame(comets[index], comet)
-                assertTrue(comet.radius in .55f..0.94f)
-                assertTrue(PressedVinylTexture.grooves.any { it.radius == comet.radius })
-                assertTrue(comet.speed in 20f..70f && comet.angle >= 0f && comet.angle < 360f)
-                assertTrue(comet.alpha in 0f..0.85f && comet.age < comet.lifetime)
-            }
-            for (index in dust.indices) {
-                val particle = lights.dust[index]
-                assertSame(dust[index], particle)
-                assertTrue(particle.radius in VinylLayout.PORTRAIT_COVER_FRACTION..1.08f)
-                assertTrue(particle.alpha in 0f..0.9f && particle.age < particle.lifetime)
-            }
-        }
+    fun reflectionMovesSlowlyAndWrapsWithoutAJump() {
+        assertEquals(0f, PressedVinylTexture.sheenAngle(-1f), .001f)
+        assertEquals(8f, PressedVinylTexture.sheenAngle(1f), .001f)
+        assertEquals(180f, PressedVinylTexture.sheenAngle(22.5f), .001f)
+        assertEquals(0f, PressedVinylTexture.sheenAngle(45f), .001f)
+        assertEquals(8f, PressedVinylTexture.sheenAngle(46f), .001f)
     }
 }

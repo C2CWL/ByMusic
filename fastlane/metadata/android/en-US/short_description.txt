@@ -1,1 +1,1 @@
-Chocola is a cute and powerful offline music player app for Android!
+Open-source music player with a local library and optional online plugins.
