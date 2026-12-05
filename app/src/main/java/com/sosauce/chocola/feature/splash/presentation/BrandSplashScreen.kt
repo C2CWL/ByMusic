@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -46,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.Font
@@ -59,6 +61,8 @@ import androidx.compose.material3.Text
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.sosauce.chocola.R
+import com.sosauce.chocola.app.LAUNCHER_ART_CORNER_FRACTION
+import com.sosauce.chocola.app.LAUNCHER_ART_FACE_FRACTION
 import com.sosauce.chocola.core.designsystem.theme.SystemUiController
 import com.sosauce.chocola.feature.splash.BrandSplashGate
 import com.sosauce.chocola.feature.splash.BrandSplashLayout
@@ -87,6 +91,7 @@ fun BrandSplashScreen(
     @DrawableRes launcherIconRes: Int,
 ) {
     val launcherIcon = painterResource(launcherIconRes)
+    val appName = stringResource(R.string.app_name)
     val activity = LocalActivity.current
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val animatorScale = rememberAnimatorDurationScale()
@@ -108,7 +113,7 @@ fun BrandSplashScreen(
             .fillMaxSize()
             .background(Color.Black)
             .onGloballyPositioned { originInWindow = it.positionInWindow() }
-            .semantics { contentDescription = "ByMusic" }
+            .semantics { contentDescription = appName }
     ) {
         Image(
             painter = painterResource(R.drawable.splash_vinyl_bg),
@@ -142,12 +147,14 @@ fun BrandSplashScreen(
             )
             if (iconAlpha > 0f) {
                 val side = disc.radius * 2f
-                val corner = CornerRadius(side * 0.23f)
+                val corner = CornerRadius(side * LAUNCHER_ART_CORNER_FRACTION)
                 iconClip.reset()
                 iconClip.addRoundRect(RoundRect(Rect(0f, 0f, side, side), corner))
                 translate(disc.centerX - disc.radius, disc.centerY - disc.radius) {
                     clipPath(iconClip) {
-                        with(launcherIcon) { draw(Size(side, side), alpha = iconAlpha) }
+                        scale(1f / LAUNCHER_ART_FACE_FRACTION, pivot = Offset(side / 2f, side / 2f)) {
+                            with(launcherIcon) { draw(Size(side, side), alpha = iconAlpha) }
+                        }
                     }
                 }
             }
