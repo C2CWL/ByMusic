@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -71,7 +72,7 @@ fun ColumnScope.SettingsNowPlaying() {
         ArtworkShape.HEART
     )
     val thumbs = listOf(ThumbStyle.STRAIGHT, ThumbStyle.BALL, ThumbStyle.MORPHING)
-    val tracks = listOf(TrackStyle.WAVY, TrackStyle.STRAIGHT)
+    val tracks = listOf(TrackStyle.WAVY, TrackStyle.STRAIGHT, TrackStyle.WAVEFORM)
 
     SettingsGroup {
         SettingsClickable(
@@ -115,7 +116,11 @@ fun ColumnScope.SettingsNowPlaying() {
                     width = 120.dp
                 ) {
                     Box(Modifier.padding(horizontal = 12.dp)) {
-                        TrackStyle.toTrack(track, true, rememberSliderState(value = 0.5f))
+                        if (track == TrackStyle.WAVEFORM) {
+                            Text(stringResource(R.string.slider_track_local_waveform))
+                        } else {
+                            TrackStyle.toTrack(track, true, rememberSliderState(value = 0.5f))
+                        }
                     }
                 }
             }
