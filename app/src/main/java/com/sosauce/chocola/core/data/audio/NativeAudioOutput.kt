@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
@@ -35,13 +36,14 @@ internal class NativeAudioOutput(context: Context) {
             override fun getAudioOutput(config: AudioOutputProvider.OutputConfig): AudioOutput {
                 val selected = mode
                 val api = selected.oboeApi ?: return super.getAudioOutput(config)
-                if (selected == failedMode || config.isOffload || config.isTunneling ||
+                if (selected == failedMode) return super.getAudioOutput(config)
+                if (config.isOffload || config.isTunneling ||
                     config.virtualDeviceId != C.INDEX_UNSET || config.usePlaybackParameters
-                ) return super.getAudioOutput(config)
+                ) return fallbackFor(config, OutputFallbackReason.StreamFormat)
                 val channels = Integer.bitCount(config.channelMask)
                 if (channels !in 1..2 || config.sampleRate <= 0 ||
                     config.encoding !in listOf(C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT)
-                ) return super.getAudioOutput(config)
+                ) return fallbackFor(config, OutputFallbackReason.StreamFormat)
 
                 val exclusive = selected == AudioOutputMode.OBOE_USB_EXCLUSIVE
                 // Keep platform audio effects on AudioTrack; never advertise exclusive USB
@@ -57,25 +59,31 @@ internal class NativeAudioOutput(context: Context) {
                     }
                 } else 0
                 val output = try {
-                    OboePcmOutput.open(api, config, channels, dacId, exclusive) {
+                    if (!OboeBridge.available) return fallbackFor(config, OutputFallbackReason.NativeLibraryUnavailable)
+                    OboePcmOutput.open(
+                        api, config, channels, dacId, exclusive, audioManager,
+                    ) { reason ->
                         failedMode = selected
-                        AudioOutputState.publish(UsbAudioStatus.Unsupported)
+                        AudioOutputState.publish(UsbAudioStatus.Fallback(reason))
                     }
                 } catch (_: LinkageError) {
-                    null
+                    return fallbackFor(config, OutputFallbackReason.NativeLibraryUnavailable)
                 } catch (_: RuntimeException) {
                     null
-                }
-                if (output == null) {
-                    AudioOutputState.publish(UsbAudioStatus.Unsupported)
-                    return super.getAudioOutput(config)
-                }
+                } ?: return fallbackFor(config, OutputFallbackReason.NativeOpenRejected)
                 AudioOutputState.publish(UsbAudioStatus.NativeMode(exclusive, output.getSampleRate()))
                 return FallbackOboeOutput(
                     output,
                     openFallback = { openSystemOutput(config) },
                     keepNative = { selected == mode && !effectsEnabled },
                 )
+            }
+            private fun fallbackFor(
+                config: AudioOutputProvider.OutputConfig,
+                reason: OutputFallbackReason,
+            ): AudioOutput {
+                AudioOutputState.publish(UsbAudioStatus.Fallback(reason))
+                return super.getAudioOutput(config)
             }
             private fun openSystemOutput(config: AudioOutputProvider.OutputConfig): AudioOutput =
                 super.getAudioOutput(config)
@@ -98,7 +106,8 @@ private class OboePcmOutput(
     private var handle: Long,
     private val rate: Int,
     private val bytesPerFrame: Int,
-    private val onFailure: () -> Unit,
+    private val audioManager: AudioManager?,
+    private val onFailure: (OutputFallbackReason) -> Unit,
     private val onRelease: () -> Unit = { AudioOutputState.clearNativeMode() },
 ) : AudioOutput {
     private val listeners = mutableSetOf<AudioOutput.Listener>()
@@ -110,12 +119,49 @@ private class OboePcmOutput(
     private var released = false
     private var failed = false
     private var volume = 1f
+    private var deviceIds = emptyList<Int>()
+    private var deviceNames = emptyList<String>()
+    private var nextRouteCheckMillis = 0L
+    private val observed = playbackOutputObservations.open(nativeObservation())
+
+    private fun nativeObservation(): OutputObservation {
+        // A diagnostics failure must not interrupt a working output.
+        val facts = if (handle != 0L) runCatching { OboeBridge.outputFacts(handle) }.getOrNull() else null
+        val backend = when (facts?.getOrNull(0)) {
+            1 -> OutputBackend.AAudio
+            2 -> OutputBackend.OpenSLES
+            else -> OutputBackend.Oboe
+        }
+        val ids = facts?.drop(4)?.filter { it > 0 }.orEmpty()
+        if (ids != deviceIds || (ids.isNotEmpty() && deviceNames.isEmpty())) {
+            deviceIds = ids
+            deviceNames = if (ids.isEmpty()) emptyList() else runCatching {
+                val devices = audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS).orEmpty()
+                ids.mapNotNull { id ->
+                    devices.singleOrNull { it.id == id }?.productName?.toString()?.trim()
+                        ?.takeIf(String::isNotEmpty)
+                }.distinct()
+            }.getOrDefault(emptyList())
+        }
+        return OutputObservation(
+            backend,
+            facts?.getOrNull(1)?.takeIf { it > 0 },
+            deviceNames,
+            facts?.getOrNull(2)?.takeIf { it >= 0 }?.let { it == 1 },
+            facts?.getOrNull(3)?.takeIf { it > 0 },
+        )
+    }
+
+    private fun refreshObservation(now: Long = SystemClock.elapsedRealtime()) {
+        nextRouteCheckMillis = now + 2_000L
+        observed.update(nativeObservation())
+    }
 
     override fun play() {
         if (!released && !failed && !playing) {
             stopping = false
             playing = OboeBridge.start(handle)
-            if (!playing) markFailed()
+            if (!playing) markFailed() else refreshObservation()
         }
     }
 
@@ -156,6 +202,7 @@ private class OboePcmOutput(
         positionReported = false
         stopping = false
         if (handle == 0L || (playing && !OboeBridge.start(handle))) markFailed()
+        else refreshObservation()
     }
 
     override fun stop() {
@@ -166,6 +213,7 @@ private class OboePcmOutput(
     override fun release() {
         if (released) return
         released = true
+        observed.close()
         if (handle != 0L) OboeBridge.close(handle)
         handle = 0L
         val callbacks = listeners.toList()
@@ -188,7 +236,13 @@ private class OboePcmOutput(
             else markFailed()
             if (playing && !positionReported && readFrames > 0L) {
                 positionReported = true
+                refreshObservation()
                 listeners.toList().forEach { it.onPositionAdvancing(System.currentTimeMillis()) }
+            } else if (playing && !failed) {
+                // Route can switch between already-connected devices, with the
+                // same Oboe stream. Throttle this read even when position is hot.
+                val now = SystemClock.elapsedRealtime()
+                if (now >= nextRouteCheckMillis) refreshObservation(now)
             }
             if (playing && stopping && readFrames >= writtenFrames) pause()
         }
@@ -212,7 +266,7 @@ private class OboePcmOutput(
     override fun setPreferredDevice(preferredDevice: AudioDeviceInfo?) {
         // If Android requests an explicit route after native setup, recreate
         // with the platform provider, which understands routing changes.
-        if (preferredDevice != null) markFailed()
+        if (preferredDevice != null) markFailed(OutputFallbackReason.ExplicitRoute)
     }
 
     override fun canReuseAudioOutput(
@@ -221,10 +275,11 @@ private class OboePcmOutput(
         newConfig: AudioOutputProvider.OutputConfig,
     ): Boolean = !failed && currentConfig == newConfig
 
-    private fun markFailed() {
+    private fun markFailed(reason: OutputFallbackReason = OutputFallbackReason.NativeDisconnected) {
         if (failed) return
         failed = true
-        onFailure()
+        observed.close()
+        onFailure(reason)
     }
 
     companion object {
@@ -234,7 +289,8 @@ private class OboePcmOutput(
             channels: Int,
             dacId: Int,
             exclusive: Boolean,
-            onFailure: () -> Unit,
+            audioManager: AudioManager?,
+            onFailure: (OutputFallbackReason) -> Unit,
         ): OboePcmOutput? {
             if (!OboeBridge.available) return null
             val floatEncoding = config.encoding == C.ENCODING_PCM_FLOAT
@@ -243,7 +299,8 @@ private class OboePcmOutput(
             }
             val cli = open()
             if (cli == 0L) return null
-            return OboePcmOutput(open, cli, config.sampleRate, channels * if (floatEncoding) 4 else 2, onFailure)
+            val frameBytes = channels * if (floatEncoding) 4 else 2
+            return OboePcmOutput(open, cli, config.sampleRate, frameBytes, audioManager, onFailure)
         }
     }
 }
@@ -278,17 +335,17 @@ private class FallbackOboeOutput(
     }
 
     override fun write(buffer: ByteBuffer, encodedAccessUnitCount: Int, presentationTimeUs: Long): Boolean {
-        if (delegate === oboe && !keepNative()) useAudioTrack(reportFailure = false)
+        if (delegate === oboe && !keepNative()) useAudioTrack()
         return try {
             delegate.write(buffer, encodedAccessUnitCount, presentationTimeUs)
         } catch (e: AudioOutput.WriteException) {
             if (delegate !== oboe) throw e
-            useAudioTrack(reportFailure = true)
+            useAudioTrack()
             delegate.write(buffer, encodedAccessUnitCount, presentationTimeUs)
         }
     }
 
-    private fun useAudioTrack(reportFailure: Boolean) {
+    private fun useAudioTrack() {
         if (delegate !== oboe) return
         if (!detachedNative) {
             offsetUs = oboe.submittedPositionUs()
@@ -307,7 +364,6 @@ private class FallbackOboeOutput(
         fallback.setVolume(volume)
         fallback.setPreferredDevice(preferredDevice)
         playerId?.let(fallback::setPlayerId)
-        if (reportFailure) AudioOutputState.publish(UsbAudioStatus.Unsupported)
         if (started) fallback.play()
     }
 
@@ -375,4 +431,5 @@ private object OboeBridge {
     external fun write(handle: Long, data: ByteBuffer, byteOffset: Int, frames: Int, gain: Float): Int
     external fun positionFrames(handle: Long): Long
     external fun bufferFrames(handle: Long): Long
+    external fun outputFacts(handle: Long): IntArray?
 }

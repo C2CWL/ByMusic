@@ -36,6 +36,7 @@ import com.sosauce.chocola.R
 import com.sosauce.chocola.BuildConfig
 import com.sosauce.chocola.core.data.audio.AudioOutputMode
 import com.sosauce.chocola.core.data.audio.NativeAudioOutput
+import com.sosauce.chocola.core.data.audio.ObservedAudioTrackProvider
 import com.sosauce.chocola.core.data.audio.UsbAudioOutput
 import com.sosauce.chocola.core.data.audio.AudioDiagnostics
 import com.sosauce.chocola.core.data.audio.EqualizerManager
@@ -456,13 +457,13 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         val nativeOutput = if (BuildConfig.NATIVE_AUDIO_ENABLED) NativeAudioOutput(applicationContext) else null
         val player: ExoPlayer = ExoPlayer.Builder(applicationContext)
             .apply {
-                if (usbOutput != null || nativeOutput != null) {
-                    val baseOutput = AudioTrackAudioOutputProvider.Builder(applicationContext).build()
-                    val platformOutput = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        usbOutput?.provider(baseOutput) ?: baseOutput
-                    } else baseOutput
-                    setAudioOutputProvider(nativeOutput?.provider(platformOutput) ?: platformOutput)
-                }
+                val baseOutput = ObservedAudioTrackProvider(
+                    AudioTrackAudioOutputProvider.Builder(applicationContext).build()
+                )
+                val platformOutput = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    usbOutput?.provider(baseOutput) ?: baseOutput
+                } else baseOutput
+                setAudioOutputProvider(nativeOutput?.provider(platformOutput) ?: platformOutput)
             }
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(dataSourceFactory)

@@ -40,6 +40,9 @@ import com.sosauce.chocola.R
 import com.sosauce.chocola.BuildConfig
 import com.sosauce.chocola.core.data.audio.AudioOutputMode
 import com.sosauce.chocola.core.data.audio.AudioOutputState
+import com.sosauce.chocola.core.data.audio.OutputBackend
+import com.sosauce.chocola.core.data.audio.OutputFallbackReason
+import com.sosauce.chocola.core.data.audio.playbackOutputObservations
 import com.sosauce.chocola.core.data.audio.UsbAudioStatus
 import com.sosauce.chocola.core.presentation.preferences.rememberAudioOutputMode
 import com.sosauce.chocola.core.designsystem.components.WavySlider
@@ -222,9 +225,9 @@ private fun EqualizerBand(
 @Composable
 private fun AudioOutputSettings() {
     val hasUsbMixer = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-    if (!hasUsbMixer && !BuildConfig.NATIVE_AUDIO_ENABLED) return
     var storedMode by rememberAudioOutputMode()
     val status by AudioOutputState.status.collectAsStateWithLifecycle()
+    val actual by playbackOutputObservations.current.collectAsStateWithLifecycle()
     val available = buildList {
         add(AudioOutputMode.SYSTEM to R.string.audio_output_system)
         if (hasUsbMixer) add(AudioOutputMode.USB_MIXER to R.string.audio_output_usb_mixer)
@@ -241,7 +244,7 @@ private fun AudioOutputSettings() {
         ?: AudioOutputMode.SYSTEM
 
     SettingsSection(title = stringResource(R.string.audio_output_title)) {
-        SettingsPicker {
+        if (available.size > 1) SettingsPicker {
             items(available) { (option, label) ->
                 SelectableTile(
                     selected = option == mode,
@@ -256,6 +259,40 @@ private fun AudioOutputSettings() {
                 }
             }
         }
+        if (available.size > 1) SettingsRowDivider()
+        SettingsItem {
+            val value = actual
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text(stringResource(R.string.audio_output_current), style = MaterialTheme.typography.bodyMedium)
+                if (value == null) {
+                    OutputNote(stringResource(R.string.audio_output_no_stream))
+                } else {
+                    val backend = when (value.backend) {
+                        OutputBackend.AudioTrack -> R.string.audio_output_backend_audiotrack
+                        OutputBackend.AAudio -> R.string.audio_output_oboe_aaudio
+                        OutputBackend.OpenSLES -> R.string.audio_output_oboe_opensl
+                        OutputBackend.Oboe -> R.string.audio_output_backend_oboe_unknown
+                    }
+                    OutputNote(stringResource(R.string.audio_output_current_backend, stringResource(backend)))
+                    OutputNote(
+                        stringResource(
+                            R.string.audio_output_current_device,
+                            value.routedDevices.joinToString(" / ").ifEmpty { stringResource(R.string.audio_output_unknown) },
+                        ),
+                    )
+                    OutputNote(
+                        value.streamSampleRate?.let { stringResource(R.string.audio_output_stream_hz, it) }
+                            ?: stringResource(R.string.audio_output_stream_hz_unknown)
+                    )
+                    OutputNote(
+                        value.hardwareSampleRate?.let { stringResource(R.string.audio_output_hardware_hz, it) }
+                            ?: stringResource(R.string.audio_output_hardware_hz_unknown)
+                    )
+                    if (value.exclusiveStream == true) OutputNote(stringResource(R.string.audio_output_reported_exclusive))
+                }
+            }
+        }
+
         if (mode != AudioOutputMode.SYSTEM) {
             SettingsRowDivider()
             SettingsItem {
@@ -263,7 +300,20 @@ private fun AudioOutputSettings() {
                     UsbAudioStatus.Idle -> stringResource(R.string.audio_output_pending)
                     UsbAudioStatus.NoUsbRoute -> stringResource(R.string.audio_output_no_usb)
                     UsbAudioStatus.ProcessingEnabled -> stringResource(R.string.audio_output_effects)
-                    UsbAudioStatus.Unsupported -> stringResource(R.string.audio_output_fallback)
+                    is UsbAudioStatus.Fallback -> {
+                        val reason = when (value.reason) {
+                            OutputFallbackReason.StreamFormat -> R.string.audio_output_reason_format
+                            OutputFallbackReason.NoMatchingUsbProfile -> R.string.audio_output_reason_usb_profile
+                            OutputFallbackReason.AndroidRefused -> R.string.audio_output_reason_system_refused
+                            OutputFallbackReason.UnconfirmedPreference -> R.string.audio_output_reason_unconfirmed
+                            OutputFallbackReason.NativeLibraryUnavailable -> R.string.audio_output_reason_native_unavailable
+                            OutputFallbackReason.NativeOpenRejected -> R.string.audio_output_reason_native_open_failed
+                            OutputFallbackReason.NativeDisconnected -> R.string.audio_output_reason_native_lost
+                            OutputFallbackReason.AudioTrackInit -> R.string.audio_output_reason_audiotrack_init
+                            OutputFallbackReason.ExplicitRoute -> R.string.audio_output_reason_explicit_route
+                        }
+                        stringResource(R.string.audio_output_fallback_reason, stringResource(reason))
+                    }
                     is UsbAudioStatus.PreferenceAccepted ->
                         stringResource(R.string.audio_output_mixer_preference_accepted, value.sampleRate)
                     is UsbAudioStatus.NativeMode -> stringResource(
@@ -284,4 +334,15 @@ private fun AudioOutputSettings() {
             }
         }
     }
+}
+
+
+@Composable
+private fun OutputNote(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp),
+    )
 }
