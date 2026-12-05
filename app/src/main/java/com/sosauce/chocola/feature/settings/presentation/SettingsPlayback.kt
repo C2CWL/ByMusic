@@ -40,6 +40,7 @@ import com.sosauce.chocola.core.presentation.preferences.rememberEnableEqualizer
 import com.sosauce.chocola.core.domain.player.ReplayGainMode
 import com.sosauce.chocola.core.presentation.preferences.rememberKeepAlive
 import com.sosauce.chocola.core.presentation.preferences.rememberReplayGainMode
+import com.sosauce.chocola.core.presentation.preferences.rememberLocalCrossfade
 import com.sosauce.chocola.core.presentation.preferences.rememberPauseOnMute
 import com.sosauce.chocola.core.presentation.preferences.rememberSeekButtonsDuration
 import com.sosauce.nekobites.animations.bouncySpec
@@ -58,6 +59,7 @@ fun ColumnScope.SettingsPlayback(
 ) {
     var pauseOnMute by rememberPauseOnMute()
     var keepAlive by rememberKeepAlive()
+    var localCrossfade by rememberLocalCrossfade()
     var seekButtonsDuration by rememberSeekButtonsDuration()
     var enableEqualizer by rememberEnableEqualizer()
 
@@ -82,6 +84,13 @@ fun ColumnScope.SettingsPlayback(
             description = stringResource(R.string.keep_alive_desc),
             checked = keepAlive,
             onCheckedChange = { keepAlive = !keepAlive }
+        )
+        SettingsRowDivider()
+        SettingsSwitch(
+            title = stringResource(R.string.local_crossfade),
+            description = stringResource(R.string.local_crossfade_description),
+            checked = localCrossfade,
+            onCheckedChange = { localCrossfade = !localCrossfade },
         )
     }
 
