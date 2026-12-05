@@ -33,6 +33,9 @@ import com.google.common.util.concurrent.SettableFuture
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.data.audio.AudioDiagnostics
 import com.sosauce.chocola.core.data.audio.EqualizerManager
+import com.sosauce.chocola.core.data.audio.PlaybackRenderersFactory
+import com.sosauce.chocola.core.data.audio.ReplayGainAudioProcessor
+import com.sosauce.chocola.core.data.audio.ReplayGainBinding
 import com.sosauce.chocola.core.data.diagnostics.DiagLogger
 import com.sosauce.chocola.core.data.online.OnlineDataSourceResolver
 import com.sosauce.chocola.core.data.online.OnlineDataSources
@@ -95,6 +98,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
     private var keepAliveEnabled = false
     private var keepAliveJob: Job? = null
+    private var replayGainBinding: ReplayGainBinding? = null
     private var equalizerInitJob: Job? = null
     private var widgetShowsPause = false
     private val checkpointStore by inject<PlaybackCheckpointStore>()
@@ -457,7 +461,9 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             cache = onlinePlaybackCache,
             callFactory = { okHttpClient }
         )
-        val player: ExoPlayer = ExoPlayer.Builder(applicationContext)
+        val replayGain = ReplayGainAudioProcessor()
+        val renderers = PlaybackRenderersFactory(applicationContext, replayGain)
+        val player: ExoPlayer = ExoPlayer.Builder(applicationContext, renderers)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(dataSourceFactory)
                     .setLoadErrorHandlingPolicy(OnlineLinkRetryPolicy(resolver::invalidateRejectedLink))
@@ -488,6 +494,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
         player.addListener(listener)
         player.addAnalyticsListener(audioDiagnosticsListener)
+        replayGainBinding = ReplayGainBinding(player, replayGain, applicationContext, lifecycleScope)
 
         keepAliveJob = lifecycleScope.launch {
             applicationContext.dataStore.data
@@ -543,6 +550,8 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         statsRecorder.onPlaybackEnded()
         equalizerManager.releaseDynamicsProcessing()
         val player = session.player
+        replayGainBinding?.close()
+        replayGainBinding = null
         player.removeListener(listener)
         if (player is ExoPlayer) player.removeAnalyticsListener(audioDiagnosticsListener)
         session.release()
