@@ -24,9 +24,12 @@ class OutputObservationsTest {
         val original = OutputObservation(OutputBackend.AudioTrack, 48000, listOf("Speaker"))
         val outgoing = reports.open(original)
         val incoming = reports.open(OutputObservation(OutputBackend.AudioTrack, 44100))
+        val rerouted = original.copy(routedDevices = listOf("Headphones"))
+        outgoing.update(rerouted)
+        assertEquals(44100, reports.current.value?.streamSampleRate)
         incoming.close()
 
-        assertEquals(original, reports.current.value)
+        assertEquals(rerouted, reports.current.value)
         outgoing.close()
         assertNull(reports.current.value)
     }
