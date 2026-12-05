@@ -75,19 +75,25 @@ internal fun portraitVinylAccent(seed: Color?): Color {
 }
 
 internal fun portraitVinylTint(seed: Color?): Color {
-    val color = seed?.convert(ColorSpaces.Srgb) ?: return neutralVinylAccent
+    val color = seed?.convert(ColorSpaces.Srgb) ?: return Color(0xFF243755)
     val high = maxOf(color.red, color.green, color.blue)
     val low = minOf(color.red, color.green, color.blue)
     val chroma = high - low
-    if (chroma < .06f) return Color.hsv(35f, .12f, .78f)
+    if (chroma < .06f) return Color(0xFF293546)
 
     val sector = when (high) {
         color.red -> (color.green - color.blue) / chroma
         color.green -> 2f + (color.blue - color.red) / chroma
         else -> 4f + (color.red - color.green) / chroma
     }
-    return Color.hsv((sector * 60f + 360f) % 360f, (chroma / high).coerceIn(.55f, .92f), .80f)
+    val hue = (sector * 60f + 360f) % 360f
+    // Cyan cover highlights should read as deep blue on the pressed material,
+    // not as a luminous turquoise lamp. The tint still follows warm artwork.
+    val pressingHue = if (hue in 165f..225f) lerpHue(hue, 222f, .62f) else hue
+    return Color.hsv(pressingHue, (chroma / high).coerceIn(.58f, .86f), .58f)
 }
+
+private fun lerpHue(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
 
 internal fun portraitPlayButtonColor(accent: Color): Color = lerp(accent, Color.White, .24f)
 
