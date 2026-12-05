@@ -4,7 +4,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import com.sosauce.chocola.R
 
 internal data class LauncherIcon(val alias: String, val label: String, @DrawableRes val image: Int)
@@ -39,8 +41,9 @@ internal fun onLauncherIconChanged(icon: LauncherIcon) {
     selectedLauncherIcon.value = icon
 }
 
+@Composable
 internal fun displayedLauncherIcon(context: Context): LauncherIcon =
-    selectedLauncherIcon.value ?: currentLauncherIcon(context)
+    selectedLauncherIcon.value ?: remember(context) { currentLauncherIcon(context) }
 
 internal fun currentLauncherIcon(context: Context): LauncherIcon =
     launcherIcons.firstOrNull { icon ->

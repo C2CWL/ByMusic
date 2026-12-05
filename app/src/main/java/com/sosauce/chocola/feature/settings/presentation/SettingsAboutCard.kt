@@ -13,8 +13,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +26,7 @@ import com.sosauce.chocola.R
 import com.sosauce.chocola.app.displayedLauncherIcon
 import com.sosauce.chocola.core.designsystem.BYMUSIC_GITHUB
 import com.sosauce.chocola.core.presentation.util.appVersion
+import io.github.suqi8.coui.kmp.theme.COUITheme
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -35,7 +36,7 @@ fun SettingsAboutCard(
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val versionName = context.appVersion.orEmpty()
+    val versionName = remember(context) { context.appVersion.orEmpty() }
     val versionLabel = when {
         versionName.isEmpty() -> ""
         versionName.startsWith("v") -> versionName
@@ -45,9 +46,9 @@ fun SettingsAboutCard(
     Surface(
         modifier = modifier
             .fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surfaceContainerHigh,
-        contentColor = contentColorFor(colors.surfaceContainerHigh)
+        shape = RoundedCornerShape(20.dp),
+        color = COUITheme.colorScheme.cardBackground,
+        contentColor = colors.onSurface,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -64,7 +65,7 @@ fun SettingsAboutCard(
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = colors.secondaryContainer,
-                        contentColor = contentColorFor(colors.secondaryContainer),
+                        contentColor = colors.onSecondaryContainer,
                         modifier = Modifier.padding(top = 6.dp)
                     ) {
                         Text(
