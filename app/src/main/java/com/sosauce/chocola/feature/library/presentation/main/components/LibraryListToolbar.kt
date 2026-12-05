@@ -33,8 +33,8 @@ fun LibraryListToolbar(
     trackCount: Int,
     onShuffle: () -> Unit,
     onQueue: () -> Unit,
-    selecting: Boolean,
-    onToggleSelection: () -> Unit,
+    selecting: Boolean = false,
+    onToggleSelection: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var sortExpanded by remember { mutableStateOf(false) }
@@ -81,16 +81,18 @@ fun LibraryListToolbar(
                 tint = COUITheme.colorScheme.labelPrimary,
             )
         }
-        IconButton(
-            modifier = Modifier.semantics { selected = selecting },
-            enabled = trackCount > 0 || selecting,
-            onClick = onToggleSelection,
-        ) {
-            Icon(
-                painter = painterResource(if (selecting) R.drawable.close else R.drawable.select_all),
-                contentDescription = stringResource(if (selecting) R.string.cancel else R.string.select),
-                tint = COUITheme.colorScheme.labelPrimary,
-            )
+        if (onToggleSelection != null) {
+            IconButton(
+                modifier = Modifier.semantics { selected = selecting },
+                enabled = trackCount > 0 || selecting,
+                onClick = onToggleSelection,
+            ) {
+                Icon(
+                    painter = painterResource(if (selecting) R.drawable.close else R.drawable.select_all),
+                    contentDescription = stringResource(if (selecting) R.string.cancel else R.string.select),
+                    tint = COUITheme.colorScheme.labelPrimary,
+                )
+            }
         }
     }
 }

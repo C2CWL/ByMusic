@@ -15,13 +15,13 @@ object AudioInfoReader {
         val format = fileExtension(context, track)
         var estimatedBitRate = 0
 
-        val tagged = runCatching {
+        val tagged: AudioInfo? = runCatching {
             context.contentResolver.openFileDescriptor(track.uri, "r")?.use { fd ->
                 val fileSize = fd.statSize
                 if (track.durationMillis > 0 && fileSize > 0) {
                     estimatedBitRate = ((fileSize * 8_000L) / track.durationMillis).toInt()
                 }
-                val dup = fd.dup()?.detachFd() ?: return@use
+                val dup = fd.dup()?.detachFd() ?: return@use null
                 TagLib.getAudioProperties(dup, AudioPropertiesReadStyle.Fast)?.let { properties ->
                     AudioInfo(
                         format = format,
