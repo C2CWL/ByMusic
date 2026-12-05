@@ -79,7 +79,7 @@ internal class UsbAudioOutput(context: Context) {
             val output = try {
                 super.getAudioOutput(config)
             } catch (_: AudioOutputProvider.InitializationException) {
-                release(lease, UsbAudioStatus.Unsupported)
+                release(lease, UsbAudioStatus.Fallback(OutputFallbackReason.AudioTrackInit))
                 // A DAC or route can disappear between negotiation and AudioTrack initialization.
                 return super.getAudioOutput(config)
             }
@@ -101,7 +101,7 @@ internal class UsbAudioOutput(context: Context) {
         if (config.isOffload || config.isTunneling || config.virtualDeviceId != C.INDEX_UNSET ||
             !Util.isEncodingLinearPcm(config.encoding)
         ) {
-            AudioOutputState.publish(UsbAudioStatus.Unsupported)
+            AudioOutputState.publish(UsbAudioStatus.Fallback(OutputFallbackReason.StreamFormat))
             return@synchronized null
         }
 
@@ -129,19 +129,19 @@ internal class UsbAudioOutput(context: Context) {
             })
         }.getOrNull()
         if (profile == null) {
-            AudioOutputState.publish(UsbAudioStatus.Unsupported)
+            AudioOutputState.publish(UsbAudioStatus.Fallback(OutputFallbackReason.NoMatchingUsbProfile))
             return@synchronized null
         }
 
         if (!setPreferred(attributes, device, profile)) {
-            AudioOutputState.publish(UsbAudioStatus.Unsupported)
+            AudioOutputState.publish(UsbAudioStatus.Fallback(OutputFallbackReason.AndroidRefused))
             return@synchronized null
         }
 
         val lease = Lease(attributes, device, profile)
         current = lease
         if (runCatching { audioManager.getPreferredMixerAttributes(attributes, device) }.getOrNull() != profile) {
-            releaseLocked(lease, UsbAudioStatus.Unsupported)
+            releaseLocked(lease, UsbAudioStatus.Fallback(OutputFallbackReason.UnconfirmedPreference))
             return@synchronized null
         }
         AudioOutputState.publish(UsbAudioStatus.PreferenceAccepted(config.sampleRate))

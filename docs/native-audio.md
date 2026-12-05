@@ -6,6 +6,10 @@ The separate enhanced APK, built with `-PbymusicNativeAudio=true`, packages Goog
 
 An exclusive result means Oboe opened the requested device, sharing mode and PCM format. It does not mean the original file reaches the DAC untouched: upstream PCM processing, application volume, or decoder conversion can affect samples. On a refused / unsupported route or failed native stream, ByMusic falls back to AudioTrack rather than falsely showing exclusive playback. Older Android versions, non-stereo/mono, unusable native PCM formats, selected audio effects, and nonstandard offloaded or tunneled configurations may use the default instead. Keep external amp volume low before changing output.
 
+## Current output diagnostics
+
+Open Settings → Playback → Audio output while playing. Android supplies the route of the exact AudioTrack; an opened Oboe stream provides the underlying API and its own routed device IDs. The stream's sample rate is not the hardware rate. Hardware rate is shown only when the native API provides it (on supported AAudio devices); unknown values are not inferred from track tags, hardware capability lists, or mixer preferences. The row reports the current app playback output, not the physical DAC independently measured. A failed or unsupported preference shows its reason and leaves normal routing enabled.
+
 ## Device acceptance
 
 - Build both editions; check that the normal APK contains neither `libbymusic_oboe.so` nor the Oboe prefab output. Check arm64 and armv7 in the enhanced APK.

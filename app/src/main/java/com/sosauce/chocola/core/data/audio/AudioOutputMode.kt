@@ -17,11 +17,23 @@ internal enum class AudioOutputMode(val storedValue: String, val oboeApi: Int? =
 }
 
 
+internal enum class OutputFallbackReason {
+    StreamFormat,
+    NoMatchingUsbProfile,
+    AndroidRefused,
+    UnconfirmedPreference,
+    NativeLibraryUnavailable,
+    NativeOpenRejected,
+    NativeDisconnected,
+    AudioTrackInit,
+    ExplicitRoute,
+}
+
 internal sealed interface UsbAudioStatus {
     data object Idle : UsbAudioStatus
     data object ProcessingEnabled : UsbAudioStatus
     data object NoUsbRoute : UsbAudioStatus
-    data object Unsupported : UsbAudioStatus
+    data class Fallback(val reason: OutputFallbackReason) : UsbAudioStatus
     data class PreferenceAccepted(val sampleRate: Int) : UsbAudioStatus
     data class NativeMode(val exclusive: Boolean, val sampleRate: Int) : UsbAudioStatus
 }

@@ -36,6 +36,7 @@ import com.sosauce.chocola.R
 import com.sosauce.chocola.BuildConfig
 import com.sosauce.chocola.core.data.audio.AudioOutputMode
 import com.sosauce.chocola.core.data.audio.NativeAudioOutput
+import com.sosauce.chocola.core.data.audio.ObservedAudioTrackProvider
 import com.sosauce.chocola.core.data.audio.UsbAudioOutput
 import com.sosauce.chocola.core.data.audio.AudioDiagnostics
 import com.sosauce.chocola.core.data.audio.EqualizerManager
@@ -500,13 +501,13 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         fun createPlayer(primary: Boolean): ExoPlayer {
             val replayGain = ReplayGainAudioProcessor()
             // Each decoder owns its sink and providers, including after promotion.
-            val provider = if (usbOutput != null || nativeOutput != null) {
-                val base = AudioTrackAudioOutputProvider.Builder(applicationContext).build()
-                val system = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    usbOutput?.provider(base) ?: base
-                } else base
-                nativeOutput?.provider(system) ?: system
-            } else null
+            val base = ObservedAudioTrackProvider(
+                AudioTrackAudioOutputProvider.Builder(applicationContext).build()
+            )
+            val system = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                usbOutput?.provider(base) ?: base
+            } else base
+            val provider = nativeOutput?.provider(system) ?: system
             val renderers = PlaybackRenderersFactory(applicationContext, replayGain, outputProvider = provider)
             if (ffmpegEnabled) renderers.enableOptionalFfmpegFallback()
             return ExoPlayer.Builder(applicationContext, renderers)
