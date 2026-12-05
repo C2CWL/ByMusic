@@ -344,7 +344,8 @@ internal fun PlayerSheet(
                         PlayerExpandMath.corner(g, PlayerExpandMath.lerp(dock.bottomCornerDp, topCorner, cardFraction)).dp.toPx()
                     )
                     shadowElevation = MiniPlayerDefaults.ELEVATION_DP.dp.toPx() *
-                        (if (glass) 1f else cardFraction) * PlayerExpandMath.shadowAlpha(g)
+                        (if (glass) PlayerExpandMath.lerp(.28f, 1f, cardFraction) else cardFraction) *
+                        PlayerExpandMath.shadowAlpha(g)
                     ambientShadowColor = scrim.copy(alpha = .12f)
                     spotShadowColor = scrim.copy(alpha = .20f)
                     clip = true
@@ -368,7 +369,7 @@ internal fun PlayerSheet(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer { alpha = 1f - tint }
-                        .liquidGlass(dockShape)
+                        .liquidGlass(dockShape, quietEdges = glass)
                 )
             }
             Box(Modifier.fillMaxSize().drawBehind {
@@ -494,8 +495,9 @@ internal fun PlayerSheet(
                                 .then(if (cardFace) Modifier else Modifier.drawMusicPosition(
                                     position = { musicState.position.toFloat() },
                                     trackDuration = { musicState.duration },
-                                    color = colors.primary.copy(alpha = .65f),
-                                    thickness = 2.dp
+                                    color = if (glass) colors.onSurfaceVariant.copy(alpha = .34f)
+                                        else colors.primary.copy(alpha = .65f),
+                                    thickness = if (glass) 1.dp else 2.dp
                                 )),
                             contentAlignment = if (cardFace) Alignment.TopCenter else Alignment.Center
                         ) {
@@ -507,7 +509,12 @@ internal fun PlayerSheet(
                                     onCollapse = { state.expandDockCard(false) }
                                 )
                             } else {
-                                MiniPlayerFace(musicState, onHandlePlayerActions, glass)
+                                MiniPlayerFace(
+                                    musicState = musicState,
+                                    onHandlePlayerActions = onHandlePlayerActions,
+                                    glass = glass,
+                                    onQueue = { goTo(Screen.Queue) },
+                                )
                             }
                         }
                     }

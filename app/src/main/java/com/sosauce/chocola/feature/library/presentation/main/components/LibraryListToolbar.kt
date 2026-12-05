@@ -1,5 +1,6 @@
 package com.sosauce.chocola.feature.library.presentation.main.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -7,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import io.github.suqi8.coui.kmp.basic.Icon
-import io.github.suqi8.coui.kmp.basic.IconButton
+import androidx.compose.material3.IconButton
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.basic.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.R
@@ -29,6 +33,8 @@ fun LibraryListToolbar(
     trackCount: Int,
     onShuffle: () -> Unit,
     onQueue: () -> Unit,
+    selecting: Boolean,
+    onToggleSelection: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var sortExpanded by remember { mutableStateOf(false) }
@@ -40,7 +46,7 @@ fun LibraryListToolbar(
                 .padding(horizontal = 10.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onShuffle) {
+        IconButton(onClick = onShuffle, enabled = trackCount > 0 && !selecting) {
             Icon(
                 painter = painterResource(R.drawable.shuffle),
                 contentDescription = stringResource(R.string.shuffle),
@@ -48,12 +54,12 @@ fun LibraryListToolbar(
             )
         }
         Text(
-            text = trackCount.toString(),
+            text = pluralStringResource(R.plurals.tracks_plural, trackCount, trackCount),
             style = COUITheme.textStyles.bodyM,
             color = COUITheme.colorScheme.labelPrimary,
         )
         Spacer(modifier = Modifier.weight(1f))
-        androidx.compose.foundation.layout.Box {
+        Box {
             IconButton(onClick = { sortExpanded = true }) {
                 Icon(
                     painter = painterResource(R.drawable.shapes),
@@ -72,6 +78,17 @@ fun LibraryListToolbar(
             Icon(
                 painter = painterResource(R.drawable.queue),
                 contentDescription = stringResource(R.string.queue),
+                tint = COUITheme.colorScheme.labelPrimary,
+            )
+        }
+        IconButton(
+            modifier = Modifier.semantics { selected = selecting },
+            enabled = trackCount > 0 || selecting,
+            onClick = onToggleSelection,
+        ) {
+            Icon(
+                painter = painterResource(if (selecting) R.drawable.close else R.drawable.select_all),
+                contentDescription = stringResource(if (selecting) R.string.cancel else R.string.select),
                 tint = COUITheme.colorScheme.labelPrimary,
             )
         }

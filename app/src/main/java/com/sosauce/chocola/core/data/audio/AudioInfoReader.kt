@@ -14,28 +14,40 @@ object AudioInfoReader {
     fun read(context: Context, track: CuteTrack): AudioInfo {
         val format = fileExtension(context, track)
         var estimatedBitRate = 0
-        var fileSize = 0L
 
-        context.contentResolver.openFileDescriptor(track.uri, "r")?.use { fd ->
-            fileSize = fd.statSize
-            if (track.durationMillis > 0 && fileSize > 0) {
-                estimatedBitRate = ((fileSize * 8_000L) / track.durationMillis).toInt()
+        val tagged = runCatching {
+            context.contentResolver.openFileDescriptor(track.uri, "r")?.use { fd ->
+                val fileSize = fd.statSize
+                if (track.durationMillis > 0 && fileSize > 0) {
+                    estimatedBitRate = ((fileSize * 8_000L) / track.durationMillis).toInt()
+                }
+                val dup = fd.dup()?.detachFd() ?: return@use
+                TagLib.getAudioProperties(dup, AudioPropertiesReadStyle.Fast)?.let { properties ->
+                    AudioInfo(
+                        format = format,
+                        bitRate = properties.bitrate.takeIf { it > 0 }?.times(1000) ?: estimatedBitRate,
+                        sampleRate = properties.sampleRate,
+                        channels = properties.channels,
+                        durationMillis = properties.length.takeIf { it > 0 }?.toLong()
+                            ?: track.durationMillis
+                    )
+                }
             }
-            val dup = fd.dup()?.detachFd() ?: return@use
-            TagLib.getAudioProperties(dup, AudioPropertiesReadStyle.Fast)?.let { properties ->
-                return AudioInfo(
-                    format = format,
-                    bitRate = properties.bitrate.takeIf { it > 0 }?.times(1000) ?: estimatedBitRate,
-                    sampleRate = properties.sampleRate,
-                    channels = properties.channels,
-                    durationMillis = properties.length.takeIf { it > 0 }?.toLong()
-                        ?: track.durationMillis
-                )
-            }
-        }
+        }.getOrNull()
 
-        return readFromMediaExtractor(context, track, format, estimatedBitRate)
-            ?: AudioInfo(format = format, bitRate = estimatedBitRate, durationMillis = track.durationMillis)
+        val extracted = readFromMediaExtractor(context, track, format, estimatedBitRate)
+        return extracted?.copy(
+            bitRate = tagged?.bitRate?.takeIf { it > 0 } ?: extracted.bitRate,
+            sampleRate = extracted.sampleRate.takeIf { it > 0 } ?: tagged?.sampleRate ?: 0,
+            channels = extracted.channels.takeIf { it > 0 } ?: tagged?.channels ?: 0,
+        ) ?: tagged ?: AudioInfo(format = format, bitRate = estimatedBitRate, durationMillis = track.durationMillis)
+    }
+
+    /** Cheap metadata-only path for the player badge. Never opens plugin URLs. */
+    fun readPlaybackFormat(context: Context, track: CuteTrack): AudioInfo {
+        if (track.isOnline || track.uri.scheme !in setOf("content", "file", "android.resource")) return AudioInfo()
+        val format = fileExtension(context, track)
+        return readFromMediaExtractor(context, track, format, 0) ?: AudioInfo(format = format)
     }
 
     private fun readFromMediaExtractor(
@@ -62,6 +74,8 @@ object AudioInfoReader {
                 sampleRate = audio.getIntOrZero(MediaFormat.KEY_SAMPLE_RATE),
                 bitDepth = audio.getIntOrZero("bits-per-sample"),
                 channels = audio.getIntOrZero(MediaFormat.KEY_CHANNEL_COUNT),
+                sampleMimeType = audio.getString(MediaFormat.KEY_MIME),
+                codecs = audio.getString("codecs-string"),
                 durationMillis = if (audio.containsKey(MediaFormat.KEY_DURATION)) {
                     audio.getLong(MediaFormat.KEY_DURATION)
                 } else {
@@ -77,7 +91,8 @@ object AudioInfoReader {
         if (containsKey(name)) getInteger(name) else 0
 
     private fun fileExtension(context: Context, track: CuteTrack): String {
-        val mime = context.contentResolver.getType(track.uri)
-        return MimeTypeMap.getSingleton().getExtensionFromMimeType(mime).orEmpty()
+        val extensionFromPath = track.path.substringAfterLast('/').substringAfterLast('.', "")
+        val mime = runCatching { context.contentResolver.getType(track.uri) }.getOrNull()
+        return extensionFromPath.ifBlank { MimeTypeMap.getSingleton().getExtensionFromMimeType(mime).orEmpty() }
     }
 }
