@@ -122,15 +122,15 @@ internal fun TurntableDisc(
             }
         }
     }
-    LaunchedEffect(shared, portrait, lifecycle, motionPaused, animationsDisabled) {
-        if (!portrait || motionPaused || animationsDisabled) return@LaunchedEffect
+    LaunchedEffect(shared, portrait, lifecycle, motionPaused, animationsDisabled, musicState.isPlaying) {
+        if (!portrait || motionPaused || animationsDisabled || !musicState.isPlaying) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             var previous = withFrameNanos { it }
             while (true) {
                 withFrameNanos { frame ->
-                    // Brightness changes slowly; 30 Hz is enough even on 120 Hz screens.
+                    // This broad reflection needs only a fraction of the display refresh rate.
                     val delta = frame - previous
-                    if (delta >= 32_000_000L) {
+                    if (delta >= 48_000_000L) {
                         shared.glintSeconds.floatValue += delta / 1_000_000_000f
                         previous = frame
                     }

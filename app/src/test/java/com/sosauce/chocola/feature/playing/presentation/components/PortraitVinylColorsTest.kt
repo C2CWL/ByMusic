@@ -28,22 +28,22 @@ class PortraitVinylColorsTest {
     }
 
     @Test
-    fun recordTintPreservesHueAndRaisesSaturationForChromaticArtwork() {
-        for (hue in 0 until 360 step 15) {
-            val seed = Color.hsv(hue.toFloat(), .30f, .72f)
-            val expected = Color.hsv(hue.toFloat(), .55f, .80f)
-            val actual = portraitVinylTint(seed)
-            assertEquals(expected.red, actual.red, .01f)
-            assertEquals(expected.green, actual.green, .01f)
-            assertEquals(expected.blue, actual.blue, .01f)
-        }
-        assertEquals(Color.hsv(0f, .92f, .80f), portraitVinylTint(Color.Red))
+    fun waxKeepsWarmHueAndMapsCyanToDeepBlue() {
+        val cyan = portraitVinylTint(Color.hsv(180f, .8f, .8f))
+        assertTrue(cyan.blue > cyan.green && cyan.green > cyan.red)
+        assertTrue(cyan.green < .4f)
+        assertTrue(cyan.luminance() < .13f)
+        val red = portraitVinylTint(Color.Red)
+        val expected = Color.hsv(0f, .86f, .58f)
+        assertEquals(expected.red, red.red, .01f)
+        assertEquals(expected.green, red.green, .01f)
+        assertEquals(expected.blue, red.blue, .01f)
     }
 
     @Test
-    fun recordTintUsesNeutralFallbacksForGrayAndMissingArtwork() {
-        assertEquals(portraitVinylAccent(null), portraitVinylTint(null))
-        assertEquals(Color.hsv(35f, .12f, .78f), portraitVinylTint(Color.Gray))
+    fun missingAndNeutralCoversUseSubduedSlateFallbacks() {
+        assertEquals(Color(0xFF243755), portraitVinylTint(null))
+        assertEquals(Color(0xFF293546), portraitVinylTint(Color.Gray))
     }
 
     @Test

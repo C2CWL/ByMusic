@@ -77,9 +77,12 @@ data class PluginManifest(
 ) {
     val displayVersion: String get() = version?.takeIf { it.isNotBlank() } ?: "0.0.0"
 
-    /** Primary key fields; MusicFree's default is `["id"]`. */
+    /** Always keep the original track id; declared fields may additionally disambiguate it. */
     val effectivePrimaryKey: List<String>
-        get() = primaryKey?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() } ?: listOf("id")
+        get() {
+            val keys = primaryKey.orEmpty().filter { it.isNotBlank() }.distinct()
+            return if ("id" in keys) keys else keys + "id"
+        }
 
     fun has(method: String): Boolean = method in methods
 
