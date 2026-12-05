@@ -86,6 +86,7 @@ data object PreferencesKeys {
 
     val NOW_PLAYING_SHAPE_MORPH = booleanPreferencesKey("NOW_PLAYING_SHAPE_MORPH")
     val KEEP_ALIVE = booleanPreferencesKey("KEEP_ALIVE")
+    val FFMPEG_DECODER_FALLBACK = booleanPreferencesKey("FFMPEG_DECODER_FALLBACK")
     val AOD_ENABLE_GESTURES = booleanPreferencesKey("AOD_ENABLE_GESTURES")
     val AOD_SHOW_CONTROLS = booleanPreferencesKey("AOD_SHOW_CONTROLS")
     val AUTO_ADD_SUBFOLDERS = booleanPreferencesKey("AUTO_ADD_SUBFOLDERS")

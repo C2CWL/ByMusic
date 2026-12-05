@@ -1,0 +1,23 @@
+// Applies only to the pinned upstream Media3 decoder project.
+allprojects { project ->
+    if (project.name != "lib-decoder-ffmpeg") return
+    project.pluginManager.withPlugin("com.android.library") {
+        project.tasks.register("copyByMusicFfmpegAar", org.gradle.api.tasks.Copy) {
+            dependsOn("bundleReleaseAar")
+            from({
+                project.tasks.named("bundleReleaseAar").get().outputs.files.asFileTree
+            })
+            include("**/*.aar")
+            into(project.rootProject.layout.projectDirectory.dir("bymusic-ffmpeg-staging"))
+        }
+        project.extensions.getByName("androidComponents").finalizeDsl { android ->
+            android.ndkVersion = "29.0.14206865"
+            android.defaultConfig.minSdk = 28
+            android.defaultConfig.ndk.abiFilters.clear()
+            android.defaultConfig.ndk.abiFilters.addAll(["arm64-v8a", "armeabi-v7a"])
+            android.externalNativeBuild.cmake.version = "3.22.1"
+            android.defaultConfig.externalNativeBuild.cmake.arguments.add(
+                "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,--exclude-libs,ALL")
+        }
+    }
+}
