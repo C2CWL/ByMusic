@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_expand_extra">更多</string>
+    <string name="drawer_collapse_extra">收起</string>
+</resources>

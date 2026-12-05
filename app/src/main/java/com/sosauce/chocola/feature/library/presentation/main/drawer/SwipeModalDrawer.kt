@@ -138,7 +138,7 @@ internal fun SwipeModalDrawer(
                         .focusRequester(focusRequester),
                 ) { measurables, constraints ->
                     val drawerWidth = if (pushContent) {
-                        pushDrawerWidthPx(constraints.maxWidth, 168.dp.roundToPx(), 280.dp.roundToPx())
+                        pushDrawerWidthPx(constraints.maxWidth, 160.dp.roundToPx(), 280.dp.roundToPx())
                     } else null
                     val sheetConstraints = constraints.copy(
                         minWidth = drawerWidth ?: 0,

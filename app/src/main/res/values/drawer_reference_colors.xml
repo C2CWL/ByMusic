@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="drawer_background_dark">#101013</color>
+    <color name="drawer_card_dark">#212126</color>
+    <color name="drawer_red_dark">#FF787F</color>
+    <color name="drawer_red_light">#B83149</color>
+    <color name="drawer_amber_dark">#FFBD62</color>
+    <color name="drawer_amber_light">#805307</color>
+    <color name="drawer_blue_dark">#80B5FF</color>
+    <color name="drawer_blue_light">#245FAD</color>
+    <color name="drawer_green_dark">#70D29C</color>
+    <color name="drawer_green_light">#1C6A47</color>
+    <color name="drawer_purple_dark">#BB9BFF</color>
+    <color name="drawer_purple_light">#6747A7</color>
+</resources>

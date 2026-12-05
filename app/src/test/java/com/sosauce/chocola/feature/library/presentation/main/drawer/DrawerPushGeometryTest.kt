@@ -5,11 +5,11 @@ import org.junit.Test
 
 class DrawerPushGeometryTest {
     @Test
-    fun phonePanelUsesFortyFivePercentWithBounds() {
-        assertEquals(180, pushDrawerWidthPx(400, 168, 280))
-        assertEquals(168, pushDrawerWidthPx(360, 168, 280))
-        assertEquals(280, pushDrawerWidthPx(740, 168, 280))
-        assertEquals(120, pushDrawerWidthPx(120, 168, 280))
+    fun phonePanelUsesFortySevenPercentWithBounds() {
+        assertEquals(188, pushDrawerWidthPx(400, 160, 280))
+        assertEquals(169, pushDrawerWidthPx(360, 160, 280))
+        assertEquals(280, pushDrawerWidthPx(740, 160, 280))
+        assertEquals(120, pushDrawerWidthPx(120, 160, 280))
     }
 
     @Test

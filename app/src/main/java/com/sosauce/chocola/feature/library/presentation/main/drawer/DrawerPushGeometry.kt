@@ -3,7 +3,7 @@ package com.sosauce.chocola.feature.library.presentation.main.drawer
 import kotlin.math.roundToInt
 
 internal fun pushDrawerWidthPx(viewportWidth: Int, minimumWidth: Int, maximumWidth: Int): Int =
-    (viewportWidth * 0.45f).roundToInt()
+    (viewportWidth * 0.47f).roundToInt()
         .coerceIn(minimumWidth, maximumWidth)
         .coerceAtMost(viewportWidth)
 
