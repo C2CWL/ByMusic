@@ -6,6 +6,7 @@ import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.media.AudioManager
+import android.os.Build
 import androidx.annotation.OptIn
 import androidx.compose.ui.util.fastFilter
 import androidx.lifecycle.lifecycleScope
@@ -20,6 +21,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
@@ -31,6 +33,10 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.SettableFuture
 import com.sosauce.chocola.R
+import com.sosauce.chocola.BuildConfig
+import com.sosauce.chocola.core.data.audio.AudioOutputMode
+import com.sosauce.chocola.core.data.audio.NativeAudioOutput
+import com.sosauce.chocola.core.data.audio.UsbAudioOutput
 import com.sosauce.chocola.core.data.audio.AudioDiagnostics
 import com.sosauce.chocola.core.data.audio.EqualizerManager
 import com.sosauce.chocola.core.data.audio.OptionalFfmpegDecoder
@@ -49,7 +55,10 @@ import com.sosauce.chocola.core.data.mapper.toMediaItem
 import com.sosauce.chocola.core.data.bakery.PlaybackSnapshot
 import com.sosauce.chocola.core.data.bakery.StatsRecorder
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.FFMPEG_DECODER_FALLBACK
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.REPLAY_GAIN_MODE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.KEEP_ALIVE
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.AUDIO_OUTPUT_MODE
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.EQUALIZER_ENABLED
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.LOCAL_CROSSFADE
 import com.sosauce.chocola.core.data.online.OnlineLinkRetryPolicy
 import com.sosauce.chocola.core.data.datastore.dataStore
@@ -64,6 +73,7 @@ import com.sosauce.chocola.core.data.widgets.WIDGET_TITLE
 import com.sosauce.chocola.core.data.widgets.WidgetsHelper
 import com.sosauce.chocola.core.designsystem.CUTE_MUSIC_ID
 import com.sosauce.chocola.core.domain.player.PlaybackCheckpoint
+import com.sosauce.chocola.core.domain.player.ReplayGainMode
 import com.sosauce.chocola.core.domain.player.LaunchPlayback
 import com.sosauce.chocola.core.domain.player.isPlaybackRequested
 import com.sosauce.chocola.core.domain.player.playOrPause
@@ -75,7 +85,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
@@ -107,6 +116,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
     private var keepAliveEnabled = false
     private var keepAliveJob: Job? = null
+    private var usbAudioOutput: UsbAudioOutput? = null
     private val replayGainBindings = mutableMapOf<ExoPlayer, ReplayGainBinding>()
     private var localCrossfade: LocalCrossfade? = null
     private var equalizerInitJob: Job? = null
@@ -481,10 +491,23 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             cache = onlinePlaybackCache,
             callFactory = { okHttpClient }
         )
+        val usbOutput = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            UsbAudioOutput(applicationContext)
+        } else null
+        usbAudioOutput = usbOutput
+        val nativeOutput = if (BuildConfig.NATIVE_AUDIO_ENABLED) NativeAudioOutput(applicationContext) else null
         val ffmpegEnabled = OptionalFfmpegDecoder.available && ffmpegFallbackRequested()
         fun createPlayer(primary: Boolean): ExoPlayer {
             val replayGain = ReplayGainAudioProcessor()
-            val renderers = PlaybackRenderersFactory(applicationContext, replayGain)
+            // Each decoder owns its sink and providers, including after promotion.
+            val provider = if (usbOutput != null || nativeOutput != null) {
+                val base = AudioTrackAudioOutputProvider.Builder(applicationContext).build()
+                val system = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    usbOutput?.provider(base) ?: base
+                } else base
+                nativeOutput?.provider(system) ?: system
+            } else null
+            val renderers = PlaybackRenderersFactory(applicationContext, replayGain, outputProvider = provider)
             if (ffmpegEnabled) renderers.enableOptionalFfmpegFallback()
             return ExoPlayer.Builder(applicationContext, renderers)
                 .setMediaSourceFactory(
@@ -533,12 +556,27 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         )
 
         keepAliveJob = lifecycleScope.launch {
-            applicationContext.dataStore.data
-                .mapLatest { (it[KEEP_ALIVE] ?: false) to (it[LOCAL_CROSSFADE] ?: false) }
-                .collectLatest { (keepAlive, crossfade) ->
-                    keepAliveEnabled = keepAlive
-                    localCrossfade?.setEnabled(crossfade)
+            applicationContext.dataStore.data.collectLatest { preferences ->
+                val mode = AudioOutputMode.parse(preferences[AUDIO_OUTPUT_MODE])
+                val routeMode = when {
+                    mode == AudioOutputMode.USB_MIXER && usbOutput != null -> mode
+                    mode.oboeApi != null && nativeOutput != null -> mode
+                    else -> AudioOutputMode.SYSTEM
                 }
+                val effectsEnabled = preferences[EQUALIZER_ENABLED] == true ||
+                    ReplayGainMode.stored(preferences[REPLAY_GAIN_MODE]) != ReplayGainMode.OFF
+
+                keepAliveEnabled = preferences[KEEP_ALIVE] == true
+                // Stop any concurrent decoder before allowing a non-system output.
+                val crossfadeEnabled = routeMode == AudioOutputMode.SYSTEM &&
+                    preferences[LOCAL_CROSSFADE] == true
+                if (!crossfadeEnabled) localCrossfade?.setEnabled(false)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    usbOutput?.updatePreference(routeMode == AudioOutputMode.USB_MIXER, effectsEnabled)
+                }
+                nativeOutput?.updatePreference(routeMode, effectsEnabled)
+                if (crossfadeEnabled) localCrossfade?.setEnabled(true)
+            }
         }
 
     }
@@ -581,6 +619,8 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         val session = mediaLibrarySession ?: return
         saveCheckpoint()
         mediaLibrarySession = null
+        keepAliveJob?.cancel()
+        keepAliveJob = null
         _launchPlayback.value = LaunchPlayback.Pending
         periodicSave?.cancel()
         periodicSave = null
@@ -596,6 +636,8 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         if (player is ExoPlayer) player.removeAnalyticsListener(audioDiagnosticsListener)
         session.release()
         if (player is ExoPlayer) releasePlaybackDecoder(player) else player.release()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) usbAudioOutput?.close()
+        usbAudioOutput = null
         updateWidgetTransport(false)
     }
 

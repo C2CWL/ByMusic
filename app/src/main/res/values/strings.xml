@@ -506,4 +506,19 @@
     <string name="online_sheet_failed_body">请重试，或换一个歌单。</string>
     <string name="online_sheet_empty">歌单里还没有歌曲</string>
     <string name="settings_preferences_heading">偏好设置</string>
+    <string name="audio_output_title">音频输出</string>
+    <string name="audio_output_system">系统默认</string>
+    <string name="audio_output_usb_mixer">系统 USB 直出优先</string>
+    <string name="audio_output_oboe_auto">Oboe 自动</string>
+    <string name="audio_output_oboe_aaudio">Oboe · AAudio</string>
+    <string name="audio_output_oboe_opensl">Oboe · OpenSL ES</string>
+    <string name="audio_output_oboe_usb">Oboe · USB 独占优先</string>
+    <string name="audio_output_pending">将在下次创建播放输出时尝试。</string>
+    <string name="audio_output_no_usb">当前没有单一 USB 音频路由，使用系统默认输出。</string>
+    <string name="audio_output_effects">音效已开启，使用系统默认输出。</string>
+    <string name="audio_output_fallback">该设备或音频格式不支持所选模式，已回退到系统默认输出。</string>
+    <string name="audio_output_mixer_preference_accepted">系统已接受 %1$d Hz USB 优先配置，未验证实际输出。</string>
+    <string name="audio_output_oboe_open">原生输出已打开：%1$d Hz。</string>
+    <string name="audio_output_oboe_exclusive_open">设备接受了 %1$d Hz 独占流，不代表原始文件无损直通。</string>
+    <string name="audio_output_usb_volume_warning">USB 直出可能绕过系统音量和音效。播放前请调低 DAC 或功放音量。</string>
 </resources>

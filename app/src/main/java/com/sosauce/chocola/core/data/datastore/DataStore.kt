@@ -91,6 +91,7 @@ data object PreferencesKeys {
 
     val NOW_PLAYING_SHAPE_MORPH = booleanPreferencesKey("NOW_PLAYING_SHAPE_MORPH")
     val KEEP_ALIVE = booleanPreferencesKey("KEEP_ALIVE")
+    val AUDIO_OUTPUT_MODE = stringPreferencesKey("AUDIO_OUTPUT_MODE")
     val FFMPEG_DECODER_FALLBACK = booleanPreferencesKey("FFMPEG_DECODER_FALLBACK")
     val REPLAY_GAIN_MODE = stringPreferencesKey("replay_gain_mode")
     val LOCAL_CROSSFADE = booleanPreferencesKey("LOCAL_CROSSFADE")

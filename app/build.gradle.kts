@@ -8,6 +8,9 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val nativeAudio = providers.gradleProperty("bymusicNativeAudio").map { it == "true" }.orElse(false).get()
+val audioEditionSuffix = if (nativeAudio) "_AudioEnhanced" else ""
+
 androidComponents {
     val releaseVariant = selector().withBuildType("release")
 
@@ -15,18 +18,36 @@ androidComponents {
         val mainOutput = variant.outputs.single { it.outputType == VariantOutputConfiguration.OutputType.SINGLE }
 
         @Suppress("UnstableApiUsage")
-        mainOutput.outputFileName = "ByMusic_${mainOutput.versionName.get()}.apk"
+        mainOutput.outputFileName = "ByMusic_${mainOutput.versionName.get()}${audioEditionSuffix}.apk"
     }
 }
 
 android {
     namespace = "com.sosauce.chocola"
     compileSdk = 37
+    if (nativeAudio) {
+        ndkVersion = "29.0.14206865"
+        sourceSets.getByName("main").assets.srcDir("src/nativeAudio/assets")
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "c2cw.bymusic"
         minSdk = 28
         targetSdk = 37
+        buildConfigField("boolean", "NATIVE_AUDIO_ENABLED", nativeAudio.toString())
+        if (nativeAudio) {
+            externalNativeBuild {
+                cmake {
+                    arguments += "-DANDROID_STL=c++_shared"
+                }
+            }
+        }
         resourceConfigurations += listOf("zh-rCN")
         versionCode = 48
         versionName = "4.8"
@@ -87,6 +108,8 @@ android {
         }
         buildFeatures {
             compose = true
+            buildConfig = true
+            prefab = nativeAudio
         }
         packaging {
             resources {
@@ -101,6 +124,7 @@ android {
 }
 
 dependencies {
+    if (nativeAudio) implementation(libs.google.oboe)
     // AndroidX Core
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
@@ -132,7 +156,7 @@ dependencies {
     // Media
     implementation(libs.androidx.media3.common)
     implementation(libs.androidx.media3.exoplayer)
-    if (providers.gradleProperty("bymusicNativeAudio").orNull == "true") {
+    if (nativeAudio) {
         val ffmpegAar = rootProject.layout.buildDirectory.file("native-audio/media3-ffmpeg.aar").get().asFile
         require(ffmpegAar.isFile) { "Run scripts/native-audio/build-ffmpeg.sh before building enhanced audio." }
         implementation(files(ffmpegAar))
