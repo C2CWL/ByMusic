@@ -13,7 +13,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.awaitVerticalDragOrCancellation
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
@@ -144,7 +143,7 @@ internal fun PlayerSheet(
     val (pageStyle) = rememberPlaybackPageStyle()
     val vinyl = pageStyle == PlaybackPageStyle.VINYL
     val immersive = pageStyle == PlaybackPageStyle.IMMERSIVE
-    val carousel by rememberCarousel()
+    val swipeChangesTrack by rememberCarousel()
     val landscape = rememberIsLandscape()
     val portraitVinyl = vinyl && !landscape
     val artworkSeed = rememberPlayerArtworkSeed(musicState.track.artUri.takeIf { musicState.isPlayerReady })
@@ -354,15 +353,21 @@ internal fun PlayerSheet(
                     clip = true
                 }
                 .sheetDrag(state, entry, travel, fullArt, dock, cardReady)
-                .then(if (carousel && portraitVinyl && fullInteractive && fullArt != null) {
-                    Modifier.vinylTrackSwipe(fullArt, rtl, onHandlePlayerActions)
-                } else Modifier)
                 .then(if (fullInteractive) {
-                    Modifier.playbackLyricsSwipe(
+                    Modifier.playbackHorizontalSwipe(
                         rtl = rtl,
                         showingLyrics = false,
-                        excludedArtwork = fullArt,
-                        onSwipe = state::openLyrics,
+                        changesTrack = swipeChangesTrack,
+                        onSwipe = { forward ->
+                            if (swipeChangesTrack) {
+                                onHandlePlayerActions(
+                                    if (forward) PlayerActions.SeekToNextMusic
+                                    else PlayerActions.SeekToPreviousMusic
+                                )
+                            } else {
+                                state.openLyrics()
+                            }
+                        }
                     )
                 } else Modifier),
             contentAlignment = AbsoluteAlignment.TopLeft
@@ -557,11 +562,10 @@ internal fun PlayerSheet(
             if (lyricsVisible && vinyl && fullArt != null && window != null) {
                 val lyricsPage: @Composable () -> Unit = {
                     Box(
-                        Modifier.fillMaxSize().playbackLyricsSwipe(
+                        Modifier.fillMaxSize().playbackHorizontalSwipe(
                             rtl = rtl,
                             showingLyrics = true,
-                            excludedArtwork = null,
-                            onSwipe = state::closeLyrics,
+                            onSwipe = { state.closeLyrics() },
                         )
                     ) {
                         VinylLyricsLayer(
@@ -586,7 +590,7 @@ internal fun PlayerSheet(
                 val lyricsBackground = MaterialTheme.colorScheme.background
                 Box(
                     Modifier.fillMaxSize()
-                        .playbackLyricsSwipe(rtl, true, null, state::closeLyrics)
+                        .playbackHorizontalSwipe(rtl, showingLyrics = true) { state.closeLyrics() }
                         .graphicsLayer {
                             val p = state.lyricsProgress.coerceIn(0f, 1f)
                             alpha = p
@@ -746,68 +750,30 @@ private fun Modifier.sheetDrag(
 }
 
 @Composable
-private fun Modifier.vinylTrackSwipe(
-    bounds: SheetRect,
-    rtl: Boolean,
-    onAction: (PlayerActions) -> Unit
-): Modifier {
-    val action by rememberUpdatedState(onAction)
-    return pointerInput(bounds, rtl) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            if (down.position.x !in bounds.left..bounds.right || down.position.y !in bounds.top..bounds.bottom) {
-                return@awaitEachGesture
-            }
-            var displacement = 0f
-            val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
-                val delta = change.position - down.position
-                if (abs(delta.x) > abs(delta.y)) {
-                    displacement = overSlop
-                    change.consume()
-                }
-            } ?: return@awaitEachGesture
-            val ended = horizontalDrag(drag.id) { change ->
-                displacement += change.position.x - change.previousPosition.x
-                change.consume()
-            }
-            if (ended && abs(displacement) > viewConfiguration.touchSlop) {
-                val previous = (displacement > 0f) != rtl
-                action(if (previous) PlayerActions.SeekToPreviousMusic else PlayerActions.SeekToNextMusic)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Modifier.playbackLyricsSwipe(
+private fun Modifier.playbackHorizontalSwipe(
     rtl: Boolean,
     showingLyrics: Boolean,
-    excludedArtwork: SheetRect?,
-    onSwipe: () -> Unit,
+    changesTrack: Boolean = false,
+    onSwipe: (forward: Boolean) -> Unit,
 ): Modifier {
     val action by rememberUpdatedState(onSwipe)
-    return pointerInput(rtl, showingLyrics, excludedArtwork) {
+    return pointerInput(rtl, showingLyrics, changesTrack) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            if (excludedArtwork != null &&
-                down.position.x in excludedArtwork.left..excludedArtwork.right &&
-                down.position.y in excludedArtwork.top..excludedArtwork.bottom
-            ) return@awaitEachGesture
-
             var travel = Offset.Zero
             val threshold = (size.width * .16f).coerceIn(48.dp.toPx(), 84.dp.toPx())
             val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
                 travel = change.position - down.position
-                if (isPlaybackLyricsSwipe(travel.x, travel.y, viewConfiguration.touchSlop, showingLyrics, rtl)) {
-                    change.consume()
-                }
+                if (acceptsPlaybackSwipe(
+                        travel.x, travel.y, viewConfiguration.touchSlop, showingLyrics, rtl, changesTrack
+                    )) change.consume()
             } ?: return@awaitEachGesture
             val completed = horizontalDrag(drag.id) { change ->
                 travel = change.position - down.position
                 change.consume()
             }
-            if (completed && isPlaybackLyricsSwipe(travel.x, travel.y, threshold, showingLyrics, rtl)) {
-                action()
+            if (completed && acceptsPlaybackSwipe(travel.x, travel.y, threshold, showingLyrics, rtl, changesTrack)) {
+                action(isPlaybackSwipeForward(travel.x, rtl))
             }
         }
     }
@@ -832,14 +798,11 @@ private fun SheetArtwork(
     onHandlePlayerActions: (PlayerActions) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val carousel by rememberCarousel()
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val artLyrics by rememberArtLyrics()
     var showLyrics by remember(musicState.track.mediaId) { mutableStateOf(false) }
     LaunchedEffect(state.settled) {
         if (state.settled == 0f) showLyrics = false
     }
-    val action by rememberUpdatedState(onHandlePlayerActions)
     val context = LocalContext.current
     val artUri = musicState.track.artUri
     val request = remember(artUri, context) {
@@ -880,21 +843,7 @@ private fun SheetArtwork(
                 drawRect(portraitLabelColor, alpha = coverTint())
             } else Modifier)
             .sheetSemantics(interactive)
-            .then(if (artLyrics && interactive) Modifier.clickable { showLyrics = !showLyrics } else Modifier)
-            .then(if (carousel && interactive && !vinyl) Modifier.pointerInput(rtl) {
-                var delta = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { delta = 0f },
-                    onHorizontalDrag = { change, amount ->
-                        change.consume()
-                        delta += if (rtl) -amount else amount
-                    },
-                    onDragEnd = {
-                        if (delta > viewConfiguration.touchSlop) action(PlayerActions.SeekToPreviousMusic)
-                        else if (delta < -viewConfiguration.touchSlop) action(PlayerActions.SeekToNextMusic)
-                    }
-                )
-            } else Modifier),
+            .then(if (artLyrics && interactive) Modifier.clickable { showLyrics = !showLyrics } else Modifier),
         contentAlignment = Alignment.Center
     ) {
         Icon(

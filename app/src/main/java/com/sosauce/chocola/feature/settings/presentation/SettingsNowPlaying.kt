@@ -136,6 +136,7 @@ fun ColumnScope.SettingsNowPlaying() {
         )
         SettingsSwitch(
             title = stringResource(R.string.use_carousel),
+            description = stringResource(R.string.playback_page_swipe_desc),
             checked = useCarousel,
             onCheckedChange = { useCarousel = !useCarousel }
         )
