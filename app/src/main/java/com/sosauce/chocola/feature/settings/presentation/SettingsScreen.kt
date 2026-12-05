@@ -3,10 +3,8 @@
 package com.sosauce.chocola.feature.settings.presentation
 
 import android.widget.Toast
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -14,55 +12,34 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import io.github.suqi8.coui.kmp.basic.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.retain.RetainedEffect
 import androidx.compose.runtime.retain.retain
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEachIndexed
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.NavBackStack
-import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
@@ -76,21 +53,15 @@ import com.sosauce.chocola.core.domain.player.PlayerActions
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.core.presentation.util.selfAlignHorizontally
 import com.sosauce.chocola.feature.bakery.presentation.BakeryRoot
-import com.sosauce.chocola.feature.online.OnlineDisclaimerDialog
 import com.sosauce.chocola.feature.playing.presentation.aod.AlwaysOnDisplay
 import com.sosauce.chocola.feature.plugins.presentation.PluginsRoute
 import com.sosauce.chocola.feature.plugins.presentation.PluginsViewModel
-import com.sosauce.chocola.feature.settings.presentation.components.SettingsClickable
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
 import com.sosauce.chocola.feature.settings.presentation.nowplayingbuttons.NowPlayingButtonsRoot
 import com.sosauce.nekobites.animations.AnimatedFab
-import com.sosauce.nekobites.animations.rememberAnimatedShape
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSubpage
 import com.sosauce.nekobites.components.settings.ScrollPage
-import com.sosauce.nekobites.components.settings.SettingsCard
-import com.sosauce.nekobites.components.settings.SettingsEntry
 import com.sosauce.nekobites.helpers.ObserveAsEvents
-import com.sosauce.nekobites.helpers.rememberInteractionSource
 import kotlinx.coroutines.flow.Flow
 import org.koin.androidx.compose.koinViewModel
 
@@ -313,163 +284,6 @@ fun SettingsScreen(
             }
         )
     }
-}
-
-@Composable
-private fun SettingsHome(
-    backstack: NavBackStack<NavKey>,
-    contentPadding: PaddingValues,
-    modifier: Modifier = Modifier
-) {
-    var showOnlineDisclaimer by rememberSaveable { mutableStateOf(false) }
-    val screens = listOf(
-        SettingsEntry(
-            icon = R.drawable.palette,
-            name = stringResource(R.string.look_and_feel),
-            description = stringResource(R.string.look_and_feel_desc),
-            onClick = { backstack.navigate(SettingsScreen.LookAndFeel) }
-        ),
-        SettingsEntry(
-            icon = R.drawable.navigation,
-            name = stringResource(R.string.navigation),
-            description = stringResource(R.string.navigation_desc),
-            onClick = { backstack.navigate(SettingsScreen.Navigation) }
-        ),
-        SettingsEntry(
-            icon = R.drawable.brightness_medium,
-            name = stringResource(R.string.aod),
-            description = stringResource(R.string.aod_desc),
-            onClick = { backstack.navigate(SettingsScreen.AlwaysOnDisplay) }
-        ),
-        SettingsEntry(
-            icon = R.drawable.lyrics_rounded,
-            name = stringResource(R.string.lyrics),
-            description = stringResource(R.string.lyrics_settings_desc),
-            onClick = { backstack.navigate(SettingsScreen.Lyrics) }
-        ),
-        SettingsEntry(
-            icon = R.drawable.headphones,
-            name = stringResource(R.string.playback_controls),
-            description = stringResource(R.string.playback_controls_desc),
-            onClick = { backstack.navigate(SettingsScreen.Playback) }
-        ),
-        SettingsEntry(
-            icon = R.drawable.library,
-            name = stringResource(R.string.library),
-            description = stringResource(R.string.library_desc),
-            onClick = { backstack.navigate(SettingsScreen.Library) }
-        ),
-        SettingsEntry(
-            icon = R.drawable.extension,
-            name = stringResource(R.string.plugins),
-            description = stringResource(R.string.plugins_desc),
-            onClick = { backstack.navigate(SettingsScreen.Plugins) }
-        ),
-        SettingsEntry(
-            icon = R.drawable.shield,
-            name = stringResource(R.string.online_disclaimer_settings),
-            description = stringResource(R.string.online_disclaimer_settings_desc),
-            onClick = { showOnlineDisclaimer = true }
-        ),
-        SettingsEntry(
-            icon = R.drawable.backup,
-            name = stringResource(R.string.backup_and_restore),
-            description = stringResource(R.string.backup_and_restore_desc),
-            onClick = { backstack.navigate(SettingsScreen.Backup) }
-        ),
-        SettingsEntry(
-            icon = R.drawable.info_rounded,
-            name = stringResource(R.string.diag_logs),
-            description = stringResource(R.string.diag_logs_desc),
-            onClick = { backstack.navigate(SettingsScreen.Diagnostics) }
-        )
-    )
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .padding(bottom = contentPadding.calculateBottomPadding() + 16.dp)
-            .padding(horizontal = 16.dp)
-    ) {
-        SettingsAboutCard()
-
-        Spacer(Modifier.height(20.dp))
-        FeaturedCard(
-            icon = R.drawable.cookie,
-            title = stringResource(R.string.bakery),
-            description = stringResource(R.string.bakery_desc),
-            onClick = { backstack.navigate(SettingsScreen.Bakery) }
-        )
-        Text(
-            text = stringResource(R.string.settings_preferences_heading),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp)
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            screens.forEach { screen ->
-                SettingsClickable(
-                    title = screen.name,
-                    description = screen.description,
-                    icon = screen.icon,
-                    baseShape = RoundedCornerShape(10.dp),
-                    onClick = screen.onClick,
-                )
-            }
-        }
-    }
-    if (showOnlineDisclaimer) {
-        OnlineDisclaimerDialog(
-            onAccept = { showOnlineDisclaimer = false },
-            onDecline = null
-        )
-    }
-}
-
-// MIUIX-style featured card; keeps the app's own icon and arrow resources.
-@Composable
-fun FeaturedCard(
-    @DrawableRes icon: Int,
-    title: String,
-    description: String,
-    onClick: () -> Unit
-) {
-    val colors = io.github.suqi8.coui.kmp.theme.COUITheme.colorScheme
-    io.github.suqi8.coui.kmp.basic.BasicComponent(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.cardBackground),
-        title = title,
-        summary = description,
-        startAction = {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .padding(end = 16.dp)
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.secondaryContainer)
-            ) {
-                Icon(
-                    painterResource(icon),
-                    null,
-                    Modifier.size(22.dp),
-                    tint = colors.labelPrimary
-                )
-            }
-        },
-        endActions = {
-            Icon(
-                painterResource(com.sosauce.nekobites.R.drawable.arrow_right),
-                null,
-                Modifier.size(20.dp)
-            )
-        },
-        onClick = onClick,
-    )
 }
 
 @Composable

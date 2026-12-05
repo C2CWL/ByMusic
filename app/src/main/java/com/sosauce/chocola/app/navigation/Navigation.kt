@@ -107,12 +107,15 @@ fun Nav(
 
     val playerSheet = rememberPlayerSheetState()
     val glassBackdrop = rememberGlassBackdrop()
+    // Settings cards are opaque and the dock sits at the bottom. Keep its static glass
+    // fallback without recording/replaying the Settings page as a live blur source.
+    val liveGlassBackdrop = glassBackdrop.takeUnless { currentScreen is Screen.Settings }
 
     SharedTransitionLayout {
         CompositionLocalProvider(
             LocalScreen provides currentScreen,
             LocalPlayerSheet provides playerSheet,
-            LocalGlassBackdrop provides glassBackdrop
+            LocalGlassBackdrop provides liveGlassBackdrop
         ) {
             Box(
                 modifier = Modifier.fillMaxSize()
@@ -121,7 +124,7 @@ fun Nav(
                 backStack = backStack,
                 onBack = { if (!playerSheet.ownsBack) backStack.navigateBack() },
                 modifier = Modifier.background(MaterialTheme.colorScheme.background)
-                    .glassBackdropSource(glassBackdrop, baseColor = MaterialTheme.colorScheme.background)
+                    .glassBackdropSource(liveGlassBackdrop, baseColor = MaterialTheme.colorScheme.background)
                     .then(
                     if (playerSheet.ownsBack) {
                         Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { hideFromAccessibility() }
