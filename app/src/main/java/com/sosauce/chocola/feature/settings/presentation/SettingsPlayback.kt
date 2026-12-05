@@ -2,6 +2,7 @@
 
 package com.sosauce.chocola.feature.settings.presentation
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -33,8 +34,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.R
+import com.sosauce.chocola.BuildConfig
+import com.sosauce.chocola.core.data.audio.AudioOutputMode
+import com.sosauce.chocola.core.data.audio.AudioOutputState
+import com.sosauce.chocola.core.data.audio.UsbAudioStatus
+import com.sosauce.chocola.core.presentation.preferences.rememberAudioOutputMode
 import com.sosauce.chocola.core.designsystem.components.WavySlider
 import com.sosauce.chocola.core.presentation.preferences.rememberEnableEqualizer
 import com.sosauce.chocola.core.presentation.preferences.rememberKeepAlive
@@ -82,6 +89,8 @@ fun ColumnScope.SettingsPlayback(
             onCheckedChange = { keepAlive = !keepAlive }
         )
     }
+
+    AudioOutputSettings()
 
     SettingsSection(title = stringResource(R.string.equalizer)) {
         SettingsSwitch(
@@ -206,5 +215,73 @@ private fun EqualizerBand(
             style = MaterialTheme.typography.labelMediumEmphasized,
             color = colors.onSurfaceVariant
         )
+    }
+}
+
+
+@Composable
+private fun AudioOutputSettings() {
+    val hasUsbMixer = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+    if (!hasUsbMixer && !BuildConfig.NATIVE_AUDIO_ENABLED) return
+    var storedMode by rememberAudioOutputMode()
+    val status by AudioOutputState.status.collectAsStateWithLifecycle()
+    val available = buildList {
+        add(AudioOutputMode.SYSTEM to R.string.audio_output_system)
+        if (hasUsbMixer) add(AudioOutputMode.USB_MIXER to R.string.audio_output_usb_mixer)
+        if (BuildConfig.NATIVE_AUDIO_ENABLED) {
+            add(AudioOutputMode.OBOE_AUTO to R.string.audio_output_oboe_auto)
+            add(AudioOutputMode.OBOE_AAUDIO to R.string.audio_output_oboe_aaudio)
+            add(AudioOutputMode.OBOE_OPENSL to R.string.audio_output_oboe_opensl)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(AudioOutputMode.OBOE_USB_EXCLUSIVE to R.string.audio_output_oboe_usb)
+            }
+        }
+    }
+    val mode = AudioOutputMode.parse(storedMode).takeIf { candidate -> available.any { it.first == candidate } }
+        ?: AudioOutputMode.SYSTEM
+
+    SettingsSection(title = stringResource(R.string.audio_output_title)) {
+        SettingsPicker {
+            items(available) { (option, label) ->
+                SelectableTile(
+                    selected = option == mode,
+                    onClick = { storedMode = option.storedValue },
+                    label = stringResource(label),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                ) {
+                    Text(
+                        text = stringResource(label),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
+        }
+        if (mode != AudioOutputMode.SYSTEM) {
+            SettingsRowDivider()
+            SettingsItem {
+                val summary = when (val value = status) {
+                    UsbAudioStatus.Idle -> stringResource(R.string.audio_output_pending)
+                    UsbAudioStatus.NoUsbRoute -> stringResource(R.string.audio_output_no_usb)
+                    UsbAudioStatus.ProcessingEnabled -> stringResource(R.string.audio_output_effects)
+                    UsbAudioStatus.Unsupported -> stringResource(R.string.audio_output_fallback)
+                    is UsbAudioStatus.PreferenceAccepted ->
+                        stringResource(R.string.audio_output_mixer_preference_accepted, value.sampleRate)
+                    is UsbAudioStatus.NativeMode -> stringResource(
+                        if (value.exclusive) R.string.audio_output_oboe_exclusive_open else R.string.audio_output_oboe_open,
+                        value.sampleRate,
+                    )
+                }
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text(summary, style = MaterialTheme.typography.bodyMedium)
+                    if (mode == AudioOutputMode.USB_MIXER || mode == AudioOutputMode.OBOE_USB_EXCLUSIVE) {
+                        Text(
+                            text = stringResource(R.string.audio_output_usb_volume_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
     }
 }

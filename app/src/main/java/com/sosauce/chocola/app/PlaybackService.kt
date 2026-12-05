@@ -6,6 +6,7 @@ import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.media.AudioManager
+import android.os.Build
 import androidx.annotation.OptIn
 import androidx.compose.ui.util.fastFilter
 import androidx.lifecycle.lifecycleScope
@@ -20,6 +21,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
@@ -31,6 +33,10 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.SettableFuture
 import com.sosauce.chocola.R
+import com.sosauce.chocola.BuildConfig
+import com.sosauce.chocola.core.data.audio.AudioOutputMode
+import com.sosauce.chocola.core.data.audio.NativeAudioOutput
+import com.sosauce.chocola.core.data.audio.UsbAudioOutput
 import com.sosauce.chocola.core.data.audio.AudioDiagnostics
 import com.sosauce.chocola.core.data.audio.EqualizerManager
 import com.sosauce.chocola.core.data.diagnostics.DiagLogger
@@ -44,6 +50,8 @@ import com.sosauce.chocola.core.data.mapper.toMediaItem
 import com.sosauce.chocola.core.data.bakery.PlaybackSnapshot
 import com.sosauce.chocola.core.data.bakery.StatsRecorder
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.KEEP_ALIVE
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.AUDIO_OUTPUT_MODE
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.EQUALIZER_ENABLED
 import com.sosauce.chocola.core.data.online.OnlineLinkRetryPolicy
 import com.sosauce.chocola.core.data.datastore.dataStore
 import com.sosauce.chocola.core.data.playback.PlaybackCheckpointStore
@@ -92,6 +100,8 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
     private var keepAliveEnabled = false
     private var keepAliveJob: Job? = null
+    private var outputPreferenceJob: Job? = null
+    private var usbAudioOutput: UsbAudioOutput? = null
     private var equalizerInitJob: Job? = null
     private var widgetShowsPause = false
     private val checkpointStore by inject<PlaybackCheckpointStore>()
@@ -439,7 +449,21 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             cache = onlinePlaybackCache,
             callFactory = { okHttpClient }
         )
+        val usbOutput = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            UsbAudioOutput(applicationContext)
+        } else null
+        usbAudioOutput = usbOutput
+        val nativeOutput = if (BuildConfig.NATIVE_AUDIO_ENABLED) NativeAudioOutput(applicationContext) else null
         val player: ExoPlayer = ExoPlayer.Builder(applicationContext)
+            .apply {
+                if (usbOutput != null || nativeOutput != null) {
+                    val baseOutput = AudioTrackAudioOutputProvider.Builder(applicationContext).build()
+                    val platformOutput = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        usbOutput?.provider(baseOutput) ?: baseOutput
+                    } else baseOutput
+                    setAudioOutputProvider(nativeOutput?.provider(platformOutput) ?: platformOutput)
+                }
+            }
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(dataSourceFactory)
                     .setLoadErrorHandlingPolicy(OnlineLinkRetryPolicy(resolver::invalidateRejectedLink))
@@ -471,6 +495,18 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         player.addListener(listener)
         player.addAnalyticsListener(audioDiagnosticsListener)
 
+        if (usbOutput != null || nativeOutput != null) {
+            outputPreferenceJob = lifecycleScope.launch {
+                applicationContext.dataStore.data.collectLatest { preferences ->
+                    val mode = AudioOutputMode.parse(preferences[AUDIO_OUTPUT_MODE])
+                    val effectsEnabled = preferences[EQUALIZER_ENABLED] == true
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        usbOutput?.updatePreference(mode == AudioOutputMode.USB_MIXER, effectsEnabled)
+                    }
+                    nativeOutput?.updatePreference(mode, effectsEnabled)
+                }
+            }
+        }
         keepAliveJob = lifecycleScope.launch {
             applicationContext.dataStore.data
                 .mapLatest { it[KEEP_ALIVE] ?: false }
@@ -528,6 +564,10 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         if (player is ExoPlayer) player.removeAnalyticsListener(audioDiagnosticsListener)
         session.release()
         player.release()
+        outputPreferenceJob?.cancel()
+        outputPreferenceJob = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) usbAudioOutput?.close()
+        usbAudioOutput = null
         updateWidgetTransport(false)
     }
 
