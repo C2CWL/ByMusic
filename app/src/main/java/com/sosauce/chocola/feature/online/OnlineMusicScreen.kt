@@ -869,6 +869,17 @@ private fun TrackRow(
     }
 }
 
+private fun QualityTier?.downloadQualityLabelRes(): Int = when (this) {
+    null -> R.string.online_download_quality_auto
+    QualityTier.LOSSY_LOW -> R.string.online_download_quality_low
+    QualityTier.LOSSY_128 -> R.string.online_download_quality_128
+    QualityTier.LOSSY_192 -> R.string.online_download_quality_192
+    QualityTier.LOSSY_320 -> R.string.online_download_quality_320
+    QualityTier.LOSSLESS -> R.string.quality_lossless
+    QualityTier.HIRES -> R.string.quality_hi_res
+    QualityTier.SPATIAL -> R.string.online_download_quality_spatial
+}
+
 @Composable
 private fun TrackDownloadButton(track: CuteTrack, id: OnlineMediaId, onlineLyrics: OnlineLyricsProvider) {
     val context = LocalContext.current
@@ -924,7 +935,7 @@ private fun TrackDownloadButton(track: CuteTrack, id: OnlineMediaId, onlineLyric
             Text(
                 stringResource(
                     R.string.online_download_quality_value,
-                    selectedTier?.name ?: stringResource(R.string.online_download_quality_auto)
+                    stringResource(selectedTier.downloadQualityLabelRes())
                 ),
                 style = MaterialTheme.typography.labelMedium
             )
@@ -939,7 +950,7 @@ private fun TrackDownloadButton(track: CuteTrack, id: OnlineMediaId, onlineLyric
             )
             QualityTier.entries.filter { it != QualityTier.SPATIAL }.forEach { tier ->
                 DropdownMenuItem(
-                    text = { Text(tier.name) },
+                    text = { Text(stringResource(tier.downloadQualityLabelRes())) },
                     onClick = { selectedTier = tier; qualityMenuExpanded = false }
                 )
             }

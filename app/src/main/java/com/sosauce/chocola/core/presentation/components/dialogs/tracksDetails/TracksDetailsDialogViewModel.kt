@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.kyant.taglib.TagLib
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.data.audio.AudioInfoReader
+import com.sosauce.chocola.core.data.audio.audioCodecLabel
 import com.sosauce.chocola.core.data.audio.detectAudioQuality
 import com.sosauce.chocola.core.domain.model.CuteTrack
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,10 @@ class TracksDetailsDialogViewModel(
             val fileExtension = MimeTypeMap.getSingleton().getExtensionFromMimeType(type)
             val audioInfo = AudioInfoReader.read(application, track)
             val quality = detectAudioQuality(audioInfo)
+            val qualityLabel = listOfNotNull(
+                application.getString(quality.labelRes),
+                audioCodecLabel(audioInfo),
+            ).joinToString(" · ")
 
             var fileSize = 0L
             val metadata = runCatching {
@@ -114,7 +119,7 @@ class TracksDetailsDialogViewModel(
                     TrackDetails(
                         icon = R.drawable.eq,
                         text = R.string.audio_quality,
-                        data = application.getString(quality.labelRes)
+                        data = qualityLabel
                     )
                 )
                 add(

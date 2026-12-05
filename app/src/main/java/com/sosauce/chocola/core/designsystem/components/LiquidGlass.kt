@@ -138,7 +138,8 @@ private const val GLASS_TAG = "ByMusicGlass"
 fun Modifier.liquidGlass(
     shape: Shape,
     backdrop: GlassBackdrop? = LocalGlassBackdrop.current,
-    surfaceCapture: GraphicsLayer? = null
+    surfaceCapture: GraphicsLayer? = null,
+    quietEdges: Boolean = false,
 ): Modifier {
     val enabled by rememberLightweightGlass()
     val colors = MaterialTheme.colorScheme
@@ -163,14 +164,20 @@ fun Modifier.liquidGlass(
     var selfOffset by remember { mutableStateOf(Offset.Zero) }
 
     val surface = colors.surface
-    val tintTop = if (dark) colors.surface.copy(alpha = 0.28f) else colors.surface.copy(alpha = 0.16f)
-    val tintBottom = if (dark) {
-        colors.surfaceContainerHigh.copy(alpha = 0.22f)
-    } else {
-        colors.surfaceContainerHigh.copy(alpha = 0.10f)
-    }
-    val staticTop = colors.surfaceContainerHigh.copy(alpha = if (dark) 0.58f else 0.62f)
-    val staticBottom = colors.surface.copy(alpha = if (dark) 0.46f else 0.50f)
+    val tintTop = colors.surface.copy(alpha = when {
+        quietEdges && dark -> 0.62f
+        quietEdges -> 0.44f
+        dark -> 0.28f
+        else -> 0.16f
+    })
+    val tintBottom = colors.surfaceContainerHigh.copy(alpha = when {
+        quietEdges && dark -> 0.56f
+        quietEdges -> 0.38f
+        dark -> 0.22f
+        else -> 0.10f
+    })
+    val staticTop = colors.surfaceContainerHigh.copy(alpha = if (quietEdges) 0.82f else if (dark) 0.58f else 0.62f)
+    val staticBottom = colors.surface.copy(alpha = if (quietEdges) 0.76f else if (dark) 0.46f else 0.50f)
     val edgeColor = if (dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
     val highlightTop = if (dark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.95f)
     val highlightBottom = if (dark) Color.White.copy(alpha = 0.03f) else Color.White.copy(alpha = 0.30f)
@@ -200,6 +207,7 @@ fun Modifier.liquidGlass(
             val highlight = Brush.verticalGradient(listOf(highlightTop, highlightBottom))
 
             fun DrawScope.drawEdges() {
+                if (quietEdges) return
                 drawOutline(outline, color = edgeColor, style = Stroke(width = stroke * 2f))
                 translate(inset, inset) {
                     drawOutline(innerOutline, brush = highlight, style = Stroke(width = stroke))
@@ -216,8 +224,9 @@ fun Modifier.liquidGlass(
                     GlassMode.Live -> {
                         val bd = backdrop
                         val source = bd?.layer
-                        drawRect(bd?.baseColor?.takeOrElse(surface) ?: surface)
+                        if (!quietEdges) drawRect(bd?.baseColor?.takeOrElse(surface) ?: surface)
                         if (bd != null && source != null && bd.recorded && effect != null) {
+                            if (quietEdges) drawRect(bd.baseColor.takeOrElse(surface))
                             blurLayer.renderEffect = effect
                             blurLayer.record(
                                 size = IntSize(

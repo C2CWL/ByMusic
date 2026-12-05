@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
@@ -24,17 +25,20 @@ import com.sosauce.chocola.feature.library.presentation.main.drawer.rememberSwip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Icon
 import com.sosauce.chocola.feature.library.presentation.main.components.LibraryListToolbar
+import com.sosauce.chocola.feature.library.presentation.main.components.LocalSongQualityBadge
 import com.sosauce.chocola.feature.library.presentation.main.components.LibraryDrawerSheet
 import com.sosauce.chocola.feature.library.presentation.main.components.LibraryTopBar
 import androidx.compose.ui.text.style.TextAlign
@@ -42,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.designsystem.components.NoResult
+import com.sosauce.chocola.core.designsystem.components.libraryGlass
 import com.sosauce.chocola.core.domain.model.CuteTrack
 import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.player.PlaySource
@@ -107,6 +112,8 @@ fun SharedTransitionScope.MainScreen(
     val background by com.sosauce.chocola.core.presentation.preferences.rememberLibraryBackground()
     var locateTrackId by remember { mutableStateOf<String?>(null) }
     var section by rememberSaveable { mutableStateOf(LibrarySection.Tracks) }
+    var selectionArmed by remember { mutableStateOf(false) }
+    val selecting = selectionArmed || multiSelectState.isInSelectionMode
 
     // Wait for search clearing and folder expansion to reach the displayed state.
     LaunchedEffect(locateTrackId, state, textFieldState.text.toString()) {
@@ -114,35 +121,27 @@ fun SharedTransitionScope.MainScreen(
         if (state.isLoading || textFieldState.text.isNotEmpty() || state.searchQuery.isNotEmpty()) {
             return@LaunchedEffect
         }
-        val favoriteIndex = state.tracks.indexOfFirst { it.mediaId == id }
-        if (favoriteIndex >= 0) {
-            lazyState.scrollToItem(favoriteIndex)
-            locateTrackId = null
-        } else {
-            var index = 1
-            var targetIndex = -1
-            if (groupByFolders) {
-                for (category in state.categories) {
-                    index++
-                    val trackIndex = category.tracks.indexOfFirst { it.mediaId == id }
-                    if (trackIndex >= 0 && category.isHidden) {
+        var targetIndex = -1
+        if (groupByFolders) {
+            var index = 0
+            for (category in state.categories) {
+                index++ // Folder header.
+                val trackIndex = category.tracks.indexOfFirst { it.mediaId == id }
+                if (trackIndex >= 0) {
+                    if (category.isHidden) {
                         onFolderToggle(category.path)
                         return@LaunchedEffect
                     }
-                    if (!category.isHidden) {
-                        if (trackIndex >= 0) targetIndex = index + trackIndex
-                        index += category.tracks.size
-                    }
+                    targetIndex = index + trackIndex
+                    break
                 }
-            } else {
-                val trackIndex = state.tracks.indexOfFirst { it.mediaId == id }
-                if (trackIndex >= 0) targetIndex = index + trackIndex
+                if (!category.isHidden) index += category.tracks.size
             }
-            if (targetIndex >= 0) {
-                lazyState.scrollToItem(targetIndex)
-            }
-            locateTrackId = null
+        } else {
+            targetIndex = state.tracks.indexOfFirst { it.mediaId == id }
         }
+        if (targetIndex >= 0) lazyState.scrollToItem(targetIndex)
+        locateTrackId = null
     }
 
     var groupByFoldersPreference by rememberGroupByFolders()
@@ -151,6 +150,13 @@ fun SharedTransitionScope.MainScreen(
 
     val drawerState = rememberSwipeDrawerState()
     val drawerCommands = rememberDrawerCommands(drawerState)
+    var drawerPinnedFooterHeightPx by remember { mutableIntStateOf(0) }
+    BackHandler(
+        enabled = section == LibrarySection.Tracks && selecting && !drawerState.backEnabled && !fullPlayerVisible
+    ) {
+        selectionArmed = false
+        multiSelectState.clearSelected()
+    }
     BackHandler(enabled = section != LibrarySection.Tracks && !drawerState.backEnabled && !fullPlayerVisible) {
         section = LibrarySection.Tracks
     }
@@ -158,41 +164,67 @@ fun SharedTransitionScope.MainScreen(
         drawerState = drawerState,
         paneName = stringResource(R.string.navigation),
         onDismiss = drawerCommands::close,
+        pushContent = section == LibrarySection.Tracks,
+        pinnedFooterHeightPx = drawerPinnedFooterHeightPx,
         drawerContent = {
             LibraryDrawerSheet(
                 onClose = drawerCommands::close,
                 selectedSection = section,
                 groupByFolders = groupByFolders,
                 onGroupByFoldersChange = { groupByFoldersPreference = it },
-                onSelectSection = { section = it },
+                onSelectSection = {
+                    if (it != LibrarySection.Tracks) {
+                        selectionArmed = false
+                        multiSelectState.clearSelected()
+                    }
+                    section = it
+                },
                 onScan = { libraryViewModel.handleLibraryAction(LibraryActions.ForceRescan) },
                 onNavigate = onNavigate,
             )
         }
-    ) {
+    ) { drawerPushModifier ->
         when (section) {
             LibrarySection.Tracks -> {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            LibraryTopBar(
-                handleBack = !fullPlayerVisible,
-                textFieldState = textFieldState,
-                onOpenDrawer = drawerCommands::open
-            )
+            Column(drawerPushModifier.libraryGlass(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))) {
+                LibraryTopBar(
+                    handleBack = !fullPlayerVisible && !drawerState.backEnabled,
+                    textFieldState = textFieldState,
+                    onOpenDrawer = drawerCommands::open,
+                    transparentSurface = true,
+                )
+                LibraryListToolbar(
+                    trackCount = state.tracks.size,
+                    onShuffle = { onHandlePlayerAction(PlayerActions.PlayFromSource(null, PlaySource.All)) },
+                    onQueue = { onNavigate(Screen.Queue) },
+                    selecting = selecting,
+                    onToggleSelection = {
+                        if (selecting) {
+                            selectionArmed = false
+                            multiSelectState.clearSelected()
+                        } else {
+                            selectionArmed = true
+                        }
+                    },
+                )
+            }
         },
         floatingActionButton = {
-            if (musicState.isPlayerReady && !multiSelectState.isInSelectionMode && activeTrackId.isNotEmpty()) {
+            if (musicState.isPlayerReady && !selecting && activeTrackId.isNotEmpty()) {
                 SmallFloatingActionButton(onClick = {
                     textFieldState.edit { replace(0, length, "") }
                     locateTrackId = activeTrackId
-                }, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                }, modifier = drawerPushModifier, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Icon(painterResource(R.drawable.locate_track), stringResource(R.string.locate_current_track))
                 }
             }
         },
         bottomBar = {
             AnimatedContent(
+                modifier = Modifier.onSizeChanged { drawerPinnedFooterHeightPx = it.height },
                 targetState = multiSelectState.isInSelectionMode,
                 transitionSpec = { barsContentTransform },
             ) { isInSelectionMode ->
@@ -221,7 +253,7 @@ fun SharedTransitionScope.MainScreen(
     ) { paddingValues ->
 
         Box(
-            Modifier
+            drawerPushModifier
                 .fillMaxSize()
         ) {
             if (background.startsWith("content://")) {
@@ -244,6 +276,8 @@ fun SharedTransitionScope.MainScreen(
                     onNavigate = onNavigate,
                     onHandlePlayerAction = onHandlePlayerAction,
                     onFolderToggle = onFolderToggle,
+                    selectionArmed = selectionArmed,
+                    onArmedSelection = { selectionArmed = false },
                 )
             }
         }
@@ -396,6 +430,8 @@ private fun LibraryTrackList(
     onNavigate: (Screen) -> Unit,
     onHandlePlayerAction: (PlayerActions) -> Unit,
     onFolderToggle: (String) -> Unit,
+    selectionArmed: Boolean,
+    onArmedSelection: () -> Unit,
 ) {
     val groupByFolders = state.groupByFolders
     LazyColumn(
@@ -406,13 +442,6 @@ private fun LibraryTrackList(
             bottom = paddingValues.calculateBottomPadding() + 72.dp
         )
     ) {
-        item(key = "toolbar", contentType = "toolbar") {
-            LibraryListToolbar(
-                trackCount = state.tracks.size,
-                onShuffle = { onHandlePlayerAction(PlayerActions.PlayFromSource(null, PlaySource.All)) },
-                onQueue = { onNavigate(Screen.Queue) }
-            )
-        }
         if (state.tracks.isEmpty()) {
             item(key = "empty", contentType = "empty") {
                 if (textFieldState.text.isEmpty()) {
@@ -453,7 +482,11 @@ private fun LibraryTrackList(
                         activeTrackId = activeTrackId,
                         source = PlaySource.ExplicitTracks(category.tracks),
                         onNavigate = onNavigate,
-                        onHandlePlayerAction = onHandlePlayerAction
+                        onHandlePlayerAction = onHandlePlayerAction,
+                        showAddToQueueButton = true,
+                        selectionArmed = selectionArmed,
+                        onArmedSelection = onArmedSelection,
+                        songsBadge = { LocalSongQualityBadge(it) },
                     )
                 }
             }
@@ -464,7 +497,11 @@ private fun LibraryTrackList(
                 activeTrackId = activeTrackId,
                 source = PlaySource.All,
                 onNavigate = onNavigate,
-                onHandlePlayerAction = onHandlePlayerAction
+                onHandlePlayerAction = onHandlePlayerAction,
+                showAddToQueueButton = true,
+                selectionArmed = selectionArmed,
+                onArmedSelection = onArmedSelection,
+                songsBadge = { LocalSongQualityBadge(it) },
             )
         }
     }

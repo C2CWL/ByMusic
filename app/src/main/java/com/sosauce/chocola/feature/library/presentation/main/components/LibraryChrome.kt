@@ -76,6 +76,7 @@ fun LibraryTopBar(
     handleBack: Boolean,
     textFieldState: TextFieldState,
     onOpenDrawer: () -> Unit,
+    transparentSurface: Boolean = false,
 ) {
     val searchState = rememberToolbarSearchState(initiallyExpanded = textFieldState.text.isNotEmpty())
     fun closeSearch() {
@@ -83,10 +84,9 @@ fun LibraryTopBar(
         searchState.collapse()
     }
     BackHandler(enabled = handleBack && searchState.expanded) { closeSearch() }
-    // Custom list background is drawn on the scaffold content, under this bar. A solid bar
-    // leaves a black strip above the list, so the bar is transparent only while a background is set.
+    // Let the parent glass surface (or a custom list background) show behind the title.
     val libraryBackground by rememberLibraryBackground()
-    val showThrough = libraryBackground.startsWith("content://")
+    val showThrough = transparentSurface || libraryBackground.startsWith("content://")
     val searchTitleColor = COUITheme.colorScheme.labelPrimary
     Box(Modifier.fillMaxWidth()) {
         ToolbarSearchAnchor(state = searchState) {

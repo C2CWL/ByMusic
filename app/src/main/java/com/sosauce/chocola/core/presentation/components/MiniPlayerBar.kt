@@ -39,11 +39,11 @@ import com.sosauce.chocola.feature.playing.presentation.expand.PlayerDock
 import com.sosauce.chocola.feature.playing.presentation.expand.SheetRect
 
 internal object MiniPlayerDefaults {
-    const val CORNER_DP = 28f
-    const val HEIGHT_DP = 64f
+    const val CORNER_DP = 30f
+    const val HEIGHT_DP = 60f
     const val ELEVATION_DP = 6f
     const val ART_CORNER_DP = 10f
-    const val GLASS_ART_DP = 48f
+    const val GLASS_ART_DP = 44f
     const val FLOATING_ART_DP = 42f
     const val FLOATING_HEIGHT_DP = 54f
     const val CARD_HEIGHT_DP = 210f
@@ -55,20 +55,39 @@ internal object MiniPlayerDefaults {
 internal fun MiniPlayerFace(
     musicState: MusicState,
     onHandlePlayerActions: (PlayerActions) -> Unit,
-    glass: Boolean
+    glass: Boolean,
+    onQueue: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = if (glass) 6.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(Modifier.size((if (glass) MiniPlayerDefaults.GLASS_ART_DP else MiniPlayerDefaults.FLOATING_ART_DP).dp))
 
-        DockTrackText(musicState, Modifier.weight(1f).padding(horizontal = 12.dp))
+        DockTrackText(musicState, Modifier.weight(1f).padding(start = 10.dp, end = 3.dp))
 
-        PlayPauseButton(
-            showPause = musicState.showPauseButton,
-            onHandlePlayerActions = onHandlePlayerActions
-        )
+        if (glass) {
+            IconButton(onClick = { onHandlePlayerActions(PlayerActions.PlayOrPause) }) {
+                Icon(
+                    painter = painterResource(if (musicState.showPauseButton) R.drawable.widget_pause else R.drawable.widget_play),
+                    contentDescription = stringResource(if (musicState.showPauseButton) R.string.vinyl_pause else R.string.play),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            IconButton(onClick = onQueue) {
+                Icon(
+                    painter = painterResource(R.drawable.queue),
+                    contentDescription = stringResource(R.string.queue),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        } else {
+            PlayPauseButton(
+                showPause = musicState.showPauseButton,
+                onHandlePlayerActions = onHandlePlayerActions,
+            )
+        }
     }
 }
 
@@ -151,7 +170,7 @@ internal fun MiniPlayerBarHost(
     if (!musicState.isPlayerReady) return
     PlayerDockPlaceholder(
         modifier = modifier.fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 24.dp, vertical = 8.dp)
             .navigationBarsPadding(),
         glass = true,
         bottomCornerDp = MiniPlayerDefaults.CORNER_DP
