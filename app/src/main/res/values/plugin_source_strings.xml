@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugins_source_url">来源：链接</string>
+    <string name="plugins_view_source_link">查看来源链接</string>
+    <string name="plugins_copy_source_link">复制链接</string>
+</resources>

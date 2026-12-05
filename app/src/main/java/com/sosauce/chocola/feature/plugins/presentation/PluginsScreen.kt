@@ -1,5 +1,8 @@
 package com.sosauce.chocola.feature.plugins.presentation
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,14 +49,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +76,7 @@ import com.sosauce.chocola.core.data.plugin.PluginEntry
 import com.sosauce.chocola.core.data.plugin.PluginManifest
 import com.sosauce.chocola.core.data.plugin.PluginSourceKind
 import com.sosauce.nekobites.helpers.ObserveAsEvents
+import kotlinx.coroutines.launch
 
 /**
  * Settings → 插件. Layout follows the approved mockups 04 (plugin manager) and
@@ -219,6 +230,12 @@ private fun PluginCard(
     val plugin = entry.plugin
     val manifest = plugin.manifest
     val failed = entry.loadError != null
+    // A plugin-supplied update endpoint is not necessarily the import source.
+    val sourceUrl = plugin.sourceUrl?.takeIf { plugin.sourceKind == PluginSourceKind.URL && it.isNotBlank() }
+    var showSource by remember(entry.id, sourceUrl) { mutableStateOf(false) }
+    if (showSource && sourceUrl != null) {
+        PluginSourceDialog(sourceUrl = sourceUrl, onClose = { showSource = false })
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -269,16 +286,28 @@ private fun PluginCard(
             WarningBox(stringResource(R.string.plugins_partial, manifest.missingModules.joinToString("、")))
         }
 
-        val source = if (plugin.sourceKind == PluginSourceKind.URL && plugin.sourceUrl != null) {
-            stringResource(R.string.plugins_source_link, hostOf(plugin.sourceUrl))
-        } else {
-            stringResource(R.string.plugins_source_file)
+        val sourceHost = sourceUrl?.let(::hostOf)
+        val source = when {
+            sourceHost != null -> stringResource(R.string.plugins_source_link, sourceHost)
+            plugin.sourceKind == PluginSourceKind.URL -> stringResource(R.string.plugins_source_url)
+            else -> stringResource(R.string.plugins_source_file)
         }
-        Text(
-            "$source · ${stringResource(R.string.plugins_hash_short, shortHash(plugin.sha256))} · ${formatSize(plugin.sizeBytes)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "$source · ${stringResource(R.string.plugins_hash_short, shortHash(plugin.sha256))} · ${formatSize(plugin.sizeBytes)}",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+            if (sourceUrl != null) {
+                TextButton(onClick = { showSource = true }) {
+                    Text(stringResource(R.string.plugins_view_source_link))
+                }
+            }
+        }
 
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -302,6 +331,47 @@ private fun PluginCard(
             TextButton(onClick = onDelete) { Text(stringResource(R.string.plugins_delete), color = colors.error) }
         }
     }
+}
+
+@Composable
+private fun PluginSourceDialog(sourceUrl: String, onClose: () -> Unit) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val title = stringResource(R.string.plugins_view_source_link)
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                SelectionContainer {
+                    Text(
+                        text = sourceUrl,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            textDirection = TextDirection.Ltr,
+                        ),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                scope.launch {
+                    val clip = ClipData.newPlainText(title, sourceUrl)
+                    // URLs may carry tokens: don't put the value in the system preview.
+                    clip.description.extras = PersistableBundle().apply {
+                        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                    }
+                    clipboard.setClipEntry(ClipEntry(clip))
+                }
+            }) {
+                Text(stringResource(R.string.plugins_copy_source_link))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onClose) { Text(stringResource(R.string.plugins_close)) }
+        },
+    )
 }
 
 @Composable
@@ -644,4 +714,4 @@ private fun formatSize(bytes: Long): String = when {
     else -> "$bytes B"
 }
 
-private fun hostOf(url: String): String = runCatching { java.net.URI(url).host }.getOrNull() ?: url
+private fun hostOf(url: String): String? = runCatching { java.net.URI(url).host }.getOrNull()
