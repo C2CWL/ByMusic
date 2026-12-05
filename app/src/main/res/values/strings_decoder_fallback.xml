@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ffmpeg_decoder_fallback">FFmpeg 解码回退</string>
+    <string name="ffmpeg_decoder_fallback_desc">优先使用系统解码器，缺少兼容解码器时尝试软解。完全退出应用后重新打开才生效。</string>
+</resources>

@@ -1,0 +1,7 @@
+diff --git a/libraries/decoder_ffmpeg/src/main/jni/CMakeLists.txt b/libraries/decoder_ffmpeg/src/main/jni/CMakeLists.txt
+--- a/libraries/decoder_ffmpeg/src/main/jni/CMakeLists.txt
++++ b/libraries/decoder_ffmpeg/src/main/jni/CMakeLists.txt
+@@ -42,2 +42,2 @@
+-include_directories(${ffmpeg_location})
++include_directories(${ffmpeg_binaries}/include)
+ find_library(android_log_lib log)

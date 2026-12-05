@@ -28,6 +28,7 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,8 +36,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.R
+import com.sosauce.chocola.core.data.audio.OptionalFfmpegDecoder
 import com.sosauce.chocola.core.designsystem.components.WavySlider
 import com.sosauce.chocola.core.presentation.preferences.rememberEnableEqualizer
+import com.sosauce.chocola.core.presentation.preferences.rememberFfmpegDecoderFallback
 import com.sosauce.chocola.core.domain.player.ReplayGainMode
 import com.sosauce.chocola.core.presentation.preferences.rememberKeepAlive
 import com.sosauce.chocola.core.presentation.preferences.rememberReplayGainMode
@@ -62,6 +65,7 @@ fun ColumnScope.SettingsPlayback(
     var localCrossfade by rememberLocalCrossfade()
     var seekButtonsDuration by rememberSeekButtonsDuration()
     var enableEqualizer by rememberEnableEqualizer()
+    val hasFfmpeg = remember { OptionalFfmpegDecoder.available }
 
     SettingsSection(title = stringResource(R.string.playback)) {
         SettingsSlider(
@@ -85,6 +89,16 @@ fun ColumnScope.SettingsPlayback(
             checked = keepAlive,
             onCheckedChange = { keepAlive = !keepAlive }
         )
+        if (hasFfmpeg) {
+            var fallback by rememberFfmpegDecoderFallback()
+            SettingsRowDivider()
+            SettingsSwitch(
+                title = stringResource(R.string.ffmpeg_decoder_fallback),
+                description = stringResource(R.string.ffmpeg_decoder_fallback_desc),
+                checked = fallback,
+                onCheckedChange = { fallback = it }
+            )
+        }
         SettingsRowDivider()
         SettingsSwitch(
             title = stringResource(R.string.local_crossfade),

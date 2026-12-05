@@ -33,6 +33,8 @@ import com.google.common.util.concurrent.SettableFuture
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.data.audio.AudioDiagnostics
 import com.sosauce.chocola.core.data.audio.EqualizerManager
+import com.sosauce.chocola.core.data.audio.OptionalFfmpegDecoder
+import com.sosauce.chocola.core.data.audio.enableOptionalFfmpegFallback
 import com.sosauce.chocola.core.data.audio.PlaybackRenderersFactory
 import com.sosauce.chocola.core.data.audio.ReplayGainAudioProcessor
 import com.sosauce.chocola.core.data.audio.ReplayGainBinding
@@ -46,6 +48,7 @@ import com.sosauce.chocola.core.data.library.AbstractTracksScanner
 import com.sosauce.chocola.core.data.mapper.toMediaItem
 import com.sosauce.chocola.core.data.bakery.PlaybackSnapshot
 import com.sosauce.chocola.core.data.bakery.StatsRecorder
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.FFMPEG_DECODER_FALLBACK
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.KEEP_ALIVE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.LOCAL_CROSSFADE
 import com.sosauce.chocola.core.data.online.OnlineLinkRetryPolicy
@@ -71,8 +74,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import java.io.IOException
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.koin.core.component.KoinComponent
@@ -452,6 +458,16 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         mediaLibrarySession
 
 
+    private fun ffmpegFallbackRequested(): Boolean = try {
+        // Only queried in builds with the optional extension. The policy is fixed when
+        // the player is created; changing it must not interrupt an active queue.
+        runBlocking(Dispatchers.IO) {
+            applicationContext.dataStore.data.first()[FFMPEG_DECODER_FALLBACK] ?: false
+        }
+    } catch (_: IOException) {
+        false
+    }
+
     @OptIn(ExperimentalApi::class)
     @UnstableApi
     override fun onCreate() {
@@ -465,9 +481,11 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             cache = onlinePlaybackCache,
             callFactory = { okHttpClient }
         )
+        val ffmpegEnabled = OptionalFfmpegDecoder.available && ffmpegFallbackRequested()
         fun createPlayer(primary: Boolean): ExoPlayer {
             val replayGain = ReplayGainAudioProcessor()
             val renderers = PlaybackRenderersFactory(applicationContext, replayGain)
+            if (ffmpegEnabled) renderers.enableOptionalFfmpegFallback()
             return ExoPlayer.Builder(applicationContext, renderers)
                 .setMediaSourceFactory(
                     DefaultMediaSourceFactory(dataSourceFactory)

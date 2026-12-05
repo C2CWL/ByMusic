@@ -23,3 +23,6 @@
 # Keep readable stacks in diagnostic logs for this investigation branch.
 -keepattributes SourceFile,LineNumberTable
 -keep class com.sosauce.chocola.** { *; }
+
+# Media3 discovers this optional renderer by name. These rules match nothing in the base APK.
+-keep class androidx.media3.decoder.ffmpeg.** { *; }
