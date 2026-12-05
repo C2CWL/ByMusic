@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
 
+        val launchIcon = currentLauncherIcon(this)
         setContent {
             val musicViewModel = koinViewModel<MusicViewModel>()
 
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
                     hasMusicPermission = canProceedToApp,
                     isControllerConnected = musicViewModel.isControllerConnected,
                     handoff = splashHandoff,
+                    launcherIconRes = launchIcon.image,
                     onLeaveSystemSplash = { keepSystemSplash = false }
                 ) {
                     if (canProceedToApp) {
@@ -93,16 +95,14 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // No default system exit animation: the in-app first frame is identical to
-        // the system frame, so the system splash is simply removed on top of it.
+        // Remove the black system frame directly to reveal the chosen icon underneath.
         // Registered after setContent, as the compat splash (API < 31) needs the content view.
         splash.setOnExitAnimationListener { provider -> handOffSystemSplash(provider) }
     }
 
     /**
-     * Measure where the system drew the disc so the in-app first frame redraws it
-     * at exactly that place, let Compose draw one frame with it, then remove the
-     * system splash. Only after removal does the disc start to grow.
+     * Reuse the system's icon placement when available. Let Compose draw the
+     * selected icon before removing the system frame and starting the transition.
      */
     private fun handOffSystemSplash(provider: SplashScreenViewProvider) {
         val iconView = runCatching { provider.iconView }.getOrNull()

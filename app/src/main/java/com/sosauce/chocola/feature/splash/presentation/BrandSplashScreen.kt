@@ -2,6 +2,7 @@ package com.sosauce.chocola.feature.splash.presentation
 
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -26,11 +27,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -67,9 +74,8 @@ private val cormorantGaramond = FontFamily(
  * In-app splash. [grow] and [chrome] are read only in draw / graphicsLayer
  * lambdas, so the per-frame animation never recomposes this tree.
  *
- * Progress 0 draws exactly what the system splash shows: black plus the small
- * disc at the system icon's place. [systemIcon] is that icon view's measured
- * bounds in window pixels; without it the disc is centred at [BrandSplashMotion.DISC_DP].
+ * The selected launcher art leads the transition, then dissolves into the
+ * existing vinyl drawing. [systemIcon] gives the placement of the system slot.
  */
 @Composable
 fun BrandSplashScreen(
@@ -78,7 +84,9 @@ fun BrandSplashScreen(
     chrome: () -> Float = { 1f },
     ringActive: Boolean = true,
     systemIcon: SplashIconBounds? = null,
+    @DrawableRes launcherIconRes: Int,
 ) {
+    val launcherIcon = painterResource(launcherIconRes)
     val activity = LocalActivity.current
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val animatorScale = rememberAnimatorDurationScale()
@@ -111,6 +119,7 @@ fun BrandSplashScreen(
             contentScale = ContentScale.Crop,
             alignment = Alignment.TopStart
         )
+        val iconClip = remember { Path() }
         Canvas(modifier = Modifier.fillMaxSize()) {
             val t = grow()
             val discAlpha = BrandSplashMotion.discAlpha(t)
@@ -125,11 +134,23 @@ fun BrandSplashScreen(
                 ?: BrandSplashMotion.defaultStart(size.width, size.height, density)
             val end = BrandSplashMotion.recordGeometry(size.width, size.height)
             val disc = BrandSplashMotion.discAt(t, start, end)
+            val iconAlpha = BrandSplashMotion.launcherIconAlpha(t)
             drawBrandDisc(
                 center = Offset(disc.centerX, disc.centerY),
                 radius = disc.radius,
-                alpha = discAlpha
+                alpha = discAlpha * (1f - iconAlpha)
             )
+            if (iconAlpha > 0f) {
+                val side = disc.radius * 2f
+                val corner = CornerRadius(side * 0.23f)
+                iconClip.reset()
+                iconClip.addRoundRect(RoundRect(Rect(0f, 0f, side, side), corner))
+                translate(disc.centerX - disc.radius, disc.centerY - disc.radius) {
+                    clipPath(iconClip) {
+                        with(launcherIcon) { draw(Size(side, side), alpha = iconAlpha) }
+                    }
+                }
+            }
         }
         BoxWithConstraints(
             modifier = Modifier

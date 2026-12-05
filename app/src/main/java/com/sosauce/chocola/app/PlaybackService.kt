@@ -464,7 +464,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply {
-                setSmallIcon(R.drawable.music_note)
+                setSmallIcon(R.drawable.bymusic_notification_mark)
             }
         )
 

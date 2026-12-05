@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Monochrome version of the double note shared by the launcher artworks. -->
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M9,3 L21,6 L21,16 C21,18.2 19.2,20 17,20 C15.1,20 14,18.9 14,17.5 C14,15.5 16.2,14 18.5,14 L18.5,9 L11.5,7.2 L11.5,17.8 C11.5,20 9.7,21.8 7.5,21.8 C5.6,21.8 4.5,20.7 4.5,19.3 C4.5,17.3 6.7,15.8 9,15.8 Z" />
+</vector>
