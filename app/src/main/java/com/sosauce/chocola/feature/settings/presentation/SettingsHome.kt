@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -40,13 +41,17 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.sosauce.chocola.R
+import com.sosauce.chocola.app.App
 import com.sosauce.chocola.app.navigation.navigate
 import com.sosauce.chocola.feature.online.OnlineDisclaimerDialog
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsClickable
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSection
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsSwitch
 
 private enum class TileAccent(@ColorRes val light: Int, @ColorRes val dark: Int) {
     BLUE(R.color.settings_badge_blue_light, R.color.settings_badge_blue_dark),
@@ -142,6 +147,7 @@ internal fun SettingsHome(
         item(key = "library") {
             TileGroup(R.string.settings_library_heading, libraryTiles, open)
         }
+        item(key = "network_access") { NetworkAccessSection() }
         item(key = "data") {
             TileGroup(R.string.settings_data_heading, dataTiles, open)
         }
@@ -214,5 +220,33 @@ private fun SettingsHomeRow(tile: SettingsTile, onClick: () -> Unit) {
             modifier = Modifier.size(18.dp).scale(scaleX = arrowScaleX, scaleY = 1f),
             tint = colors.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun NetworkAccessSection() {
+    val access = (LocalContext.current.applicationContext as App).networkAccess
+    val state by access.status.collectAsStateWithLifecycle()
+    SettingsSection(stringResource(R.string.app_network_section)) {
+        SettingsSwitch(
+            title = stringResource(R.string.app_network_switch),
+            description = stringResource(
+                when {
+                    state.storageError -> R.string.app_network_storage_error
+                    state.busy -> R.string.app_network_updating
+                    else -> R.string.app_network_description
+                }
+            ),
+            icon = R.drawable.shield,
+            checked = state.blocked,
+            enabled = !state.busy,
+            onCheckedChange = access::setBlocked,
+        )
+        if (state.storageError) {
+            SettingsClickable(
+                title = stringResource(R.string.app_network_retry),
+                onClick = { access.setBlocked(true) },
+            )
+        }
     }
 }

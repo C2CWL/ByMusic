@@ -265,31 +265,31 @@ internal fun Modifier.legacyVinyl(accent: Color): Modifier = drawWithCache {
 
 internal fun Modifier.portraitTonearm(accent: Color, angle: () -> Float): Modifier = drawWithCache {
     val unit = size.minDimension
-    val pivot = Offset(size.width * .965f, size.height * .153f)
-    val head = Offset(pivot.x - unit * .091f, pivot.y + unit * .66f)
+    val pivot = Offset(size.width * .960f, size.height * .130f)
+    val head = Offset(pivot.x - unit * .144f, pivot.y + unit * .625f)
     val tube = Path().apply {
         moveTo(pivot.x, pivot.y)
-        lineTo(pivot.x, pivot.y + unit * .38f)
+        lineTo(pivot.x, pivot.y + unit * .36f)
         cubicTo(
-            pivot.x, pivot.y + unit * .51f,
+            pivot.x, pivot.y + unit * .47f,
             head.x + unit * .061f, head.y - unit * .09f,
             head.x, head.y,
         )
     }
-    val metal = lerp(Color(0xFF4A515E), accent, .38f)
-    val bright = lerp(metal, turntableSteelLight, .34f)
+    val metal = lerp(Color(0xFF303945), accent, .44f)
+    val bright = lerp(metal, turntableSteelLight, .24f)
     val dark = lerp(metal, Color.Black, .47f)
-    val plateWidth = unit * .126f
-    val plateOrigin = pivot - Offset(plateWidth / 2f, unit * .084f)
-    val plateSize = Size(plateWidth, unit * .204f)
+    val plateWidth = unit * .088f
+    val plateOrigin = pivot - Offset(plateWidth / 2f, unit * .067f)
+    val plateSize = Size(plateWidth, unit * .163f)
     val plateCorners = CornerRadius(plateWidth * .48f)
     val plateEdge = Stroke(.7.dp.toPx())
     val plate = Brush.verticalGradient(
-        listOf(turntableSteelShadow.copy(alpha = .63f), Color.Black.copy(alpha = .57f)),
+        listOf(turntableSteelShadow.copy(alpha = .25f), Color.Black.copy(alpha = .25f)),
         startY = plateOrigin.y,
         endY = plateOrigin.y + plateSize.height,
     )
-    val pivotRadius = unit * .046f
+    val pivotRadius = unit * .032f
     val hub = Brush.radialGradient(
         0f to bright,
         .64f to metal,
@@ -303,13 +303,13 @@ internal fun Modifier.portraitTonearm(accent: Color, angle: () -> Float): Modifi
         center = pivot - Offset(0f, recessRadius * .24f),
         radius = recessRadius * 1.24f,
     )
-    val rodWidth = unit * .027f
+    val rodWidth = unit * .021f
     val rod = Brush.horizontalGradient(
         listOf(dark, bright, metal, dark),
         startX = pivot.x - rodWidth / 2f,
         endX = pivot.x + rodWidth / 2f,
     )
-    val headSize = Size(unit * .058f, unit * .104f)
+    val headSize = Size(unit * .049f, unit * .080f)
     val headOrigin = head - Offset(headSize.width / 2f, headSize.height / 2f)
     val headCorners = CornerRadius(unit * .011f)
     val cartridge = Brush.linearGradient(
@@ -318,7 +318,7 @@ internal fun Modifier.portraitTonearm(accent: Color, angle: () -> Float): Modifi
         end = headOrigin + Offset(headSize.width, headSize.height * .52f),
     )
     val fingerStroke = Stroke(unit * .004f)
-    val tubeWidth = minOf(4.6.dp.toPx(), unit * .016f)
+    val tubeWidth = minOf(3.2.dp.toPx(), unit * .010f)
     val tubeEdge = Stroke(tubeWidth, cap = StrokeCap.Round)
     val tubeMid = Stroke(tubeWidth * .63f, cap = StrokeCap.Round)
     val tubeSpecular = Stroke(tubeWidth * .22f, cap = StrokeCap.Round)
@@ -337,7 +337,7 @@ internal fun Modifier.portraitTonearm(accent: Color, angle: () -> Float): Modifi
                 plateOrigin + Offset(shadowOffset, shadowOffset), plateSize, plateCorners,
             )
             drawRoundRect(plate, plateOrigin, plateSize, plateCorners)
-            drawRoundRect(turntableSteelLight.copy(alpha = .12f), plateOrigin, plateSize, plateCorners, style = plateEdge)
+            drawRoundRect(turntableSteelLight.copy(alpha = .045f), plateOrigin, plateSize, plateCorners, style = plateEdge)
             rotate(degrees, pivot) {
                 translate(shadowOffset, shadowOffset) {
                     drawPath(tube, Color.Black.copy(alpha = .11f), style = shadowOuter)
@@ -345,10 +345,10 @@ internal fun Modifier.portraitTonearm(accent: Color, angle: () -> Float): Modifi
                 }
                 drawPath(tube, turntableSteelShadow, style = tubeEdge)
                 translate(left = -tubeWidth * .09f) {
-                    drawPath(tube, turntableSteelLight, alpha = .48f, style = tubeMid)
+                    drawPath(tube, turntableSteelLight, alpha = .30f, style = tubeMid)
                 }
                 translate(left = -tubeWidth * .20f) {
-                    drawPath(tube, turntableSteelLight, alpha = .74f, style = tubeSpecular)
+                    drawPath(tube, turntableSteelLight, alpha = .40f, style = tubeSpecular)
                 }
                 rotate(31f, head) {
                     val fingerSize = Size(headSize.width * .46f, headSize.height * .25f)
@@ -362,6 +362,9 @@ internal fun Modifier.portraitTonearm(accent: Color, angle: () -> Float): Modifi
                         headOrigin + Offset(shadowOffset, shadowOffset), headSize, headCorners,
                     )
                     drawRoundRect(cartridge, headOrigin, headSize, headCorners)
+                    val tip = headOrigin + Offset(headSize.width * .48f, headSize.height * .97f)
+                    drawCircle(Color.Black.copy(alpha = .46f), unit * .009f, tip + Offset(unit * .004f, unit * .006f))
+                    drawCircle(dark, unit * .0045f, tip)
                 }
                 drawRoundRect(
                     rod,

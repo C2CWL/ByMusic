@@ -1,7 +1,7 @@
 package com.sosauce.chocola.core.data.plugin
 
 import com.sosauce.chocola.core.data.plugin.MusicFreeItems.string
-import com.sosauce.chocola.core.domain.online.OnlineUrlPolicy
+import com.sosauce.chocola.core.data.plugin.MusicFreeItems.artworkUrl
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -40,9 +40,7 @@ internal object MusicFreeCharts {
 
     private fun JsonObject.toChart(): MusicFreeChart? {
         val title = string("title") ?: string("name") ?: return null
-        val artwork = sequenceOf("artwork", "coverImg", "cover")
-            .mapNotNull { string(it) }
-            .firstOrNull(OnlineUrlPolicy::isAllowed)
+        val artwork = artworkUrl()
         return MusicFreeChart(title, artwork, this)
     }
 
