@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.sosauce.chocola.R
+import com.sosauce.chocola.core.domain.player.LaunchPlayback
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.core.presentation.preferences.rememberInitialScreen
 import com.sosauce.nekobites.components.settings.SelectableTile
@@ -29,7 +30,8 @@ fun ColumnScope.SettingsNavigation() {
         LaunchScreenOption(Screen.Main.toString(), R.drawable.music_note, R.string.main),
         LaunchScreenOption(Screen.Albums.toString(), R.drawable.album_filled, R.string.albums),
         LaunchScreenOption(Screen.Artists.toString(), R.drawable.artists_filled, R.string.artists),
-        LaunchScreenOption(Screen.Playlists.toString(), R.drawable.playlist, R.string.playlists)
+        LaunchScreenOption(Screen.Playlists.toString(), R.drawable.playlist, R.string.playlists),
+        LaunchScreenOption(LaunchPlayback.PREFERENCE_VALUE, R.drawable.music_note, R.string.launch_now_playing)
     )
 
     SettingsGroup(title = stringResource(R.string.default_launch_screen)) {

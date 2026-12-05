@@ -30,6 +30,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -51,7 +55,11 @@ import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.core.domain.player.PlayerActions
 import com.sosauce.chocola.core.domain.player.PlaySource
 import com.sosauce.chocola.core.presentation.player.MusicViewModel
-import com.sosauce.chocola.core.presentation.preferences.rememberInitialScreenBlocking
+import com.sosauce.chocola.core.presentation.preferences.rememberStartupDestinationBlocking
+import com.sosauce.chocola.app.PlaybackService
+import com.sosauce.chocola.core.domain.player.LaunchPlayback
+import com.sosauce.chocola.core.domain.player.LaunchPlaybackAction
+import com.sosauce.chocola.core.domain.player.launchPlaybackAction
 import com.sosauce.chocola.feature.bakery.presentation.story.BakeryStoryRoot
 import com.sosauce.chocola.feature.library.presentation.favorites.FavoritesScreen
 import com.sosauce.chocola.feature.library.presentation.album.AlbumDetailsScreen
@@ -98,14 +106,32 @@ fun Nav(
 
     val resources = LocalResources.current
     val context = LocalContext.current
-    val initialScreen = rememberInitialScreenBlocking()
-    val backStack = rememberNavBackStack(initialScreen)
+    val launchDestination = rememberStartupDestinationBlocking()
+    val backStack = rememberNavBackStack(Screen.toScreen(launchDestination))
     val currentScreen by remember {
         derivedStateOf { backStack.lastOrNull() ?: Screen.Main }
     }
     val musicState by musicViewModel.musicState.collectAsStateWithLifecycle()
 
     val playerSheet = rememberPlayerSheetState()
+    if (launchDestination == LaunchPlayback.PREFERENCE_VALUE) {
+        val target by PlaybackService.launchPlayback.collectAsStateWithLifecycle()
+        var handled by rememberSaveable { mutableStateOf(false) }
+        val atLibraryRoot = currentScreen == Screen.Main && backStack.size == 1
+        val connectedTrackId = musicState.track.mediaId.takeIf { musicState.isPlayerReady }
+        LaunchedEffect(target, atLibraryRoot, connectedTrackId, handled) {
+            if (!handled) {
+                when (launchPlaybackAction(target, atLibraryRoot, connectedTrackId)) {
+                    LaunchPlaybackAction.Wait -> Unit
+                    LaunchPlaybackAction.StayInLibrary -> handled = true
+                    LaunchPlaybackAction.OpenPlayer -> {
+                        handled = true
+                        playerSheet.open()
+                    }
+                }
+            }
+        }
+    }
     val glassBackdrop = rememberGlassBackdrop()
     // Settings cards are opaque and the dock sits at the bottom. Keep its static glass
     // fallback without recording/replaying the Settings page as a live blur source.
@@ -203,6 +229,8 @@ fun Nav(
                                 onNavigateBack = backStack::navigateBack,
                                 onQueryChange = onlineViewModel::setQuery,
                                 onSearch = onlineViewModel::search,
+                                onDeleteHistoryTerm = onlineViewModel::removeSearchHistory,
+                                onClearHistory = onlineViewModel::clearSearchHistory,
                                 onRetry = onlineViewModel::retry,
                                 onSelectPlugin = onlineViewModel::select,
                                 onLoadMore = onlineViewModel::loadMore,
