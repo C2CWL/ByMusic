@@ -152,6 +152,7 @@ object ThumbStyle {
 object TrackStyle {
     const val WAVY = "Wavy"
     const val STRAIGHT = "Straight"
+    const val WAVEFORM = "Waveform"
 
 
     @Composable
@@ -162,7 +163,7 @@ object TrackStyle {
     ) {
         when (style) {
             WAVY -> WavyTrack(isPlaying, sliderState)
-            STRAIGHT -> StraightTrack(sliderState)
+            STRAIGHT, WAVEFORM -> StraightTrack(sliderState)
         }
     }
 

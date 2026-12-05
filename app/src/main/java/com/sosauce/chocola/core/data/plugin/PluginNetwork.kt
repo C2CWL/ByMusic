@@ -3,6 +3,7 @@ package com.sosauce.chocola.core.data.plugin
 import okhttp3.Authenticator
 import okhttp3.Call
 import okhttp3.CookieJar
+import okhttp3.Dns
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -43,8 +44,11 @@ object PluginNetwork {
             url.toString().length <= 8192 &&
             url.username.isEmpty() && url.password.isEmpty() && !PluginHttpPolicy.isBlockedHostName(url.host)
 
-    fun client(base: OkHttpClient = OkHttpClient()): OkHttpClient = base.newBuilder()
-        .dns(PublicOnlyDns)
+    internal fun client(
+        base: OkHttpClient,
+        protectDns: (Dns) -> Dns = { it },
+    ): OkHttpClient = base.newBuilder()
+        .dns(protectDns(PublicOnlyDns))
         .proxy(Proxy.NO_PROXY)
         .cookieJar(CookieJar.NO_COOKIES)
         .authenticator(Authenticator.NONE)

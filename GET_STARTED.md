@@ -1,70 +1,24 @@
-<h1>🚀 Getting Started</h1>
+# 构建与贡献 ByMusic
 
+需要 Git、JDK 17 或 21，以及应用模块所用版本的 Android SDK（见
+[`app/build.gradle.kts`](app/build.gradle.kts)）。可以用 Android Studio 安装 SDK，
+也可以设置 `ANDROID_HOME` 使用命令行。
 
-### Code Guidelines
+```sh
+git clone https://github.com/C2CWL/ByMusic.git
+cd ByMusic
+./gradlew :app:assembleDebug
+```
 
-CuteApps currently don't have a lot of guidelines, but it is best if you follow the few ones they have such as :
+在 Android Studio 打开仓库根目录即可运行调试版。调试版与正式版安装标识不同。
+正式 APK 来自 [ByMusic Releases](https://github.com/C2CWL/ByMusic/releases)；
+自行签名的 APK 不能覆盖安装签名不同的正式版。
 
-- Clutter-free experience : This is self explanatory, avoid adding elements if un-needed, two example could be :
-    - flashing music icon : The music icon in the searchbar flashes red, indicating that it is clickable / has an action related to it
-    - the restart button, the seek to previous automatically becomes one 10 seconds in the song instead being a whole new button which brings us to the next guideline :
- - Make things clear : If you are adding a feature, make sure it is clear what it does, clear text/description, accurate icon
- - Landscape : CuteApps <b>MUST</b> be fully compatible with landscape mode, if a portrait design doesn't adapt well to landscape, you will have to make a separate landscape one
- - Creativity : This isn't mandatory, but if you are designing a screen or something else, be creative! Try things no other apps has before, be unique! Remember, failure is just a step closer to perfection!
+## 提交改动
 
-### Prerequisites
+1. 从本仓库最新 `main` 创建分支。
+2. 参考 [AGENTS.md](AGENTS.md)，复用已有组件、主题和字符串资源，保留横屏、深色与无障碍行为。
+3. 检查改动；适用时补单元测试，并在 PR 写清验证过的场景与未验证的范围。
+4. 向 [C2CWL/ByMusic](https://github.com/C2CWL/ByMusic/pulls) 的 `main` 提交 PR。
 
-- Android Studio (latest version recommended)
-- Java Development Kit (JDK) 11 or higher
-- Git
-
-### Installation
-
-1. **Clone the repository:**
-   ```sh
-   git clone https://github.com/sosauce/Chocola.git
-   cd Chocola
-   ```
-
-2. **Open the project in Android Studio:**
-   - Open Android Studio.
-   - Select `Open an existing project`.
-   - Navigate to the `Chocola` directory and select it.
-
-3. **Build the project:**
-   - Click on `Build` in the top menu.
-   - Select `Make Project` and ensure there are no errors.
-
-4. **Run the app:**
-   - Connect an Android device or use an emulator.
-   - Click on `Run` in the top menu.
-   - Select your device and click `OK`.
-
-### Contributing
-
-1. **Fork the repository:**
-   - Click the `Fork` button on the top right of the repository page.
-
-2. **Create a new branch:**
-   ```sh
-   git checkout -b feature/YourFeatureName
-   ```
-
-3. **Make your changes:**
-   - Implement your feature or bug fix.
-   - Ensure your code follows the project's coding standards.
-4. **Commit your changes:**
-   ```sh
-   git add .
-   git commit -m "Add feature: YourFeatureName"
-   ```
-5. **Push to your fork:**
-   ```sh
-   git push origin feature/YourFeatureName
-   ```
-6. **Create a Pull Request:**
-   - Go to the original repository.
-   - Click on `Pull Requests` and then `New Pull Request`.
-   - Select your branch and submit the pull request.
-
-Thank you to anyone taking their time to contribute and improve the app :heart:!!!
+保留原作者和第三方版权、许可证与资源声明。源码来源见 [README](README.md)。

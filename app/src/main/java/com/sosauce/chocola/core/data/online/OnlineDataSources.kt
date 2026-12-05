@@ -1,15 +1,18 @@
 package com.sosauce.chocola.core.data.online
 
 import android.content.Context
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.sosauce.chocola.core.data.plugin.PluginNetwork
 import okhttp3.Call
+import java.io.IOException
 
 /**
  * Data source stack used by the player:
@@ -23,6 +26,10 @@ import okhttp3.Call
  */
 @OptIn(UnstableApi::class)
 object OnlineDataSources {
+
+    private val supportedSchemes = setOf(
+        null, "file", "content", "asset", "rawresource", "android.resource", "data", "http", "https",
+    )
 
     fun create(
         context: Context,
@@ -42,6 +49,18 @@ object OnlineDataSources {
                     .createDataSource()
             }
         }
-        return ResolvingDataSource.Factory(DefaultDataSource.Factory(context, remote), resolver)
+        val guardedResolver = object : ResolvingDataSource.Resolver {
+            override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
+                val resolved = resolver.resolveDataSpec(dataSpec)
+                // DefaultDataSource can open UDP directly, bypassing OkHttp.
+                if (resolved.uri.scheme !in supportedSchemes) {
+                    throw IOException("Unsupported media URI scheme")
+                }
+                return resolved
+            }
+
+            override fun resolveReportedUri(uri: Uri): Uri = resolver.resolveReportedUri(uri)
+        }
+        return ResolvingDataSource.Factory(DefaultDataSource.Factory(context, remote), guardedResolver)
     }
 }

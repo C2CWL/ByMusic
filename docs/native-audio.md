@@ -13,3 +13,5 @@ An exclusive result means Oboe opened the requested device, sharing mode and PCM
 - Compare advertised result and audible behavior with supported and unsupported USB formats (44.1/48 kHz, 16/24-bit), at low external volume. An unsupported profile should never appear as accepted or exclusive.
 - In native modes, verify pause/resume, seek, skip, repeat, resumption, queue completion, and audio-focus loss. Test disconnect while playing and while paused, and watch that fallback handles any unconsumed PCM without a stuck seek bar.
 - When combining with other audio features, keep PCM processors and simultaneous playback paths out of the exclusive selection, or report the incompatibility explicitly.
+
+While a non-system output mode is selected, track crossfade is temporarily bypassed so the standby decoder cannot compete for the route. If ReplayGain or EQ is enabled, output falls back to the system pipeline so the requested processing stays active. The options are not reset.

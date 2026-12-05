@@ -11,6 +11,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.sosauce.chocola.app.App
 import com.sosauce.chocola.core.data.diagnostics.DiagLogger
 import com.sosauce.chocola.core.domain.online.OnlineMediaId
 import com.sosauce.chocola.core.domain.online.QualityRequest
@@ -30,6 +31,9 @@ class OnlineDownloadWorker(
 
     override suspend fun doWork(): Result {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return Result.failure(problem("unsupported_android"))
+        if ((applicationContext as App).networkAccess.isBlocked()) {
+            return Result.failure(problem("app_network_blocked"))
+        }
         val id = OnlineMediaId.parse(inputData.getString(KEY_MEDIA_ID)) ?: return Result.failure()
         val title = inputData.getString(KEY_TITLE).orEmpty()
         val metadata = OnlineDownloadMetadata(

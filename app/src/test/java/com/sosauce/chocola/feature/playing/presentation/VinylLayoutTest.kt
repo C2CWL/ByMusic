@@ -13,11 +13,11 @@ class VinylLayoutTest {
         val width = 360f
         val diameter = width * VinylLayout.PORTRAIT_DISC_FRACTION
         val left = VinylLayout.portraitDiscOffset(width, rtl = false)
-        assertTrue(diameter / width in .95f..0.99f)
+        assertTrue(diameter / width in .92f..0.96f)
         assertTrue(-left / diameter in .10f..0.14f)
         assertTrue(width - (left + diameter) >= width * .12f)
         assertEquals(-left, VinylLayout.portraitDiscOffset(width, rtl = true), 0f)
-        assertTrue(VinylLayout.PORTRAIT_COVER_FRACTION in .48f..0.52f)
+        assertTrue(VinylLayout.PORTRAIT_COVER_FRACTION in .53f..0.55f)
     }
 
     @Test

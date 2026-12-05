@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_network_section">网络与隐私</string>
+    <string name="app_network_switch">禁止应用联网</string>
+    <string name="app_network_description">开启后停止在线音乐、下载及插件联网。本地音乐仍可播放，不影响外部浏览器。</string>
+    <string name="app_network_blocked">ByMusic 已禁止应用联网</string>
+    <string name="app_network_updating">正在读取或保存联网设置…</string>
+    <string name="app_network_storage_error">无法读取或保存设置，本次运行仍禁止联网。</string>
+    <string name="app_network_retry">重试保存禁止联网</string>
+</resources>

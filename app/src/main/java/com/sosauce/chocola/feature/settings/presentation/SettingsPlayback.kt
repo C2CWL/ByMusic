@@ -29,6 +29,7 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,9 +43,14 @@ import com.sosauce.chocola.core.data.audio.AudioOutputMode
 import com.sosauce.chocola.core.data.audio.AudioOutputState
 import com.sosauce.chocola.core.data.audio.UsbAudioStatus
 import com.sosauce.chocola.core.presentation.preferences.rememberAudioOutputMode
+import com.sosauce.chocola.core.data.audio.OptionalFfmpegDecoder
 import com.sosauce.chocola.core.designsystem.components.WavySlider
 import com.sosauce.chocola.core.presentation.preferences.rememberEnableEqualizer
+import com.sosauce.chocola.core.presentation.preferences.rememberFfmpegDecoderFallback
+import com.sosauce.chocola.core.domain.player.ReplayGainMode
 import com.sosauce.chocola.core.presentation.preferences.rememberKeepAlive
+import com.sosauce.chocola.core.presentation.preferences.rememberReplayGainMode
+import com.sosauce.chocola.core.presentation.preferences.rememberLocalCrossfade
 import com.sosauce.chocola.core.presentation.preferences.rememberPauseOnMute
 import com.sosauce.chocola.core.presentation.preferences.rememberSeekButtonsDuration
 import com.sosauce.nekobites.animations.bouncySpec
@@ -63,8 +69,10 @@ fun ColumnScope.SettingsPlayback(
 ) {
     var pauseOnMute by rememberPauseOnMute()
     var keepAlive by rememberKeepAlive()
+    var localCrossfade by rememberLocalCrossfade()
     var seekButtonsDuration by rememberSeekButtonsDuration()
     var enableEqualizer by rememberEnableEqualizer()
+    val hasFfmpeg = remember { OptionalFfmpegDecoder.available }
 
     SettingsSection(title = stringResource(R.string.playback)) {
         SettingsSlider(
@@ -88,9 +96,27 @@ fun ColumnScope.SettingsPlayback(
             checked = keepAlive,
             onCheckedChange = { keepAlive = !keepAlive }
         )
+        if (hasFfmpeg) {
+            var fallback by rememberFfmpegDecoderFallback()
+            SettingsRowDivider()
+            SettingsSwitch(
+                title = stringResource(R.string.ffmpeg_decoder_fallback),
+                description = stringResource(R.string.ffmpeg_decoder_fallback_desc),
+                checked = fallback,
+                onCheckedChange = { fallback = it }
+            )
+        }
+        SettingsRowDivider()
+        SettingsSwitch(
+            title = stringResource(R.string.local_crossfade),
+            description = stringResource(R.string.local_crossfade_description),
+            checked = localCrossfade,
+            onCheckedChange = { localCrossfade = !localCrossfade },
+        )
     }
 
     AudioOutputSettings()
+    ReplayGainSettings()
 
     SettingsSection(title = stringResource(R.string.equalizer)) {
         SettingsSwitch(
@@ -143,6 +169,33 @@ fun ColumnScope.SettingsPlayback(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReplayGainSettings() {
+    var mode by rememberReplayGainMode()
+    SettingsSection(title = stringResource(R.string.replay_gain_title)) {
+        Text(
+            text = stringResource(R.string.replay_gain_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+        SettingsPicker {
+            items(ReplayGainMode.entries) { option ->
+                val label = when (option) {
+                    ReplayGainMode.OFF -> R.string.replay_gain_off
+                    ReplayGainMode.TRACK -> R.string.replay_gain_track
+                    ReplayGainMode.ALBUM -> R.string.replay_gain_album
+                }
+                SelectableTile(
+                    selected = ReplayGainMode.stored(mode) == option,
+                    onClick = { mode = option.name },
+                    label = stringResource(label)
+                ) {}
             }
         }
     }

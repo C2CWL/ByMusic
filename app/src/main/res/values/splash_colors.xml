@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_royal_accent">#EBD4A3</color>
+    <color name="splash_royal_dark">#271C12</color>
+    <color name="splash_refined_accent">#EEE5DB</color>
+    <color name="splash_refined_dark">#211E20</color>
+    <color name="splash_obsidian_accent">#D8E8FA</color>
+    <color name="splash_obsidian_dark">#101721</color>
+</resources>

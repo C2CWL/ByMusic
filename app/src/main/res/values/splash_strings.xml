@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="splash_animation_style">Launch animation</string>
+    <string name="splash_style_classic">Classic</string>
+    <string name="splash_style_royal">Royal</string>
+    <string name="splash_style_refined">Refined</string>
+    <string name="splash_style_obsidian">Obsidian</string>
+</resources>
