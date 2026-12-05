@@ -3,6 +3,7 @@
 package com.sosauce.chocola.feature.library.presentation.main.components
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -48,13 +49,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.R
-import com.sosauce.chocola.core.designsystem.CuteTheme
 import com.sosauce.chocola.core.designsystem.theme.isEffectiveDark
-import com.sosauce.chocola.core.designsystem.theme.selectThemeMode
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.core.presentation.preferences.rememberAppTheme
 import com.sosauce.chocola.core.presentation.preferences.rememberLibraryBackground
-import com.sosauce.chocola.core.presentation.preferences.rememberOledBlack
 import com.sosauce.chocola.feature.library.presentation.main.LibrarySection
 import com.sosauce.chocola.feature.settings.presentation.SettingsAboutCard
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
@@ -217,8 +215,8 @@ fun LibraryDrawerSheet(
     onScan: () -> Unit,
     onNavigate: (Screen) -> Unit,
 ) {
-    var theme by rememberAppTheme()
-    var oledBlack by rememberOledBlack()
+    val theme by rememberAppTheme()
+    val activity = LocalActivity.current
     val dark = isEffectiveDark(theme, isSystemInDarkTheme())
     val colors = MaterialTheme.colorScheme
     val drawerColor = if (dark) colors.surface else colors.surfaceContainer
@@ -255,18 +253,11 @@ fun LibraryDrawerSheet(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    DrawerShortcut(
-                        if (dark) R.string.light_mode else R.string.dark_mode,
-                        if (dark) R.drawable.palette else R.drawable.dark_mode,
-                        colors.tertiary,
-                    ) {
-                        val mode = if (dark) CuteTheme.LIGHT else CuteTheme.DARK
-                        val updated = selectThemeMode(theme, oledBlack, mode)
-                        if (oledBlack != updated.oledBlack) oledBlack = updated.oledBlack
-                        theme = updated.themeMode
+                    DrawerShortcut(R.string.drawer_exit_app, R.drawable.drawer_exit, colors.error) {
+                        closeThen { activity?.finishAndRemoveTask() }
                     }
-                    DrawerShortcut(R.string.recognition_title, R.drawable.mic, colors.error) {
-                        open(Screen.Recognition())
+                    DrawerShortcut(R.string.queue, R.drawable.queue, colors.tertiary) {
+                        open(Screen.Queue)
                     }
                     DrawerShortcut(R.string.equalizer, R.drawable.eq, colors.primary) {
                         open(Screen.Settings(SettingsScreen.Playback))
