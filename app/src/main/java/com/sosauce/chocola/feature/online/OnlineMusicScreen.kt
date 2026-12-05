@@ -1,5 +1,6 @@
 package com.sosauce.chocola.feature.online
 
+import com.sosauce.chocola.feature.library.presentation.main.drawer.LocalLibraryDrawerPlacement
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -184,10 +185,11 @@ fun SharedTransitionScope.OnlineMusicScreen(
         }
     }
     val layoutDirection = LocalLayoutDirection.current
+    val drawer = LocalLibraryDrawerPlacement.current
         Scaffold(
             containerColor = colors.background,
             topBar = {
-                Column {
+                Column(drawer.pushed) {
                     SmallTopAppBar(
                         title = chart?.title ?: discoverSheet?.title ?: stringResource(R.string.online_music),
                         color = colors.background,
@@ -225,13 +227,13 @@ fun SharedTransitionScope.OnlineMusicScreen(
                 }
             },
             bottomBar = {
-                MiniPlayerBarHost(musicState = musicState)
+                Box(drawer.pinnedFooter) { MiniPlayerBarHost(musicState = musicState) }
             }
         ) { padding ->
             // Bottom inset goes into contentPadding so results scroll under the glass bar.
             LazyColumn(
                 state = listState,
-                modifier = Modifier
+                modifier = drawer.pushed
                     .fillMaxSize()
                     .padding(
                         top = padding.calculateTopPadding(),

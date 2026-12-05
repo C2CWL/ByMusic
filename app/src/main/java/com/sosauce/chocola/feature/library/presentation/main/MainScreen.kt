@@ -2,6 +2,9 @@
 
 package com.sosauce.chocola.feature.library.presentation.main
 
+import com.sosauce.chocola.feature.library.presentation.main.drawer.LocalLibraryDrawerPlacement
+import com.sosauce.chocola.feature.library.presentation.main.drawer.LibraryDrawerPlacement
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SharedTransitionScope
@@ -25,7 +28,7 @@ import com.sosauce.chocola.feature.library.presentation.main.drawer.rememberSwip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -150,7 +153,7 @@ fun SharedTransitionScope.MainScreen(
 
     val drawerState = rememberSwipeDrawerState()
     val drawerCommands = rememberDrawerCommands(drawerState)
-    var drawerPinnedFooterHeightPx by remember { mutableIntStateOf(0) }
+    val drawerPinnedFooterHeights = remember { mutableStateMapOf<LibrarySection, Int>() }
     BackHandler(
         enabled = section == LibrarySection.Tracks && selecting && !drawerState.backEnabled && !fullPlayerVisible
     ) {
@@ -164,8 +167,8 @@ fun SharedTransitionScope.MainScreen(
         drawerState = drawerState,
         paneName = stringResource(R.string.navigation),
         onDismiss = drawerCommands::close,
-        pushContent = section == LibrarySection.Tracks,
-        pinnedFooterHeightPx = drawerPinnedFooterHeightPx,
+        pushContent = true,
+        pinnedFooterHeightPx = drawerPinnedFooterHeights[section] ?: 0,
         drawerContent = {
             LibraryDrawerSheet(
                 onClose = drawerCommands::close,
@@ -224,7 +227,7 @@ fun SharedTransitionScope.MainScreen(
         },
         bottomBar = {
             AnimatedContent(
-                modifier = Modifier.onSizeChanged { drawerPinnedFooterHeightPx = it.height },
+                modifier = Modifier.onSizeChanged { drawerPinnedFooterHeights[LibrarySection.Tracks] = it.height },
                 targetState = multiSelectState.isInSelectionMode,
                 transitionSpec = { barsContentTransform },
             ) { isInSelectionMode ->
@@ -283,15 +286,24 @@ fun SharedTransitionScope.MainScreen(
         }
     }
             }
-            else -> LibrarySectionContent(
-                section = section,
-                mainState = state,
-                musicState = musicState,
-                onNavigate = onNavigate,
-                onHandlePlayerAction = onHandlePlayerAction,
-                onOpenDrawer = drawerCommands::open,
-                onBackToTracks = { section = LibrarySection.Tracks },
-            )
+            else -> {
+                val sectionWithDrawer = section
+                val placement = LibraryDrawerPlacement(
+                    pushed = drawerPushModifier,
+                    pinnedFooter = Modifier.onSizeChanged { drawerPinnedFooterHeights[sectionWithDrawer] = it.height },
+                )
+                CompositionLocalProvider(LocalLibraryDrawerPlacement provides placement) {
+                    LibrarySectionContent(
+                        section = sectionWithDrawer,
+                        mainState = state,
+                        musicState = musicState,
+                        onNavigate = onNavigate,
+                        onHandlePlayerAction = onHandlePlayerAction,
+                        onOpenDrawer = drawerCommands::open,
+                        onBackToTracks = { section = LibrarySection.Tracks },
+                    )
+                }
+            }
         }
     }
 }

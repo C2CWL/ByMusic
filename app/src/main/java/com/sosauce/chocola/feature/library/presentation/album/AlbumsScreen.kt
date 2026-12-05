@@ -49,7 +49,8 @@ import com.sosauce.chocola.core.presentation.util.barsContentTransform
 import com.sosauce.chocola.core.presentation.util.selfAlignHorizontally
 import com.sosauce.chocola.feature.library.presentation.album.components.AlbumCard
 import com.sosauce.chocola.feature.library.presentation.album.components.FavoriteAlbumItem
-import com.sosauce.nekobites.components.LoadingBox
+import com.sosauce.chocola.feature.library.presentation.main.drawer.LibraryDrawerLoadingBox
+import com.sosauce.chocola.feature.library.presentation.main.drawer.LocalLibraryDrawerPlacement
 import com.sosauce.nekobites.components.NoXFound
 import com.sosauce.sweetselect.rememberSweetSelectState
 
@@ -66,11 +67,13 @@ fun SharedTransitionScope.AlbumsScreen(
     var numberOfAlbumGrids by rememberAlbumGrids()
     val multiSelectState = rememberSweetSelectState<Album>()
 
+    val drawer = LocalLibraryDrawerPlacement.current
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             if (onOpenDrawer != null) {
                 SmallTopAppBar(
+                    modifier = drawer.pushed,
                     title = stringResource(R.string.albums),
                     titleColor = COUITheme.colorScheme.labelPrimary,
                     navigationIcon = {
@@ -86,6 +89,7 @@ fun SharedTransitionScope.AlbumsScreen(
         },
         bottomBar = {
             AnimatedContent(
+                modifier = drawer.pinnedFooter,
                 targetState = multiSelectState.isInSelectionMode,
                 transitionSpec = { barsContentTransform }
             ) { isInSelectionMode ->
@@ -120,7 +124,7 @@ fun SharedTransitionScope.AlbumsScreen(
             }
         }
     ) { paddingValues ->
-        LoadingBox(
+        LibraryDrawerLoadingBox(
             isLoading = state.isLoading
         ) {
             LazyVerticalGrid(
