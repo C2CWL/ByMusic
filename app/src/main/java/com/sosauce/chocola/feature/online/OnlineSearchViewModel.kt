@@ -196,9 +196,11 @@ class OnlineSearchViewModel(
         val chart = current.chart ?: return
         loadCharts(current) {
             val page = current.page + 1
-            val result = service.topListDetail(id, chart.item, page = page)
+            val result = service.topListDetail(
+                id, chart.item, page = page, retainedTrackIds = current.tracks.mapTo(hashSetOf()) { it.mediaId },
+            )
             val tracks = (current.tracks + result.tracks).distinctBy { it.mediaId }
-            current.copy(tracks = tracks, page = page, isEnd = result.isEnd || tracks.size == current.tracks.size)
+            current.copy(tracks = tracks, page = page, isEnd = result.isEnd)
         }
     }
 
@@ -413,7 +415,9 @@ class OnlineSearchViewModel(
         }
         sheetJob = viewModelScope.launch {
             try {
-                val result = service.sheetInfo(pluginId, sheet, page)
+                val result = service.sheetInfo(
+                    pluginId, sheet, page, retainedTrackIds = current.tracks.mapTo(hashSetOf()) { it.mediaId },
+                )
                 ensureActive()
                 ui.update { s ->
                     val merged = (current.tracks + result.tracks).distinctBy { it.mediaId }
@@ -422,7 +426,7 @@ class OnlineSearchViewModel(
                             detail = s.discover.detail?.copy(
                                 tracks = merged,
                                 page = page,
-                                isEnd = result.isEnd || merged.size == current.tracks.size,
+                                isEnd = result.isEnd,
                                 loading = false,
                                 failed = false,
                             )
@@ -506,13 +510,14 @@ class OnlineSearchViewModel(
 
     private fun load(pluginId: String, query: String, page: Int, append: Boolean) {
         job?.cancel()
+        val retainedTrackIds = if (append) ui.value.results.mapTo(hashSetOf()) { it.mediaId } else emptySet()
         ui.update { state ->
             val next = if (append) state else state.clearSearch()
             next.copy(isLoading = true, error = null, selectedId = pluginId, submittedQuery = query)
         }
         job = viewModelScope.launch {
             try {
-                val result = service.searchMusic(pluginId, query, page)
+                val result = service.searchMusic(pluginId, query, page, retainedTrackIds)
                 ensureActive()
                 ui.update { s ->
                     val merged = (if (append) s.results + result.tracks else result.tracks).distinctBy { it.mediaId }
