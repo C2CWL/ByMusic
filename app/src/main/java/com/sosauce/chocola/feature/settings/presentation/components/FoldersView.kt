@@ -30,8 +30,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastMap
-import com.sosauce.chocola.R
-import com.sosauce.chocola.core.domain.model.Folder
+import c2cw.bymusic.R
+import c2cw.bymusic.core.domain.model.Folder
 import java.io.File
 
 private val FolderItemModifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp)

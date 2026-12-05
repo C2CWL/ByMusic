@@ -1,6 +1,6 @@
 package com.sosauce.chocola.core.data.audio
 
-import com.sosauce.chocola.R
+import c2cw.bymusic.R
 import java.util.Locale
 
 /** Audio stream facts needed by the UI. Bitrate is stored in bits per second. */

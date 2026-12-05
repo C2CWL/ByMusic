@@ -31,10 +31,10 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.unit.ColorProvider
-import com.sosauce.chocola.R
+import c2cw.bymusic.R
 import com.sosauce.chocola.app.MainActivity
 import com.sosauce.chocola.app.PlaybackService
-import com.sosauce.chocola.core.data.widgets.WIDGET_IS_PLAYING
+import c2cw.bymusic.core.data.widgets.WIDGET_IS_PLAYING
 
 
 object MusicWidget2x1 : GlanceAppWidget() {

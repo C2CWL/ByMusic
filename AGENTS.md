@@ -11,7 +11,7 @@
 ## Structure
 
 ```text
-app/src/main/java/com/sosauce/chocola/
+app/src/main/java/c2cw/bymusic/ (plus compatibility packages under com/sosauce/chocola/)
   app/                 Application, activity, playback service, Nav3, DI, widgets
   core/data/           Shared persistence, library scanning, media and platform helpers
   core/domain/         Shared domain models and utilities
@@ -59,7 +59,7 @@ app/src/main/res/      Strings, drawables and other Android resources
 
 ## Gotchas
 
-- `namespace` is `com.sosauce.chocola`, but `applicationId` is `c2cw.bymusic` (debug adds `.debug`); do not normalize them casually.
+- Gradle namespace and release application ID are `c2cw.bymusic` (debug adds `.debug`). Legacy package names are intentional for Android components, pending jobs, serialized navigation, Room, and JNI. Require installed-upgrade coverage before changing those names.
 - Koin starts from `app/App.kt`; preserve its existing module composition when registering dependencies.
 - `PlaylistDatabase` is version 3 with migrations through `MIGRATION_2_3`; `BakeryDatabase` is a separate version-1 database with no migrations registered yet.
 - Nav3 entry decorators in `Navigation.kt` provide saved-state and ViewModel stores; keep entry-scoped ViewModels inside their entries.

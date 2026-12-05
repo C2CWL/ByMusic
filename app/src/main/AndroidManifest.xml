@@ -24,7 +24,7 @@
 
 
     <application
-        android:name=".app.App"
+        android:name="com.sosauce.chocola.app.App"
         android:appCategory="audio"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/bymusic_app_badge"
@@ -37,7 +37,7 @@
         tools:targetApi="tiramisu">
 
         <service
-            android:name=".app.PlaybackService"
+            android:name="com.sosauce.chocola.app.PlaybackService"
             android:enabled="true"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback"
@@ -51,7 +51,7 @@
 
 
         <activity
-            android:name=".app.MainActivity"
+            android:name="com.sosauce.chocola.app.MainActivity"
             android:enableOnBackInvokedCallback="true"
             android:exported="true"
             android:launchMode="singleTop"
@@ -72,44 +72,44 @@
 
         </activity>
 
-        <activity-alias android:name=".Icon01MinimalDark" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_01_minimal_dark" android:roundIcon="@mipmap/bymusic_01_minimal_dark" android:label="@string/app_name">
+        <activity-alias android:name="com.sosauce.chocola.Icon01MinimalDark" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_01_minimal_dark" android:roundIcon="@mipmap/bymusic_01_minimal_dark" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".Icon01MinimalLight" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_01_minimal_light" android:roundIcon="@mipmap/bymusic_01_minimal_light" android:label="@string/app_name">
+        <activity-alias android:name="com.sosauce.chocola.Icon01MinimalLight" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_01_minimal_light" android:roundIcon="@mipmap/bymusic_01_minimal_light" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".Icon02GradientDark" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_02_gradient_dark" android:roundIcon="@mipmap/bymusic_02_gradient_dark" android:label="@string/app_name">
+        <activity-alias android:name="com.sosauce.chocola.Icon02GradientDark" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_02_gradient_dark" android:roundIcon="@mipmap/bymusic_02_gradient_dark" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".Icon02GradientLight" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_02_gradient_light" android:roundIcon="@mipmap/bymusic_02_gradient_light" android:label="@string/app_name">
+        <activity-alias android:name="com.sosauce.chocola.Icon02GradientLight" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_02_gradient_light" android:roundIcon="@mipmap/bymusic_02_gradient_light" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".Icon03GlassDark" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_03_glass_dark" android:roundIcon="@mipmap/bymusic_03_glass_dark" android:label="@string/app_name">
+        <activity-alias android:name="com.sosauce.chocola.Icon03GlassDark" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_03_glass_dark" android:roundIcon="@mipmap/bymusic_03_glass_dark" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".Icon03GlassLight" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_03_glass_light" android:roundIcon="@mipmap/bymusic_03_glass_light" android:label="@string/app_name">
+        <activity-alias android:name="com.sosauce.chocola.Icon03GlassLight" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_03_glass_light" android:roundIcon="@mipmap/bymusic_03_glass_light" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".Icon04GeometricDark" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_04_geometric_dark" android:roundIcon="@mipmap/bymusic_04_geometric_dark" android:label="@string/app_name">
+        <activity-alias android:name="com.sosauce.chocola.Icon04GeometricDark" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_04_geometric_dark" android:roundIcon="@mipmap/bymusic_04_geometric_dark" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".Icon04GeometricLight" android:targetActivity=".app.MainActivity" android:enabled="true" android:exported="true" android:icon="@mipmap/bymusic_04_geometric_light" android:roundIcon="@mipmap/bymusic_04_geometric_light" android:label="@string/app_name">
+        <activity-alias android:name="com.sosauce.chocola.Icon04GeometricLight" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="true" android:exported="true" android:icon="@mipmap/bymusic_04_geometric_light" android:roundIcon="@mipmap/bymusic_04_geometric_light" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".Icon05WarmDark" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_05_warm_dark" android:roundIcon="@mipmap/bymusic_05_warm_dark" android:label="@string/app_name">
+        <activity-alias android:name="com.sosauce.chocola.Icon05WarmDark" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_05_warm_dark" android:roundIcon="@mipmap/bymusic_05_warm_dark" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".Icon05WarmLight" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_05_warm_light" android:roundIcon="@mipmap/bymusic_05_warm_light" android:label="@string/app_name">
+        <activity-alias android:name="com.sosauce.chocola.Icon05WarmLight" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_05_warm_light" android:roundIcon="@mipmap/bymusic_05_warm_light" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".Icon06WaveDark" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_06_wave_dark" android:roundIcon="@mipmap/bymusic_06_wave_dark" android:label="@string/app_name">
+        <activity-alias android:name="com.sosauce.chocola.Icon06WaveDark" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_06_wave_dark" android:roundIcon="@mipmap/bymusic_06_wave_dark" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".Icon06WaveLight" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_06_wave_light" android:roundIcon="@mipmap/bymusic_06_wave_light" android:label="@string/app_name">
+        <activity-alias android:name="com.sosauce.chocola.Icon06WaveLight" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_06_wave_light" android:roundIcon="@mipmap/bymusic_06_wave_light" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
         <activity
-            android:name=".feature.quickplay.presentation.QuickPlayActivity"
+            android:name="com.sosauce.chocola.feature.quickplay.presentation.QuickPlayActivity"
             android:exported="true"
             android:theme="@style/Theme.QuickPlay">
             <intent-filter>
@@ -152,7 +152,7 @@
 
 
         <receiver
-            android:name=".app.widgets.MusicWidget4x1Receiver"
+            android:name="com.sosauce.chocola.app.widgets.MusicWidget4x1Receiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -163,7 +163,7 @@
                 android:resource="@xml/music_widget_4x1_info" />
         </receiver>
         <receiver
-            android:name=".app.widgets.MusicWidget1x1Receiver"
+            android:name="com.sosauce.chocola.app.widgets.MusicWidget1x1Receiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

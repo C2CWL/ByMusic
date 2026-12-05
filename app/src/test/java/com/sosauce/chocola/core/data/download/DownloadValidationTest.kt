@@ -1,7 +1,7 @@
 package com.sosauce.chocola.core.data.download
 
-import com.sosauce.chocola.core.domain.online.QualityRequest
-import com.sosauce.chocola.core.domain.online.QualityTier
+import c2cw.bymusic.core.domain.online.QualityRequest
+import c2cw.bymusic.core.domain.online.QualityTier
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

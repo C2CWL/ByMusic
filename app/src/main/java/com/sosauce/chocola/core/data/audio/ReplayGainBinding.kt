@@ -7,11 +7,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.kyant.taglib.TagLib
-import com.sosauce.chocola.core.data.datastore.PreferencesKeys
-import com.sosauce.chocola.core.data.datastore.dataStore
-import com.sosauce.chocola.core.domain.online.OnlineMediaId
-import com.sosauce.chocola.core.domain.player.ReplayGainMode
-import com.sosauce.chocola.core.domain.player.ReplayGainTags
+import c2cw.bymusic.core.data.datastore.PreferencesKeys
+import c2cw.bymusic.core.data.datastore.dataStore
+import c2cw.bymusic.core.domain.online.OnlineMediaId
+import c2cw.bymusic.core.domain.player.ReplayGainMode
+import c2cw.bymusic.core.domain.player.ReplayGainTags
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow

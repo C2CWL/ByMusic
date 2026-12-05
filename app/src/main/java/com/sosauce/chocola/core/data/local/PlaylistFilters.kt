@@ -1,8 +1,8 @@
 package com.sosauce.chocola.core.data.local
 
-import com.sosauce.chocola.core.domain.model.PlaylistSort
-import com.sosauce.chocola.core.domain.util.regex
-import com.sosauce.chocola.core.domain.util.thenIf
+import c2cw.bymusic.core.domain.model.PlaylistSort
+import c2cw.bymusic.core.domain.util.regex
+import c2cw.bymusic.core.domain.util.thenIf
 import java.util.regex.PatternSyntaxException
 
 fun List<Playlist>.ordered(

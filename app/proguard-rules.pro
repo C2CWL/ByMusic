@@ -23,6 +23,7 @@
 # Keep readable stacks in diagnostic logs for this investigation branch.
 -keepattributes SourceFile,LineNumberTable
 -keep class com.sosauce.chocola.** { *; }
+-keep class c2cw.bymusic.** { *; }
 
 # JNI names for the opt-in enhanced audio build.
 -keep class com.sosauce.chocola.core.data.audio.OboeBridge { native <methods>; }

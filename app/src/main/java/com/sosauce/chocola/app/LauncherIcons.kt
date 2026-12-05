@@ -7,7 +7,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import com.sosauce.chocola.R
+import c2cw.bymusic.R
 
 internal data class LauncherIcon(val alias: String, val label: String, @DrawableRes val image: Int)
 internal val launcherIcons = listOf(
