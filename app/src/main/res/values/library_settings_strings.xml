@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_font_smaller">减小歌词字号</string>
+    <string name="lyrics_font_larger">增大歌词字号</string>
+    <string name="library_track_seconds">%1$d 秒</string>
+    <string name="library_unhide_track">取消隐藏曲目</string>
+    <string name="library_remove_imported_track">移除导入的曲目</string>
+</resources>

@@ -65,7 +65,8 @@ import com.sosauce.chocola.feature.playlists.presentation.components.FavoritePla
 import com.sosauce.chocola.feature.playlists.presentation.components.PlaylistItem
 import com.sosauce.chocola.feature.playlists.presentation.model.PlaylistUi
 import com.sosauce.nekobites.animations.ToggleAnimatedFab
-import com.sosauce.nekobites.components.LoadingBox
+import com.sosauce.chocola.feature.library.presentation.main.drawer.LibraryDrawerLoadingBox
+import com.sosauce.chocola.feature.library.presentation.main.drawer.LocalLibraryDrawerPlacement
 import com.sosauce.nekobites.components.NoXFound
 import com.sosauce.sweetselect.rememberSweetSelectState
 
@@ -116,11 +117,13 @@ fun SharedTransitionScope.PlaylistsScreen(
             onDismissRequest = { showDeletionDialog = false }
         )
     }
+    val drawer = LocalLibraryDrawerPlacement.current
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             if (onOpenDrawer != null) {
                 SmallTopAppBar(
+                    modifier = drawer.pushed,
                     title = stringResource(R.string.playlists),
                     titleColor = COUITheme.colorScheme.labelPrimary,
                     navigationIcon = {
@@ -136,6 +139,7 @@ fun SharedTransitionScope.PlaylistsScreen(
         },
         bottomBar = {
             AnimatedContent(
+                modifier = drawer.pinnedFooter,
                 targetState = multiSelectState.isInSelectionMode,
                 transitionSpec = { barsContentTransform }
             ) { isInSelectionMode ->
@@ -222,7 +226,7 @@ fun SharedTransitionScope.PlaylistsScreen(
         }
     ) { paddingValues ->
 
-        LoadingBox(
+        LibraryDrawerLoadingBox(
             isLoading = state.isLoading
         ) {
             LazyColumn(

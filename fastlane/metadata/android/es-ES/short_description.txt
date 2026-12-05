@@ -1,1 +1,1 @@
-Chocola es un reproductor de música para Android. Simple, ligero, offline
+Reproductor libre con biblioteca local y complementos en línea opcionales.

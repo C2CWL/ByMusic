@@ -57,7 +57,12 @@ class QuickPlayActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val uri = intent?.data ?: return
+        // Explicit intents can bypass the manifest filter; Quick Play is local-file only.
+        val uri = intent?.data
+        if (uri == null || uri.scheme !in setOf("content", "file")) {
+            finish()
+            return
+        }
 
         setContent {
 
