@@ -51,6 +51,7 @@ import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SORT_ALBUMS_ASCEN
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SORT_ARTISTS_ASCENDING
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SORT_PLAYLISTS_ASCENDING
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SORT_TRACKS_ASCENDING
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SPLASH_STYLE
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.THEME
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.OLED_BLACK
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.THUMB_STYLE
@@ -73,6 +74,7 @@ import com.sosauce.chocola.core.designsystem.ThumbStyle
 import com.sosauce.chocola.core.designsystem.TrackStyle
 import com.sosauce.chocola.core.designsystem.toHiddenNowPlayingButtons
 import com.sosauce.chocola.core.domain.player.ReplayGainMode
+import com.sosauce.chocola.feature.splash.BrandSplashStyle
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -81,6 +83,10 @@ import kotlinx.coroutines.runBlocking
 @Composable
 internal fun rememberReplayGainMode() =
     rememberPreference(key = REPLAY_GAIN_MODE, defaultValue = ReplayGainMode.OFF.name)
+
+@Composable
+internal fun rememberBrandSplashStyle() =
+    rememberPreference(key = SPLASH_STYLE, defaultValue = BrandSplashStyle.Classic.key)
 
 @Composable
 fun rememberAppTheme() =

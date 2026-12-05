@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sosauce.chocola.core.data.datastore.UserPreferences
 import com.sosauce.chocola.core.data.datastore.dataStore
 import com.sosauce.chocola.core.designsystem.theme.SystemUiController
 import com.sosauce.chocola.core.designsystem.theme.isEffectiveDark
@@ -35,6 +36,8 @@ import com.sosauce.chocola.feature.splash.BrandSplashLayout
 import com.sosauce.chocola.feature.splash.BrandSplashMotion
 import com.sosauce.chocola.feature.splash.BrandSplashPhase
 import com.sosauce.chocola.feature.splash.BrandSplashSession
+import com.sosauce.chocola.feature.splash.BrandSplashStyle
+import java.io.IOException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +71,7 @@ fun BrandSplashHost(
     val grow = remember { Animatable(0f) }
     val chrome = remember { Animatable(0f) }
     val overlayAlpha = remember { Animatable(1f) }
+    var style by remember { mutableStateOf(BrandSplashStyle.Classic) }
     var stage by remember { mutableStateOf(SplashStage.WaitingHandoff) }
 
     LaunchedEffect(hasMusicPermission, controllerConnected) {
@@ -99,17 +103,35 @@ fun BrandSplashHost(
             )
         }
 
+        // Resolve the preference while Android hands off the first frame. Lock
+        // the style for this launch so a late emission cannot swap the artwork.
+        val preferredStyle = async {
+            withTimeoutOrNull(BrandSplashMotion.HANDOFF_FALLBACK_MS) {
+                try {
+                    UserPreferences(context).readBrandSplashStyle()
+                } catch (_: IOException) {
+                    BrandSplashStyle.Classic
+                }
+            } ?: BrandSplashStyle.Classic
+        }
+
         // 1. Wait for the black system frame to be removed before moving the icon.
         withTimeoutOrNull(BrandSplashMotion.HANDOFF_FALLBACK_MS) {
             snapshotFlow { handoff.released }.first { it }
         }
+
+        style = preferredStyle.await()
 
         // 2. The disc grows into the artwork.
         stage = SplashStage.Growing
         if (animate) {
             grow.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(BrandSplashMotion.GROW_MS, easing = FastOutSlowInEasing)
+                animationSpec = if (style == BrandSplashStyle.Classic) {
+                    tween(BrandSplashMotion.GROW_MS, easing = FastOutSlowInEasing)
+                } else {
+                    tween(BrandSplashStyle.REVEAL_MS, easing = LinearEasing)
+                }
             )
         } else {
             grow.snapTo(1f)
@@ -119,7 +141,7 @@ fun BrandSplashHost(
         //    underneath so it is ready by the time the page fades out.
         stage = SplashStage.Formed
         val formedAt = SystemClock.uptimeMillis()
-        if (animate) {
+        if (animate && style == BrandSplashStyle.Classic) {
             chrome.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(BrandSplashMotion.CHROME_FADE_MS, easing = LinearEasing)
@@ -130,7 +152,9 @@ fun BrandSplashHost(
 
         // 4. Hold at least MIN_HOLD_MS, and until init is ready (max 8 s overall).
         val result = settle.await()
-        val remaining = BrandSplashMotion.holdRemainingMs(SystemClock.uptimeMillis() - formedAt)
+        val remaining = if (animate && style == BrandSplashStyle.Classic) {
+            BrandSplashMotion.holdRemainingMs(SystemClock.uptimeMillis() - formedAt)
+        } else 0L
         if (remaining > 0L) delay(remaining)
 
         // 5. Fade out to the main content.
@@ -154,7 +178,8 @@ fun BrandSplashHost(
 
     // Content keeps the same slot whether or not the overlay is on top, so it is
     // not recreated when the overlay goes away.
-    val composeContent = !showOverlay || stage >= SplashStage.Formed
+    val contentStage = if (style == BrandSplashStyle.Classic) SplashStage.Formed else SplashStage.Growing
+    val composeContent = !showOverlay || stage >= contentStage
     Box(modifier = Modifier.onGloballyPositioned { onLeaveSystemSplash() }) {
         if (composeContent) {
             content()
@@ -172,7 +197,11 @@ fun BrandSplashHost(
                         }
                     },
                 grow = { grow.value },
-                chrome = { chrome.value },
+                chrome = {
+                    if (style == BrandSplashStyle.Classic) chrome.value
+                    else BrandSplashStyle.wordmarkAlpha(grow.value)
+                },
+                style = style,
                 ringActive = stage >= SplashStage.Formed,
                 systemIcon = handoff.iconBounds,
                 launcherIconRes = launcherIconRes

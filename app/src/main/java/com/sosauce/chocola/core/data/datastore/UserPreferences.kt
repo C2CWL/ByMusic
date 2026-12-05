@@ -43,6 +43,7 @@ import com.sosauce.chocola.core.data.datastore.PreferencesKeys.SORT_TRACKS_ASCEN
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.TRACK_SORT
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.WHITELISTED_FOLDERS
 import com.sosauce.chocola.core.data.mapper.toJsonMap
+import com.sosauce.chocola.feature.splash.BrandSplashStyle
 import com.sosauce.chocola.core.designsystem.NewFolderPolicy
 import com.sosauce.chocola.core.designsystem.NowPlayingButton
 import com.sosauce.chocola.core.designsystem.toHiddenNowPlayingButtons
@@ -91,6 +92,9 @@ class UserPreferences(
         val offset = LyricTimingOffset.clamp(offsetMs)
         context.dataStore.edit { if (offset == 0) it.remove(key) else it[key] = offset }
     }
+
+    internal suspend fun readBrandSplashStyle(): BrandSplashStyle =
+        BrandSplashStyle.fromKey(context.dataStore.data.first()[PreferencesKeys.SPLASH_STYLE])
 
     private val json = Json {
         prettyPrint = true
