@@ -255,6 +255,10 @@ fun rememberNowPlayingShapeMorph() =
 fun rememberKeepAlive() =
     rememberPreference(key = KEEP_ALIVE, defaultValue = false)
 
+@Composable
+fun rememberLocalCrossfade() =
+    rememberPreference(key = com.sosauce.chocola.core.data.datastore.PreferencesKeys.LOCAL_CROSSFADE, defaultValue = false)
+
 
 @Composable
 fun rememberDiagLoggingEnabled(): MutableState<Boolean> {

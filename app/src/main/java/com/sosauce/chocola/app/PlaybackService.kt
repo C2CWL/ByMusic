@@ -44,8 +44,10 @@ import com.sosauce.chocola.core.data.mapper.toMediaItem
 import com.sosauce.chocola.core.data.bakery.PlaybackSnapshot
 import com.sosauce.chocola.core.data.bakery.StatsRecorder
 import com.sosauce.chocola.core.data.datastore.PreferencesKeys.KEEP_ALIVE
+import com.sosauce.chocola.core.data.datastore.PreferencesKeys.LOCAL_CROSSFADE
 import com.sosauce.chocola.core.data.online.OnlineLinkRetryPolicy
 import com.sosauce.chocola.core.data.datastore.dataStore
+import com.sosauce.chocola.core.data.playback.LocalCrossfade
 import com.sosauce.chocola.core.data.playback.PlaybackCheckpointStore
 import com.sosauce.chocola.core.data.playback.PlaybackQueue
 import com.sosauce.chocola.core.data.widgets.WIDGET_ART
@@ -92,6 +94,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
     private var keepAliveEnabled = false
     private var keepAliveJob: Job? = null
+    private var localCrossfade: LocalCrossfade? = null
     private var equalizerInitJob: Job? = null
     private var widgetShowsPause = false
     private val checkpointStore by inject<PlaybackCheckpointStore>()
@@ -439,15 +442,16 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             cache = onlinePlaybackCache,
             callFactory = { okHttpClient }
         )
-        val player: ExoPlayer = ExoPlayer.Builder(applicationContext)
+        fun createPlayer(primary: Boolean): ExoPlayer = ExoPlayer.Builder(applicationContext)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(dataSourceFactory)
                     .setLoadErrorHandlingPolicy(OnlineLinkRetryPolicy(resolver::invalidateRejectedLink))
             )
             .setDeviceVolumeControlEnabled(true)
-            .setHandleAudioBecomingNoisy(true)
-            .setAudioAttributes(audioAttributes, true)
+            .setHandleAudioBecomingNoisy(primary)
+            .setAudioAttributes(audioAttributes, primary)
             .build()
+        val player = createPlayer(primary = true)
         mediaLibrarySession = MediaLibrarySession
             .Builder(this, player, callback)
             .setId(CUTE_MUSIC_ID)
@@ -470,11 +474,21 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
         player.addListener(listener)
         player.addAnalyticsListener(audioDiagnosticsListener)
+        localCrossfade = LocalCrossfade(
+            initial = player,
+            scope = lifecycleScope,
+            ownAuthority = "$packageName.diag.fileprovider",
+            newStandby = { createPlayer(primary = false) },
+            promote = ::promoteCrossfadePlayer,
+        )
 
         keepAliveJob = lifecycleScope.launch {
             applicationContext.dataStore.data
-                .mapLatest { it[KEEP_ALIVE] ?: false }
-                .collectLatest { keepAliveEnabled = it }
+                .mapLatest { (it[KEEP_ALIVE] ?: false) to (it[LOCAL_CROSSFADE] ?: false) }
+                .collectLatest { (keepAlive, crossfade) ->
+                    keepAliveEnabled = keepAlive
+                    localCrossfade?.setEnabled(crossfade)
+                }
         }
 
     }
@@ -523,12 +537,37 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         equalizerInitJob = null
         statsRecorder.onPlaybackEnded()
         equalizerManager.releaseDynamicsProcessing()
+        localCrossfade?.release()
+        localCrossfade = null
         val player = session.player
         player.removeListener(listener)
         if (player is ExoPlayer) player.removeAnalyticsListener(audioDiagnosticsListener)
         session.release()
         player.release()
         updateWidgetTransport(false)
+    }
+
+    @UnstableApi
+    private fun promoteCrossfadePlayer(outgoing: ExoPlayer, incoming: ExoPlayer) {
+        val session = checkNotNull(mediaLibrarySession)
+        outgoing.removeListener(listener)
+        outgoing.removeAnalyticsListener(audioDiagnosticsListener)
+        incoming.setHandleAudioBecomingNoisy(true)
+        incoming.setAudioAttributes(audioAttributes, true)
+        incoming.addListener(listener)
+        incoming.addAnalyticsListener(audioDiagnosticsListener)
+        session.setPlayer(incoming)
+        outgoing.release()
+
+        // The running decoder doesn't emit a fresh transition when the session is
+        // attached to it. Refresh the service-owned state explicitly.
+        playbackQueue.invalidate()
+        listener.onAudioSessionIdChanged(incoming.audioSessionId)
+        listener.onMediaMetadataChanged(incoming.mediaMetadata)
+        listener.onMediaItemTransition(incoming.currentMediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
+        listener.onIsPlayingChanged(incoming.isPlaying)
+        updateWidgetTransport(isPlaybackRequested(incoming.playWhenReady, incoming.playbackState))
+        saveCheckpoint()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
