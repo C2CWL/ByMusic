@@ -2,6 +2,7 @@ package com.sosauce.chocola.core.data.plugin
 
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.data.diagnostics.DiagLogger
+import com.sosauce.chocola.core.data.plugin.MusicFreeItems.artworkUrl
 import com.sosauce.chocola.core.data.plugin.MusicFreeItems.string
 import com.sosauce.chocola.core.domain.model.CuteTrack
 import com.sosauce.chocola.core.domain.online.OnlineLyricsProvider
@@ -137,15 +138,16 @@ class PluginMusicService(
         return lyricsFromJson(result) ?: fallback
     }
 
-    /** getMusicInfo: merges the extra fields into the remembered item. */
-    suspend fun refreshInfo(id: OnlineMediaId): JsonObject? {
+    /** MusicFree fetches display metadata when a track becomes current. Use just the
+     * cover, so a plugin response cannot replace the remembered identity, audio URL or headers. */
+    suspend fun coverInfo(id: OnlineMediaId): String? {
         val runtime = manager.runtime(id.pluginId)
         if (!runtime.manifest.has("getMusicInfo")) return null
         val item = itemFor(id, runtime.manifest.platform)
-        val extra = runtime.call("getMusicInfo", listOf(item)) as? JsonObject ?: return null
-        val merged = JsonObject(item + extra + ("platform" to JsonPrimitive(runtime.manifest.platform)))
-        withContext(Dispatchers.IO) { items.putAll(mapOf(id to merged)) }
-        return merged
+        val extra = withTimeoutOrNull(COVER_INFO_TIMEOUT_MS) {
+            runtime.call("getMusicInfo", listOf(item), timeoutMillis = COVER_INFO_TIMEOUT_MS)
+        } as? JsonObject
+        return extra?.artworkUrl()
     }
 
     /** Generic, method-whitelisted call for the remaining MusicFree protocol methods. */
@@ -266,6 +268,7 @@ class PluginOnlineMediaResolver(
     }
 }
 
+private const val COVER_INFO_TIMEOUT_MS = 4_000L
 private const val MEDIA_SOURCE_TIMEOUT_MS = 12_000L
 
 private fun Exception.resolveErrorType(): String =
