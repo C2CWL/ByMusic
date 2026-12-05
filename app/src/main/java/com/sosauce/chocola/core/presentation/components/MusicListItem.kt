@@ -4,7 +4,6 @@ package com.sosauce.chocola.core.presentation.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -71,6 +70,7 @@ fun MusicListItem(
     onLongClick: (() -> Unit)? = null,
     isSelected: Boolean = false,
     isActive: Boolean,
+    subtitleBadge: (@Composable () -> Unit)? = null,
     trailingContent: @Composable () -> Unit
 ) {
 
@@ -128,16 +128,22 @@ fun MusicListItem(
             color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
-            text = subtitle,
-            maxLines = 1,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = FontFamily.Default,
-                fontWeight = FontWeight.Normal
-            ),
-            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            subtitleBadge?.invoke()
+            Text(
+                text = subtitle,
+                maxLines = 1,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Default,
+                    fontWeight = FontWeight.Normal
+                ),
+                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -148,6 +154,7 @@ fun DefaultMusicListItemTrailingContent(
     onHandlePlayerActions: (PlayerActions) -> Unit,
     extraOptions: List<MoreOptions> = emptyList(),
     showAddToQueueButton: Boolean = false,
+    useCompactPlusIcon: Boolean = false,
 ) {
 
     val currentScreen = LocalScreen.current
@@ -170,7 +177,7 @@ fun DefaultMusicListItemTrailingContent(
     if (showAddToQueueButton) {
         IconButton(onClick = { onHandlePlayerActions(PlayerActions.AddToQueue(listOf(track))) }) {
             Icon(
-                painter = painterResource(R.drawable.add_to_queue),
+                painter = painterResource(if (useCompactPlusIcon) R.drawable.add else R.drawable.add_to_queue),
                 contentDescription = stringResource(R.string.add_queue),
             )
         }

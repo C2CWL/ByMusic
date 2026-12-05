@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +32,9 @@ fun LazyListScope.trackItems(
     extraOptions: @Composable (CuteTrack) -> List<MoreOptions> = { emptyList() },
     extraSelectActions: @Composable (CuteTrack) -> List<SelectOverlayAction> = { emptyList() },
     showAddToQueueButton: Boolean = false,
+    selectionArmed: Boolean = false,
+    onArmedSelection: () -> Unit = {},
+    songsBadge: (@Composable (CuteTrack) -> Unit)? = null,
 ) {
     itemsIndexed(
         items = tracks,
@@ -38,6 +42,13 @@ fun LazyListScope.trackItems(
         contentType = { _, _ -> "track" }
     ) { index, track ->
         val isSelected by multiSelectState.isSelectedAsState(track)
+        val selecting = selectionArmed || multiSelectState.isInSelectionMode
+        val isActive = track.mediaId == activeTrackId
+        val localSongs = songsBadge != null
+        val toggleTrack = {
+            multiSelectState.toggle(track)
+            if (selectionArmed) onArmedSelection()
+        }
 
         SelectOverlayItem(
             modifier = Modifier
@@ -46,7 +57,7 @@ fun LazyListScope.trackItems(
                         Modifier.padding(horizontal = 10.dp)
                     } else Modifier
                 ),
-            enabled = !multiSelectState.isInSelectionMode,
+            enabled = !selecting,
             actions = trackSelectActions(
                 track = track,
                 onNavigate = onNavigate,
@@ -55,8 +66,14 @@ fun LazyListScope.trackItems(
             ),
             onSelect = { multiSelectState.addAll(listOf(track)) }
         ) { showOverlay ->
-            val backgroundColor =
-                if (groupContainTracks) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
+            val colors = MaterialTheme.colorScheme
+            val backgroundColor = when {
+                localSongs && isActive -> colors.primary.copy(alpha = 0.09f)
+                groupContainTracks -> colors.surfaceContainer
+                else -> Color.Transparent
+            }
+            val subtitleBadge: (@Composable () -> Unit)? =
+                if (songsBadge != null) ({ songsBadge(track) }) else null
             val shape = if (groupContainTracks) groupedShape(
                 isFirst = index == 0,
                 isLast = index == tracks.lastIndex
@@ -64,8 +81,8 @@ fun LazyListScope.trackItems(
 
             MusicListItem(
                 onShortClick = {
-                    if (multiSelectState.isInSelectionMode) {
-                        multiSelectState.toggle(track)
+                    if (selecting) {
+                        toggleTrack()
                     } else {
                         onHandlePlayerAction(
                             PlayerActions.PlayFromSource(
@@ -76,8 +93,8 @@ fun LazyListScope.trackItems(
                     }
                 },
                 onLongClick = {
-                    if (multiSelectState.isInSelectionMode) {
-                        multiSelectState.toggle(track)
+                    if (selecting) {
+                        toggleTrack()
                     } else {
                         showOverlay()
                     }
@@ -86,15 +103,21 @@ fun LazyListScope.trackItems(
                 shape = shape,
                 track = track,
                 isSelected = isSelected,
-                isActive = track.mediaId == activeTrackId,
+                isActive = isActive,
+                subtitleBadge = subtitleBadge,
                 trailingContent = {
-                    DefaultMusicListItemTrailingContent(
-                        track = track,
-                        onNavigate = onNavigate,
-                        onHandlePlayerActions = onHandlePlayerAction,
-                        extraOptions = extraOptions(track),
-                        showAddToQueueButton = showAddToQueueButton,
-                    )
+                    if (localSongs && selecting) {
+                        Checkbox(checked = isSelected, onCheckedChange = null)
+                    } else {
+                        DefaultMusicListItemTrailingContent(
+                            track = track,
+                            onNavigate = onNavigate,
+                            onHandlePlayerActions = onHandlePlayerAction,
+                            extraOptions = extraOptions(track),
+                            showAddToQueueButton = showAddToQueueButton,
+                            useCompactPlusIcon = localSongs,
+                        )
+                    }
                 }
             )
         }

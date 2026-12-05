@@ -39,6 +39,8 @@ import coil3.compose.AsyncImage
 import com.skydoves.cloudy.cloudy
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.designsystem.NowPlayingButton
+import com.sosauce.chocola.core.designsystem.PlaybackPageStyle
+import com.sosauce.chocola.core.designsystem.theme.anyDarkColorScheme
 import com.sosauce.chocola.core.designsystem.components.ActionButtonsRow
 import com.sosauce.chocola.core.designsystem.components.CuteSlider
 import com.sosauce.chocola.core.domain.player.MusicState
@@ -54,6 +56,7 @@ import com.sosauce.chocola.core.presentation.preferences.rememberSnapSpeedAndPit
 import com.sosauce.chocola.core.presentation.preferences.rememberUseArtAsBackground
 import com.sosauce.chocola.feature.playing.presentation.components.Artwork
 import com.sosauce.chocola.feature.playing.presentation.components.LocalArtworkSlot
+import com.sosauce.chocola.feature.playing.presentation.components.LocalOpenVinylLyrics
 import com.sosauce.chocola.feature.playing.presentation.components.MoreOptionsButton
 import com.sosauce.chocola.feature.playing.presentation.components.PortraitVinylColors
 import com.sosauce.chocola.feature.playing.presentation.components.QuickActionsRow
@@ -62,7 +65,7 @@ import com.sosauce.chocola.feature.playing.presentation.components.hasVisibleQui
 import com.sosauce.chocola.feature.playing.presentation.components.portraitVinylBackdrop
 import com.sosauce.chocola.feature.playing.presentation.components.rememberPlayerArtworkSeed
 import com.sosauce.chocola.feature.playing.presentation.components.rememberPortraitVinylAccent
-import com.sosauce.chocola.feature.playing.presentation.components.rememberTurntableEnabled
+import com.sosauce.chocola.feature.playing.presentation.components.currentPlaybackPageStyle
 import io.github.suqi8.coui.kmp.basic.Scaffold
 
 @Composable
@@ -97,7 +100,9 @@ fun NowPlayingLayout(
     onShrinkToSearchbar: () -> Unit = {},
 ) {
     val isLandscape = rememberIsLandscape()
-    val useTurntable = rememberTurntableEnabled()
+    val style = currentPlaybackPageStyle()
+    val useTurntable = style == PlaybackPageStyle.VINYL
+    val immersive = style == PlaybackPageStyle.IMMERSIVE
     val content: @Composable () -> Unit = {
         if (isLandscape) {
             NowPlayingLandscape(
@@ -119,6 +124,7 @@ fun NowPlayingLayout(
         } else {
             NowPlayingContent(
                 modifier = modifier,
+                immersive = immersive,
                 musicState = musicState,
                 hiddenButtons = hiddenButtons,
                 onHandlePlayerActions = onHandlePlayerActions,
@@ -128,7 +134,11 @@ fun NowPlayingLayout(
         }
 
     }
-    if (LocalArtworkSlot.current != null) {
+    if (immersive) {
+        MaterialTheme(colorScheme = anyDarkColorScheme()) {
+            ImmersivePlaybackBackdrop(musicState.track.artUri, content)
+        }
+    } else if (LocalArtworkSlot.current != null) {
         content()
     } else if (useTurntable && !isLandscape) {
         val seed = rememberPlayerArtworkSeed(musicState.track.artUri)
@@ -146,6 +156,7 @@ fun NowPlayingLayout(
 @Composable
 private fun NowPlayingContent(
     modifier: Modifier = Modifier,
+    immersive: Boolean,
     musicState: MusicState,
     hiddenButtons: Set<NowPlayingButton>,
     onHandlePlayerActions: (PlayerActions) -> Unit,
@@ -157,7 +168,7 @@ private fun NowPlayingContent(
     var showPlaylistDialog by remember { mutableStateOf(false) }
     var showDetailsDialog by remember { mutableStateOf(false) }
     val useArtBackground by rememberUseArtAsBackground()
-    val useTurntable = rememberTurntableEnabled()
+    val openPlayerLyrics = LocalOpenVinylLyrics.current
 
     if (showDetailsDialog) {
         TracksDetailsDialog(
@@ -185,7 +196,7 @@ private fun NowPlayingContent(
 
     Scaffold(
         modifier = modifier,
-        containerColor = if (useTurntable || LocalArtworkSlot.current != null) Color.Transparent else MaterialTheme.colorScheme.background,
+        containerColor = if (immersive || LocalArtworkSlot.current != null) Color.Transparent else MaterialTheme.colorScheme.background,
         topBar = {
             NowPlayingTopBar(
                 musicState = musicState,
@@ -197,28 +208,43 @@ private fun NowPlayingContent(
             )
         },
         bottomBar = {
-            NowPlayingQuickActionsBar(
+            if (!immersive) {
+                NowPlayingQuickActionsBar(
+                    musicState = musicState,
+                    hiddenButtons = hiddenButtons,
+                    onShowSpeedCard = { showSpeedCard = true },
+                    onHandlePlayerActions = onHandlePlayerActions
+                )
+            }
+        }
+    ) { paddingValues ->
+        val artwork: @Composable (Modifier) -> Unit = { artModifier ->
+            Artwork(
+                modifier = artModifier,
                 musicState = musicState,
-                hiddenButtons = hiddenButtons,
-                onShowSpeedCard = { showSpeedCard = true },
                 onHandlePlayerActions = onHandlePlayerActions
             )
         }
-    ) { paddingValues ->
-        ClassicNowPlayingBody(
-            paddingValues = paddingValues,
-            musicState = musicState,
-            hiddenButtons = hiddenButtons,
-            onHandlePlayerActions = onHandlePlayerActions,
-            showArtBackground = useArtBackground,
-            artwork = { artModifier ->
-                Artwork(
-                    modifier = artModifier,
-                    musicState = musicState,
-                    onHandlePlayerActions = onHandlePlayerActions,
-                )
-            }
-        )
+        if (immersive) {
+            ImmersiveNowPlayingBody(
+                paddingValues = paddingValues,
+                musicState = musicState,
+                hiddenButtons = hiddenButtons,
+                onHandlePlayerActions = onHandlePlayerActions,
+                onShowSpeed = { showSpeedCard = true },
+                onOpenLyrics = { openPlayerLyrics?.invoke() ?: onNavigate(Screen.Lyrics) },
+                artwork = artwork
+            )
+        } else {
+            ClassicNowPlayingBody(
+                paddingValues = paddingValues,
+                musicState = musicState,
+                hiddenButtons = hiddenButtons,
+                onHandlePlayerActions = onHandlePlayerActions,
+                showArtBackground = useArtBackground,
+                artwork = artwork
+            )
+        }
     }
 }
 

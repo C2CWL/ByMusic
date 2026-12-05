@@ -50,6 +50,7 @@ import com.sosauce.chocola.core.presentation.components.dialogs.DeletionDialog
 import com.sosauce.chocola.core.presentation.components.dialogs.tracksDetails.TracksDetailsDialog
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.core.presentation.preferences.rememberHiddenTracks
+import com.sosauce.chocola.core.presentation.preferences.rememberPlaybackPageStyle
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
 import com.sosauce.nekobites.animations.AnimatedDrawable
 import com.sosauce.nekobites.animations.AnimatedDrawableFile
@@ -70,6 +71,7 @@ fun MoreOptionsButton(
     var showPlaylistDialog by remember { mutableStateOf(false) }
     var showDeletionDialog by remember { mutableStateOf(false) }
     val interactionSources = List(3) { rememberInteractionSource() }
+    val openPlayerLyrics = LocalOpenVinylLyrics.current
 
     if (showDetailsDialog) {
         TracksDetailsDialog(
@@ -122,7 +124,7 @@ fun MoreOptionsButton(
 
         when (item.key) {
             NowPlayingButton.LYRICS -> IconButton(
-                onClick = { onNavigate(Screen.Lyrics) },
+                onClick = { openPlayerLyrics?.invoke() ?: onNavigate(Screen.Lyrics) },
                 shape = shape,
                 colors = colors,
                 interactionSource = interactionSources[index],
@@ -188,7 +190,15 @@ internal fun NowPlayingTrackDropdownMenu(
     var showDeletionDialog by remember { mutableStateOf(false) }
     var showPlaylistDialog by remember { mutableStateOf(false) }
     var hiddenTracks by rememberHiddenTracks()
+    val (pageStyle, setPageStyle) = rememberPlaybackPageStyle()
+    var showPagePicker by remember { mutableStateOf(false) }
+    if (showPagePicker) PlaybackPagePicker(pageStyle, setPageStyle) { showPagePicker = false }
     val trackOptions = listOf(
+        MoreOptions(
+            text = { stringResource(R.string.playback_page_style) },
+            onClick = { showPagePicker = true },
+            icon = R.drawable.shapes
+        ),
         MoreOptions(
             text = { stringResource(R.string.edit) },
             onClick = { onNavigate(Screen.MetadataEditor(track.path, track.uri.toString())) },

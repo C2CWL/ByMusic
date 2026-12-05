@@ -13,7 +13,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.awaitVerticalDragOrCancellation
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
@@ -101,13 +100,15 @@ import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.core.presentation.preferences.rememberArtLyrics
 import com.sosauce.chocola.core.presentation.preferences.rememberCarousel
 import com.sosauce.chocola.core.presentation.preferences.rememberIsLandscape
-import com.sosauce.chocola.core.presentation.preferences.rememberUseTurntable
+import com.sosauce.chocola.core.designsystem.PlaybackPageStyle
+import com.sosauce.chocola.core.presentation.preferences.rememberPlaybackPageStyle
 import com.sosauce.chocola.feature.lyrics.presentation.LyricsList
+import com.sosauce.chocola.feature.lyrics.presentation.LyricsPage
 import com.sosauce.chocola.feature.playing.presentation.NowPlaying
 import com.sosauce.chocola.feature.playing.presentation.VinylLayout
 import com.sosauce.chocola.feature.playing.presentation.components.LocalArtworkSlot
 import com.sosauce.chocola.feature.playing.presentation.components.LocalOpenVinylLyrics
-import com.sosauce.chocola.feature.playing.presentation.components.LocalTurntableEnabledOverride
+import com.sosauce.chocola.feature.playing.presentation.components.LocalPlaybackPageOverride
 import com.sosauce.chocola.feature.playing.presentation.components.LocalTurntableMotionPaused
 import com.sosauce.chocola.feature.playing.presentation.components.LocalTurntableShared
 import com.sosauce.chocola.feature.playing.presentation.components.PortraitVinylColors
@@ -139,8 +140,10 @@ internal fun PlayerSheet(
 ) {
     val entry = state.dockEntry(route)
     val dock = state.dock(entry)
-    val vinyl by rememberUseTurntable()
-    val carousel by rememberCarousel()
+    val (pageStyle) = rememberPlaybackPageStyle()
+    val vinyl = pageStyle == PlaybackPageStyle.VINYL
+    val immersive = pageStyle == PlaybackPageStyle.IMMERSIVE
+    val swipeChangesTrack by rememberCarousel()
     val landscape = rememberIsLandscape()
     val portraitVinyl = vinyl && !landscape
     val artworkSeed = rememberPlayerArtworkSeed(musicState.track.artUri.takeIf { musicState.isPlayerReady })
@@ -209,7 +212,7 @@ internal fun PlayerSheet(
             savedRoute = null
         }
     }
-    LaunchedEffect(viewport?.width, viewport?.height, fullArt, vinyl, rtl) {
+    LaunchedEffect(viewport?.width, viewport?.height, fullArt, pageStyle, rtl) {
         state.cancelDrag()
     }
     LaunchedEffect(state.ownsBack) {
@@ -224,7 +227,7 @@ internal fun PlayerSheet(
         }
     }
     val darkBackdrop by remember(state) { derivedStateOf { state.progress >= .75f } }
-    val darkSheet = vinyl && darkBackdrop && hostedEntry != null
+    val darkSheet = (vinyl || immersive) && darkBackdrop && hostedEntry != null
     DisposableEffect(activityWindow, darkSheet) {
         val controller = activityWindow?.let { WindowCompat.getInsetsController(it, it.decorView) }
         val status = controller?.isAppearanceLightStatusBars
@@ -303,7 +306,7 @@ internal fun PlayerSheet(
         val scrim = colors.scrim
         val miniInteractive = state.settled == 0f && !state.ownsBack
         val fullInteractive = state.settled == 1f && !state.lyricsVisible
-        val lyricsVisible = vinyl && state.lyricsVisible && fullArt != null
+        val lyricsVisible = state.lyricsVisible
         val artSlot: @Composable (Modifier) -> Unit = remember {
             { modifier ->
                 Box(modifier.onGloballyPositioned { coordinates ->
@@ -344,14 +347,29 @@ internal fun PlayerSheet(
                         PlayerExpandMath.corner(g, PlayerExpandMath.lerp(dock.bottomCornerDp, topCorner, cardFraction)).dp.toPx()
                     )
                     shadowElevation = MiniPlayerDefaults.ELEVATION_DP.dp.toPx() *
-                        (if (glass) 1f else cardFraction) * PlayerExpandMath.shadowAlpha(g)
+                        (if (glass) PlayerExpandMath.lerp(.28f, 1f, cardFraction) else cardFraction) *
+                        PlayerExpandMath.shadowAlpha(g)
                     ambientShadowColor = scrim.copy(alpha = .12f)
                     spotShadowColor = scrim.copy(alpha = .20f)
                     clip = true
                 }
                 .sheetDrag(state, entry, travel, fullArt, dock, cardReady)
-                .then(if (carousel && portraitVinyl && fullInteractive && fullArt != null) {
-                    Modifier.vinylTrackSwipe(fullArt, rtl, onHandlePlayerActions)
+                .then(if (fullInteractive) {
+                    Modifier.playbackHorizontalSwipe(
+                        rtl = rtl,
+                        showingLyrics = false,
+                        changesTrack = swipeChangesTrack,
+                        onSwipe = { forward ->
+                            if (swipeChangesTrack) {
+                                onHandlePlayerActions(
+                                    if (forward) PlayerActions.SeekToNextMusic
+                                    else PlayerActions.SeekToPreviousMusic
+                                )
+                            } else {
+                                state.openLyrics()
+                            }
+                        }
+                    )
                 } else Modifier),
             contentAlignment = AbsoluteAlignment.TopLeft
         ) {
@@ -368,7 +386,7 @@ internal fun PlayerSheet(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer { alpha = 1f - tint }
-                        .liquidGlass(dockShape)
+                        .liquidGlass(dockShape, quietEdges = glass)
                 )
             }
             Box(Modifier.fillMaxSize().drawBehind {
@@ -404,8 +422,8 @@ internal fun PlayerSheet(
                 ) {
                     CompositionLocalProvider(
                         LocalArtworkSlot provides artSlot,
-                        LocalTurntableEnabledOverride provides vinyl,
-                        LocalOpenVinylLyrics provides if (vinyl) state::openLyrics else null
+                        LocalPlaybackPageOverride provides pageStyle,
+                        LocalOpenVinylLyrics provides state::openLyrics
                     ) {
                         NowPlaying(
                             modifier = Modifier.fillMaxSize(),
@@ -494,8 +512,9 @@ internal fun PlayerSheet(
                                 .then(if (cardFace) Modifier else Modifier.drawMusicPosition(
                                     position = { musicState.position.toFloat() },
                                     trackDuration = { musicState.duration },
-                                    color = colors.primary.copy(alpha = .65f),
-                                    thickness = 2.dp
+                                    color = if (glass) colors.onSurfaceVariant.copy(alpha = .34f)
+                                        else colors.primary.copy(alpha = .65f),
+                                    thickness = if (glass) 1.dp else 2.dp
                                 )),
                             contentAlignment = if (cardFace) Alignment.TopCenter else Alignment.Center
                         ) {
@@ -507,7 +526,12 @@ internal fun PlayerSheet(
                                     onCollapse = { state.expandDockCard(false) }
                                 )
                             } else {
-                                MiniPlayerFace(musicState, onHandlePlayerActions, glass)
+                                MiniPlayerFace(
+                                    musicState = musicState,
+                                    onHandlePlayerActions = onHandlePlayerActions,
+                                    glass = glass,
+                                    onQueue = { goTo(Screen.Queue) },
+                                )
                             }
                         }
                     }
@@ -529,6 +553,7 @@ internal fun PlayerSheet(
                 miniIconDp = if (glass) 22f else 20f,
                 vinyl = vinyl,
                 portraitVinyl = portraitVinyl,
+                immersive = immersive,
                 rotation = { turntable.rotation.value },
                 lyricsVisible = lyricsVisible,
                 interactive = fullInteractive,
@@ -541,24 +566,51 @@ internal fun PlayerSheet(
                 })
             }
 
-            if (lyricsVisible && fullArt != null && window != null) {
+            if (lyricsVisible && vinyl && fullArt != null && window != null) {
                 val lyricsPage: @Composable () -> Unit = {
-                    VinylLyricsLayer(
-                        progress = state.lyricsProgress,
-                        musicState = musicState,
-                        fullArt = Rect(fullArt.left, fullArt.top, fullArt.right, fullArt.bottom),
-                        windowOrigin = Offset(window.left, window.top),
-                        rtl = rtl,
-                        portraitVinyl = portraitVinyl,
-                        turntable = turntable,
-                        onClose = state::closeLyrics,
-                        onNavigate = goTo,
-                        onHandlePlayerActions = onHandlePlayerActions
-                    )
+                    Box(
+                        Modifier.fillMaxSize().playbackHorizontalSwipe(
+                            rtl = rtl,
+                            showingLyrics = true,
+                            onSwipe = { state.closeLyrics() },
+                        )
+                    ) {
+                        VinylLyricsLayer(
+                            progress = state.lyricsProgress,
+                            musicState = musicState,
+                            fullArt = Rect(fullArt.left, fullArt.top, fullArt.right, fullArt.bottom),
+                            windowOrigin = Offset(window.left, window.top),
+                            rtl = rtl,
+                            portraitVinyl = portraitVinyl,
+                            turntable = turntable,
+                            onClose = state::closeLyrics,
+                            onNavigate = goTo,
+                            onHandlePlayerActions = onHandlePlayerActions
+                        )
+                    }
                 }
                 when {
                     reflected != null -> PortraitVinylColors(reflected.value, lyricsPage)
                     turntableTheme != null -> TurntableColors(turntableTheme, lyricsPage)
+                }
+            } else if (lyricsVisible) {
+                val lyricsBackground = MaterialTheme.colorScheme.background
+                Box(
+                    Modifier.fillMaxSize()
+                        .playbackHorizontalSwipe(rtl, showingLyrics = true) { state.closeLyrics() }
+                        .graphicsLayer {
+                            val p = state.lyricsProgress.coerceIn(0f, 1f)
+                            alpha = p
+                            translationX = size.width * .22f * (1f - p) * (if (rtl) -1f else 1f)
+                        }
+                        .background(lyricsBackground)
+                ) {
+                    LyricsPage(
+                        onNavigateBack = state::closeLyrics,
+                        onNavigate = goTo,
+                        musicState = musicState,
+                        onHandlePlayerActions = onHandlePlayerActions
+                    )
                 }
             }
         }
@@ -705,33 +757,30 @@ private fun Modifier.sheetDrag(
 }
 
 @Composable
-private fun Modifier.vinylTrackSwipe(
-    bounds: SheetRect,
+private fun Modifier.playbackHorizontalSwipe(
     rtl: Boolean,
-    onAction: (PlayerActions) -> Unit
+    showingLyrics: Boolean,
+    changesTrack: Boolean = false,
+    onSwipe: (forward: Boolean) -> Unit,
 ): Modifier {
-    val action by rememberUpdatedState(onAction)
-    return pointerInput(bounds, rtl) {
+    val action by rememberUpdatedState(onSwipe)
+    return pointerInput(rtl, showingLyrics, changesTrack) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            if (down.position.x !in bounds.left..bounds.right || down.position.y !in bounds.top..bounds.bottom) {
-                return@awaitEachGesture
-            }
-            var displacement = 0f
-            val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
-                val delta = change.position - down.position
-                if (abs(delta.x) > abs(delta.y)) {
-                    displacement = overSlop
-                    change.consume()
-                }
+            var travel = Offset.Zero
+            val threshold = (size.width * .16f).coerceIn(48.dp.toPx(), 84.dp.toPx())
+            val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                travel = change.position - down.position
+                if (acceptsPlaybackSwipe(
+                        travel.x, travel.y, viewConfiguration.touchSlop, showingLyrics, rtl, changesTrack
+                    )) change.consume()
             } ?: return@awaitEachGesture
-            val ended = horizontalDrag(drag.id) { change ->
-                displacement += change.position.x - change.previousPosition.x
+            val completed = horizontalDrag(drag.id) { change ->
+                travel = change.position - down.position
                 change.consume()
             }
-            if (ended && abs(displacement) > viewConfiguration.touchSlop) {
-                val previous = (displacement > 0f) != rtl
-                action(if (previous) PlayerActions.SeekToPreviousMusic else PlayerActions.SeekToNextMusic)
+            if (completed && acceptsPlaybackSwipe(travel.x, travel.y, threshold, showingLyrics, rtl, changesTrack)) {
+                action(isPlaybackSwipeForward(travel.x, rtl))
             }
         }
     }
@@ -749,20 +798,18 @@ private fun SheetArtwork(
     miniIconDp: Float,
     vinyl: Boolean,
     portraitVinyl: Boolean,
+    immersive: Boolean,
     rotation: () -> Float,
     lyricsVisible: Boolean,
     interactive: Boolean,
     onHandlePlayerActions: (PlayerActions) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val carousel by rememberCarousel()
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val artLyrics by rememberArtLyrics()
     var showLyrics by remember(musicState.track.mediaId) { mutableStateOf(false) }
     LaunchedEffect(state.settled) {
         if (state.settled == 0f) showLyrics = false
     }
-    val action by rememberUpdatedState(onHandlePlayerActions)
     val context = LocalContext.current
     val artUri = musicState.track.artUri
     val request = remember(artUri, context) {
@@ -782,7 +829,7 @@ private fun SheetArtwork(
                 transformOrigin = TransformOrigin.Center
                 translationX += (cover.width - size.width) / 2f
                 translationY += (cover.height - size.height) / 2f
-                val end = if (vinyl) cover.width / 2f else 14.dp.toPx()
+                val end = if (vinyl || immersive) cover.width / 2f else 14.dp.toPx()
                 val radius = PlayerExpandMath.lerp(
                     MiniPlayerDefaults.ART_CORNER_DP.dp.toPx(),
                     end,
@@ -803,21 +850,7 @@ private fun SheetArtwork(
                 drawRect(portraitLabelColor, alpha = coverTint())
             } else Modifier)
             .sheetSemantics(interactive)
-            .then(if (artLyrics && interactive) Modifier.clickable { showLyrics = !showLyrics } else Modifier)
-            .then(if (carousel && interactive && !vinyl) Modifier.pointerInput(rtl) {
-                var delta = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { delta = 0f },
-                    onHorizontalDrag = { change, amount ->
-                        change.consume()
-                        delta += if (rtl) -amount else amount
-                    },
-                    onDragEnd = {
-                        if (delta > viewConfiguration.touchSlop) action(PlayerActions.SeekToPreviousMusic)
-                        else if (delta < -viewConfiguration.touchSlop) action(PlayerActions.SeekToNextMusic)
-                    }
-                )
-            } else Modifier),
+            .then(if (artLyrics && interactive) Modifier.clickable { showLyrics = !showLyrics } else Modifier),
         contentAlignment = Alignment.Center
     ) {
         Icon(

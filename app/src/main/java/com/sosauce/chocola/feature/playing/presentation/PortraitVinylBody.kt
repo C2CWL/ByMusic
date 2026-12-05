@@ -27,9 +27,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,6 +42,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.R
+import com.sosauce.chocola.core.data.audio.AudioInfo
+import com.sosauce.chocola.core.data.audio.AudioInfoReader
+import com.sosauce.chocola.core.data.audio.audioCodecLabel
+import com.sosauce.chocola.core.data.audio.detectAudioQuality
 import com.sosauce.chocola.core.designsystem.NowPlayingButton
 import com.sosauce.chocola.core.designsystem.components.CuteSlider
 import com.sosauce.chocola.core.domain.player.MusicState
@@ -53,12 +60,9 @@ import com.sosauce.chocola.feature.playing.presentation.components.LocalOpenViny
 import com.sosauce.chocola.feature.playing.presentation.components.LocalPortraitVinylAccent
 import com.sosauce.chocola.feature.playing.presentation.components.portraitPlayButtonColor
 import com.sosauce.chocola.feature.playing.presentation.expand.systemAnimationsDisabled
-import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.floor
-
-private val audioExtensions = setOf(
-    "mp3", "flac", "wav", "ogg", "opus", "m4a", "aac", "alac", "aiff", "wma", "ape", "amr"
-)
 
 @Composable
 internal fun PortraitVinylBody(
@@ -70,11 +74,18 @@ internal fun PortraitVinylBody(
     onClose: () -> Unit,
     onShowSpeedCard: () -> Unit
 ) {
-    val path = musicState.track.path
-    val format = remember(path) {
-        path.substringAfterLast('.', "").lowercase(Locale.ROOT)
-            .takeIf { it in audioExtensions }?.uppercase(Locale.ROOT)
+    val track = musicState.track
+    val context = LocalContext.current
+    val audioInfo = key(track.mediaId, track.uriText) {
+        val info by produceState(AudioInfo()) {
+            value = withContext(Dispatchers.IO) { AudioInfoReader.readPlaybackFormat(context, track) }
+        }
+        info
     }
+    val qualityLabel = stringResource(detectAudioQuality(audioInfo).labelRes)
+    val bitrateLabel = audioInfo.bitRate.takeIf { it >= 1000 }
+        ?.let { stringResource(R.string.bitrate_kbps, it / 1000) }
+    val formatLabel = listOfNotNull(qualityLabel, audioCodecLabel(audioInfo), bitrateLabel).joinToString(" · ")
     val openLyrics = LocalOpenVinylLyrics.current ?: { onNavigate(Screen.Lyrics) }
     val lyricsEnabled = NowPlayingButton.LYRICS !in hiddenButtons
     val centerTitle by rememberCenterTitle()
@@ -144,9 +155,9 @@ internal fun PortraitVinylBody(
                 },
                 hiddenButtons = hiddenButtons
             )
-            if (format != null) {
+            if (track.mediaId.isNotBlank()) {
                 Text(
-                    text = format,
+                    text = formatLabel,
                     modifier = Modifier
                         .align(if (centerTitle) Alignment.CenterHorizontally else Alignment.Start)
                         .padding(top = 4.dp)
