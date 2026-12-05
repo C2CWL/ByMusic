@@ -48,6 +48,7 @@ import com.sosauce.chocola.core.data.online.OnlineLinkRetryPolicy
 import com.sosauce.chocola.core.data.datastore.dataStore
 import com.sosauce.chocola.core.data.playback.PlaybackCheckpointStore
 import com.sosauce.chocola.core.data.playback.PlaybackQueue
+import com.sosauce.chocola.core.data.playback.SleepAtTrackEnd
 import com.sosauce.chocola.core.data.widgets.WIDGET_ART
 import com.sosauce.chocola.core.data.widgets.WIDGET_ARTIST
 import com.sosauce.chocola.core.data.widgets.WIDGET_IS_PLAYING
@@ -470,6 +471,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
         player.addListener(listener)
         player.addAnalyticsListener(audioDiagnosticsListener)
+        SleepAtTrackEnd.attach(player)
 
         keepAliveJob = lifecycleScope.launch {
             applicationContext.dataStore.data
@@ -524,6 +526,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         statsRecorder.onPlaybackEnded()
         equalizerManager.releaseDynamicsProcessing()
         val player = session.player
+        SleepAtTrackEnd.detach(player)
         player.removeListener(listener)
         if (player is ExoPlayer) player.removeAnalyticsListener(audioDiagnosticsListener)
         session.release()

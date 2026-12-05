@@ -132,10 +132,11 @@ internal fun VinylControlBar(
     if (showTimePicker) {
         CuteTimePicker(
             currentTimerTime = musicState.sleepTimerRemainingDuration,
+            waitingForTrackEnd = musicState.sleepTimerWaitingForTrackEnd,
             onDismissRequest = { showTimePicker = false },
-            onSetTimer = { hours, minutes ->
+            onSetTimer = { hours, minutes, finishCurrentTrack ->
                 showTimePicker = false
-                onHandlePlayerActions(PlayerActions.SetSleepTimer(hours, minutes))
+                onHandlePlayerActions(PlayerActions.SetSleepTimer(hours, minutes, finishCurrentTrack))
             },
             onCancelTimer = { onHandlePlayerActions(PlayerActions.CancelSleepTimer) }
         )
@@ -147,7 +148,7 @@ internal fun VinylControlBar(
     val isRepeating =
         musicState.repeatMode == Player.REPEAT_MODE_ONE || musicState.repeatMode == Player.REPEAT_MODE_ALL
     val isRateChanged = musicState.speed != 1.0f || musicState.pitch != 1.0f
-    val timerRunning = musicState.sleepTimerRemainingDuration > 0
+    val timerRunning = musicState.sleepTimerRemainingDuration > 0 || musicState.sleepTimerWaitingForTrackEnd
 
     // Inside the expand overlay: lyrics open as a layer of the overlay.
     val openVinylLyrics = LocalOpenVinylLyrics.current
