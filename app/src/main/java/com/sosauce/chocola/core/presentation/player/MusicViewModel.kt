@@ -47,6 +47,7 @@ import com.sosauce.chocola.core.domain.online.OnlineLyricsProvider
 import com.sosauce.chocola.core.domain.online.OnlineMediaId
 import com.sosauce.chocola.core.domain.library.orderAlbumTrackNumber
 import com.sosauce.chocola.core.domain.model.CuteTrack
+import com.sosauce.chocola.core.domain.model.LyricTimingOffset
 import com.sosauce.chocola.core.domain.online.OnlineTracks
 import com.sosauce.chocola.core.domain.player.MusicState
 import com.sosauce.chocola.core.domain.player.PlaySource
@@ -64,10 +65,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.time.Duration
 
 class MusicViewModel(
@@ -124,7 +129,7 @@ class MusicViewModel(
                     clearLyrics()
                     artJob?.cancel()
                     artworkImageBitmap = null
-                    _musicState.update { it.copy(track = CuteTrack(), position = 0, duration = 0, isPlayerReady = false) }
+                    _musicState.update { it.copy(track = CuteTrack(), position = 0, duration = 0, isPlayerReady = false).withLyricTimingOffset(0) }
                     return
                 }
 
@@ -322,7 +327,7 @@ class MusicViewModel(
 
     private fun clearLyrics() {
         lyricsJob?.cancel()
-        _musicState.update { it.copy(lyrics = emptyList()) }
+        _musicState.update { it.withSourceLyrics(emptyList()) }
     }
 
     /** Asks the track's plugin for lyrics. Shows nothing until (and unless) they arrive. */
@@ -341,7 +346,7 @@ class MusicViewModel(
             val lyrics = lyricsParser.parseLyricsText(raw.raw, raw.translation)
             ensureActive()
             _musicState.update { state ->
-                if (state.track.mediaId != mediaId) state else state.copy(lyrics = lyrics)
+                if (state.track.mediaId != mediaId) state else state.withSourceLyrics(lyrics)
             }
         }
     }
@@ -353,7 +358,7 @@ class MusicViewModel(
             ensureActive()
             _musicState.update { state ->
                 if (requireCurrentTrack && state.track.path != trackPath) state
-                else state.copy(lyrics = lyrics)
+                else state.withSourceLyrics(lyrics)
             }
         }
     }
@@ -363,6 +368,7 @@ class MusicViewModel(
      * if that yields nothing, falls back to the old path-based lookup.
      */
     private fun loadPickedLyrics(uri: Uri) {
+        val target = musicState.value.track.lyricTimingKey() ?: return
         lyricsJob?.cancel()
         lyricsJob = viewModelScope.launch(Dispatchers.IO) {
             var lyrics = lyricsParser.parseLyricsUri(uri)
@@ -371,11 +377,28 @@ class MusicViewModel(
                 if (lyricsPath != null) lyrics = lyricsParser.parseLyrics(lyricsPath)
             }
             ensureActive()
-            _musicState.update { it.copy(lyrics = lyrics) }
+            _musicState.update { if (it.track.lyricTimingKey() == target) it.withSourceLyrics(lyrics) else it }
         }
     }
 
+    private fun CuteTrack.lyricTimingKey() =
+        LyricTimingOffset.trackKey(mediaId, uriText, isOnline)
+
     init {
+        viewModelScope.launch {
+            musicState.map { it.track }.distinctUntilChanged()
+                .map { it.lyricTimingKey() }.distinctUntilChanged()
+                .collectLatest { key ->
+                    if (key != null) {
+                        userPreferences.observeLyricTimingOffset(key).collect { offset ->
+                            _musicState.update {
+                                if (it.track.lyricTimingKey() == key) it.withLyricTimingOffset(offset)
+                                else it
+                            }
+                        }
+                    }
+                }
+        }
         viewModelScope.launch {
             favoritesDao.observeTrackIds().collect { ids ->
                 favoriteTrackIds = ids.toSet()
@@ -416,7 +439,16 @@ class MusicViewModel(
             it.copy(isFavorite = it.mediaId.toLongOrNull() in favoriteTrackIds)
         }
         val previous = musicState.value.track
-        _musicState.update { it.copy(track = newTrack) }
+        _musicState.update { state ->
+            val updated = state.copy(track = newTrack)
+            when {
+                state.track.mediaId != newTrack.mediaId ->
+                    updated.withSourceLyrics(emptyList()).withLyricTimingOffset(0)
+                state.track.lyricTimingKey() != newTrack.lyricTimingKey() ->
+                    updated.withLyricTimingOffset(0)
+                else -> updated
+            }
+        }
         if (previous.mediaId != newTrack.mediaId || previous.artUri != newTrack.artUri) {
             loadNewArt(newTrack.artUri?.toUri())
         }
@@ -700,6 +732,16 @@ class MusicViewModel(
             }
 
             is PlayerActions.LoadLyrics -> loadPickedLyrics(action.uri)
+            is PlayerActions.SetLyricTimingOffset -> {
+                val key = action.track.lyricTimingKey() ?: return
+                viewModelScope.launch {
+                    try {
+                        userPreferences.setLyricTimingOffset(key, action.offsetMs)
+                    } catch (_: IOException) {
+                        Toast.makeText(application, R.string.lyric_timing_save_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
 
             is PlayerActions.ToggleFavorite -> viewModelScope.launch {
                 if (favoritesDao.isTrackFavorite(action.mediaId)) favoritesDao.removeTrack(action.mediaId)

@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sosauce.chocola.core.data.datastore.LegacyPreferencesKeys.EQUALIZER_BANDS
 import com.sosauce.chocola.core.data.datastore.LegacyPreferencesKeys.EQUALIZER_PRESETS
+import com.sosauce.chocola.core.domain.model.LyricTimingOffset
 
 private const val PREFERENCES_NAME = "settings"
 
@@ -67,6 +68,8 @@ data object PreferencesKeys {
     val LYRICS_FONT_SIZE = intPreferencesKey("LYRICS_FONT_SIZE")
     val LYRICS_SHOW_TRANSLATION = booleanPreferencesKey("LYRICS_SHOW_TRANSLATION")
     val LYRICS_SHOW_PHONETIC = booleanPreferencesKey("LYRICS_SHOW_PHONETIC")
+    internal fun lyricTimingOffset(trackKey: String) =
+        intPreferencesKey("lyric_timing_offset_" + LyricTimingOffset.preferenceSuffix(trackKey))
 
     val SORT_ARTISTS_ASCENDING = booleanPreferencesKey("SORT_ARTISTS_ASCENDING")
     val SORT_ALBUMS_ASCENDING = booleanPreferencesKey("SORT_ALBUMS_ASCENDING")
