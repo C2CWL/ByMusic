@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -46,8 +48,6 @@ import io.github.suqi8.coui.kmp.basic.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -181,11 +182,13 @@ fun SharedTransitionScope.OnlineMusicScreen(
     }
     val layoutDirection = LocalLayoutDirection.current
         Scaffold(
-            containerColor = colors.surfaceContainerLow,
+            containerColor = colors.background,
             topBar = {
                 Column {
                     SmallTopAppBar(
                         title = chart?.title ?: discoverSheet?.title ?: stringResource(R.string.online_music),
+                        color = colors.background,
+                        showDivider = false,
                         navigationIcon = {
                             val openDrawer = onOpenDrawer
                             val atRoot = chart == null && discoverSheet == null
@@ -211,28 +214,9 @@ fun SharedTransitionScope.OnlineMusicScreen(
                         }
                     )
                     if (chart == null && discoverSheet == null && (chartPlugin != null || discoverPlugin != null)) {
-                        PrimaryTabRow(selectedTabIndex = selectedTab.ordinal) {
-                            Tab(
-                                selected = selectedTab == OnlineTab.SEARCH,
-                                onClick = { selectedTab = OnlineTab.SEARCH },
-                                text = { Text(stringResource(R.string.online_search)) }
-                            )
-                            Tab(
-                                selected = selectedTab == OnlineTab.DISCOVER,
-                                onClick = {
-                                    focus.clearFocus()
-                                    selectedTab = OnlineTab.DISCOVER
-                                },
-                                text = { Text(stringResource(R.string.online_discover)) }
-                            )
-                            Tab(
-                                selected = selectedTab == OnlineTab.CHARTS,
-                                onClick = {
-                                    focus.clearFocus()
-                                    selectedTab = OnlineTab.CHARTS
-                                },
-                                text = { Text(stringResource(R.string.online_charts)) }
-                            )
+                        OnlineTabSelector(selectedTab) { tab ->
+                            if (tab != OnlineTab.SEARCH) focus.clearFocus()
+                            selectedTab = tab
                         }
                     }
                 }
@@ -380,6 +364,13 @@ fun SharedTransitionScope.OnlineMusicScreen(
                                                 Text(stringResource(R.string.online_load_more))
                                             }
                                         }
+                                    }
+                                } else {
+                                    item(contentType = "notice") {
+                                        OnlineNotice(
+                                            title = stringResource(R.string.online_search_start_title),
+                                            body = stringResource(R.string.online_search_start_body),
+                                        )
                                     }
                                 }
                             }
@@ -653,15 +644,83 @@ private fun LazyListScope.chartItems(
 }
 
 @Composable
+private fun OnlineTabSelector(selectedTab: OnlineTab, onSelect: (OnlineTab) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(15.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp)
+            .background(colors.surfaceContainer, shape)
+            .padding(3.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        for (tab in OnlineTab.entries) {
+            val label = when (tab) {
+                OnlineTab.SEARCH -> R.string.online_search
+                OnlineTab.DISCOVER -> R.string.online_discover
+                OnlineTab.CHARTS -> R.string.online_charts
+            }
+            val active = selectedTab == tab
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .then(if (active) Modifier.background(colors.surfaceContainerHighest) else Modifier)
+                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(label),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (active) colors.onSurface else colors.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SourcePicker(
     plugins: List<SearchablePlugin>,
     selected: SearchablePlugin,
     @androidx.annotation.StringRes labelRes: Int,
-    onSelect: (String) -> Unit
+    onSelect: (String) -> Unit,
+    compact: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val label = stringResource(labelRes, selected.name)
-    if (plugins.size == 1) {
+    val canSelect = plugins.size > 1
+    if (compact) {
+        val colors = MaterialTheme.colorScheme
+        val shape = RoundedCornerShape(50)
+        Box {
+            Row(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(colors.surfaceContainer)
+                    .then(if (canSelect) Modifier.clickable(role = Role.Button, onClick = { expanded = true }) else Modifier)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    label,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (canSelect) Icon(painterResource(R.drawable.arrow_down), null, Modifier.size(16.dp))
+            }
+            SourceMenu(plugins, selected, expanded, onDismiss = { expanded = false }, onSelect = onSelect)
+        }
+    } else if (!canSelect) {
         Text(
             label,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
@@ -676,21 +735,32 @@ private fun SourcePicker(
                 Text(label, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(painterResource(R.drawable.arrow_down), null, Modifier.padding(start = 4.dp).size(16.dp))
             }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                plugins.forEach { plugin ->
-                    DropdownMenuItem(
-                        text = { Text(plugin.name) },
-                        trailingIcon = if (plugin.id == selected.id) {
-                            { Icon(painterResource(R.drawable.check_circle), null, tint = MaterialTheme.colorScheme.primary) }
-                        } else null,
-                        modifier = Modifier.semantics { this.selected = plugin.id == selected.id },
-                        onClick = {
-                            expanded = false
-                            onSelect(plugin.id)
-                        }
-                    )
-                }
-            }
+            SourceMenu(plugins, selected, expanded, onDismiss = { expanded = false }, onSelect = onSelect)
+        }
+    }
+}
+
+@Composable
+private fun SourceMenu(
+    plugins: List<SearchablePlugin>,
+    selected: SearchablePlugin,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        plugins.forEach { plugin ->
+            DropdownMenuItem(
+                text = { Text(plugin.name) },
+                trailingIcon = if (plugin.id == selected.id) {
+                    { Icon(painterResource(R.drawable.check_circle), null, tint = MaterialTheme.colorScheme.primary) }
+                } else null,
+                modifier = Modifier.semantics { this.selected = plugin.id == selected.id },
+                onClick = {
+                    onDismiss()
+                    onSelect(plugin.id)
+                },
+            )
         }
     }
 }
@@ -727,8 +797,12 @@ private fun SearchPanel(
 ) {
     val colors = MaterialTheme.colorScheme
     val searchLabel = stringResource(R.string.online_search_placeholder)
-    Surface(color = colors.surface, shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
+        color = colors.surfaceContainerLow,
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -770,9 +844,17 @@ private fun SearchPanel(
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f)) {
-                    SourcePicker(plugins, selected, R.string.online_search_source, onSelectPlugin)
+                    SourcePicker(plugins, selected, R.string.online_search_source, onSelectPlugin, compact = true)
                 }
-                Button(onClick = onSearch, enabled = canSearch) { Text(stringResource(R.string.online_search)) }
+                TextButton(
+                    onClick = onSearch,
+                    enabled = canSearch,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(painterResource(R.drawable.search), null, Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.online_search))
+                }
             }
         }
     }
@@ -780,11 +862,28 @@ private fun SearchPanel(
 
 @Composable
 private fun OnlineNotice(title: String, body: String, action: @Composable () -> Unit = {}) {
-    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            action()
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+        color = colors.surfaceContainerLow,
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Row(
+            Modifier.padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(
+                Modifier.size(36.dp).background(colors.surfaceContainerHigh, RoundedCornerShape(11.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.music_note), null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(body, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                action()
+            }
         }
     }
 }
@@ -805,12 +904,20 @@ private fun TrackRow(
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val rowShape = RoundedCornerShape(13.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(rowShape)
+            .then(if (active) Modifier.background(colors.primary.copy(alpha = .09f)) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onClick)
-                .padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                .clip(rowShape)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(start = 6.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (rank != null) {
