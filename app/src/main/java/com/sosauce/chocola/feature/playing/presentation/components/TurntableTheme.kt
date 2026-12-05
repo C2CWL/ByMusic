@@ -37,7 +37,8 @@ import com.materialkolor.DynamicMaterialExpressiveTheme
 import com.materialkolor.DynamicMaterialThemeState
 import com.materialkolor.rememberDynamicMaterialThemeState
 import com.sosauce.chocola.core.designsystem.theme.anyDarkColorScheme
-import com.sosauce.chocola.core.presentation.preferences.rememberUseTurntable
+import com.sosauce.chocola.core.designsystem.PlaybackPageStyle
+import com.sosauce.chocola.core.presentation.preferences.rememberPlaybackPageStyle
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
@@ -49,20 +50,17 @@ import kotlin.random.Random
  */
 val LocalTurntableThemeHoisted = compositionLocalOf { false }
 
-/**
- * The turntable switch as already read by the expand overlay. The overlay is
- * composed for the whole library session, so its value is loaded long before
- * the page opens; a page composed fresh inside the overlay would otherwise see
- * the preference default for its first frame.
- */
-val LocalTurntableEnabledOverride = compositionLocalOf<Boolean?> { null }
+/** The sheet reads the active style before the expand animation begins. */
+internal val LocalPlaybackPageOverride = compositionLocalOf<PlaybackPageStyle?> { null }
 
-/** Turntable switch, preferring the value the expand overlay already holds. */
 @Composable
-fun rememberTurntableEnabled(): Boolean {
-    val preference by rememberUseTurntable()
-    return LocalTurntableEnabledOverride.current ?: preference
+internal fun currentPlaybackPageStyle(): PlaybackPageStyle {
+    val override = LocalPlaybackPageOverride.current
+    return override ?: rememberPlaybackPageStyle().first
 }
+
+@Composable
+fun rememberTurntableEnabled(): Boolean = currentPlaybackPageStyle() == PlaybackPageStyle.VINYL
 
 /**
  * Artwork-seeded dark color state for the turntable page. Hoistable: the expand

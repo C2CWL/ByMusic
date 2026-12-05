@@ -101,13 +101,14 @@ import com.sosauce.chocola.core.presentation.navigation.Screen
 import com.sosauce.chocola.core.presentation.preferences.rememberArtLyrics
 import com.sosauce.chocola.core.presentation.preferences.rememberCarousel
 import com.sosauce.chocola.core.presentation.preferences.rememberIsLandscape
-import com.sosauce.chocola.core.presentation.preferences.rememberUseTurntable
+import com.sosauce.chocola.core.designsystem.PlaybackPageStyle
+import com.sosauce.chocola.core.presentation.preferences.rememberPlaybackPageStyle
 import com.sosauce.chocola.feature.lyrics.presentation.LyricsList
 import com.sosauce.chocola.feature.playing.presentation.NowPlaying
 import com.sosauce.chocola.feature.playing.presentation.VinylLayout
 import com.sosauce.chocola.feature.playing.presentation.components.LocalArtworkSlot
 import com.sosauce.chocola.feature.playing.presentation.components.LocalOpenVinylLyrics
-import com.sosauce.chocola.feature.playing.presentation.components.LocalTurntableEnabledOverride
+import com.sosauce.chocola.feature.playing.presentation.components.LocalPlaybackPageOverride
 import com.sosauce.chocola.feature.playing.presentation.components.LocalTurntableMotionPaused
 import com.sosauce.chocola.feature.playing.presentation.components.LocalTurntableShared
 import com.sosauce.chocola.feature.playing.presentation.components.PortraitVinylColors
@@ -139,7 +140,9 @@ internal fun PlayerSheet(
 ) {
     val entry = state.dockEntry(route)
     val dock = state.dock(entry)
-    val vinyl by rememberUseTurntable()
+    val (pageStyle) = rememberPlaybackPageStyle()
+    val vinyl = pageStyle == PlaybackPageStyle.VINYL
+    val immersive = pageStyle == PlaybackPageStyle.IMMERSIVE
     val carousel by rememberCarousel()
     val landscape = rememberIsLandscape()
     val portraitVinyl = vinyl && !landscape
@@ -209,7 +212,7 @@ internal fun PlayerSheet(
             savedRoute = null
         }
     }
-    LaunchedEffect(viewport?.width, viewport?.height, fullArt, vinyl, rtl) {
+    LaunchedEffect(viewport?.width, viewport?.height, fullArt, pageStyle, rtl) {
         state.cancelDrag()
     }
     LaunchedEffect(state.ownsBack) {
@@ -224,7 +227,7 @@ internal fun PlayerSheet(
         }
     }
     val darkBackdrop by remember(state) { derivedStateOf { state.progress >= .75f } }
-    val darkSheet = vinyl && darkBackdrop && hostedEntry != null
+    val darkSheet = (vinyl || immersive) && darkBackdrop && hostedEntry != null
     DisposableEffect(activityWindow, darkSheet) {
         val controller = activityWindow?.let { WindowCompat.getInsetsController(it, it.decorView) }
         val status = controller?.isAppearanceLightStatusBars
@@ -404,7 +407,7 @@ internal fun PlayerSheet(
                 ) {
                     CompositionLocalProvider(
                         LocalArtworkSlot provides artSlot,
-                        LocalTurntableEnabledOverride provides vinyl,
+                        LocalPlaybackPageOverride provides pageStyle,
                         LocalOpenVinylLyrics provides if (vinyl) state::openLyrics else null
                     ) {
                         NowPlaying(
@@ -529,6 +532,7 @@ internal fun PlayerSheet(
                 miniIconDp = if (glass) 22f else 20f,
                 vinyl = vinyl,
                 portraitVinyl = portraitVinyl,
+                immersive = immersive,
                 rotation = { turntable.rotation.value },
                 lyricsVisible = lyricsVisible,
                 interactive = fullInteractive,
@@ -749,6 +753,7 @@ private fun SheetArtwork(
     miniIconDp: Float,
     vinyl: Boolean,
     portraitVinyl: Boolean,
+    immersive: Boolean,
     rotation: () -> Float,
     lyricsVisible: Boolean,
     interactive: Boolean,
@@ -782,7 +787,7 @@ private fun SheetArtwork(
                 transformOrigin = TransformOrigin.Center
                 translationX += (cover.width - size.width) / 2f
                 translationY += (cover.height - size.height) / 2f
-                val end = if (vinyl) cover.width / 2f else 14.dp.toPx()
+                val end = if (vinyl || immersive) cover.width / 2f else 14.dp.toPx()
                 val radius = PlayerExpandMath.lerp(
                     MiniPlayerDefaults.ART_CORNER_DP.dp.toPx(),
                     end,
