@@ -29,7 +29,16 @@ jobs:
         with:
           cache-read-only: true
       - name: Install pinned Android native toolchain
-        run: sdkmanager 'platforms;android-37' 'platforms;android-36' 'ndk;29.0.14206865' 'cmake;3.22.1'
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager="$(command -v sdkmanager || true)"
+          if [[ ! -x "$sdkmanager" ]]; then
+            sdkmanager="$(find "$sdk_root/cmdline-tools" -path '*/bin/sdkmanager' -type f -executable | sort -V | tail -n 1)"
+          fi
+          test -x "$sdkmanager"
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          "$sdkmanager" --sdk_root="$sdk_root" 'platforms;android-37' 'platforms;android-36' 'ndk;29.0.14206865' 'cmake;3.22.1'
       - name: Prepare source-built FFmpeg decoder
         if: ${{ hashFiles('scripts/native-audio/build-ffmpeg.sh') != '' }}
         env:
