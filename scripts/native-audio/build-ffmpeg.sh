@@ -124,9 +124,9 @@ export ANDROID_HOME="$sdk"
     cd "$media"
     ./gradlew --no-daemon --console=plain \
         --init-script "$root/scripts/native-audio/media3-ffmpeg.init.gradle" \
-        :lib-decoder-ffmpeg:assembleRelease
+        :lib-decoder-ffmpeg:assembleRelease :lib-decoder-ffmpeg:copyByMusicFfmpegAar
 )
-mapfile -t aars < <(find "$media/libraries/decoder_ffmpeg/build/outputs/aar" -name '*-release.aar' -type f)
+mapfile -t aars < <(find "$media/bymusic-ffmpeg-staging" -name '*.aar' -type f)
 [[ "${#aars[@]}" == 1 ]] || die 'Expected one Media3 FFmpeg release AAR.'
 unzip -q "${aars[0]}" -d "$work/aar"
 unzip -Z1 "$work/aar/classes.jar" | grep -Fx 'androidx/media3/decoder/ffmpeg/FfmpegAudioRenderer.class' >/dev/null ||
