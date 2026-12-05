@@ -13,6 +13,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,7 +32,9 @@ import com.sosauce.chocola.core.presentation.preferences.rememberShowAlbumName
 import com.sosauce.chocola.core.presentation.preferences.rememberThumbStyle
 import com.sosauce.chocola.core.presentation.preferences.rememberTrackStyle
 import com.sosauce.chocola.core.presentation.preferences.rememberUseArtAsBackground
-import com.sosauce.chocola.core.presentation.preferences.rememberUseTurntable
+import com.sosauce.chocola.core.presentation.preferences.rememberPlaybackPageStyle
+import com.sosauce.chocola.feature.playing.presentation.components.PlaybackPagePicker
+import com.sosauce.chocola.feature.playing.presentation.components.label
 import com.sosauce.nekobites.components.settings.SelectableTile
 import com.sosauce.nekobites.components.settings.SettingsGroup
 import com.sosauce.nekobites.components.settings.SettingsPicker
@@ -47,7 +51,9 @@ fun ColumnScope.SettingsNowPlaying() {
     var thumbStyle by rememberThumbStyle()
     var trackStyle by rememberTrackStyle()
     var useArtBackground by rememberUseArtAsBackground()
-    var useTurntable by rememberUseTurntable()
+    val (pageStyle, setPageStyle) = rememberPlaybackPageStyle()
+    var showPagePicker by remember { mutableStateOf(false) }
+    if (showPagePicker) PlaybackPagePicker(pageStyle, setPageStyle) { showPagePicker = false }
     var dynamicDuration by rememberDynamicDuration()
     var shapeMorph by rememberNowPlayingShapeMorph()
 
@@ -68,6 +74,12 @@ fun ColumnScope.SettingsNowPlaying() {
     val tracks = listOf(TrackStyle.WAVY, TrackStyle.STRAIGHT)
 
     SettingsGroup {
+        SettingsClickable(
+            title = stringResource(R.string.playback_page_style),
+            description = stringResource(pageStyle.label),
+            icon = R.drawable.shapes,
+            onClick = { showPagePicker = true }
+        )
         SettingsPicker(title = stringResource(R.string.artwork_shape)) {
             items(shapes) { shape ->
                 SelectableTile(
@@ -117,12 +129,6 @@ fun ColumnScope.SettingsNowPlaying() {
             onCheckedChange = { useArtBackground = !useArtBackground }
         )
         SettingsSwitch(
-            checked = useTurntable,
-            onCheckedChange = { useTurntable = !useTurntable },
-            title = stringResource(R.string.use_turntable),
-            description = stringResource(R.string.use_turntable_desc)
-        )
-        SettingsSwitch(
             title = stringResource(R.string.shape_morph),
             description = stringResource(R.string.shape_morph_desc),
             checked = shapeMorph,
@@ -130,6 +136,7 @@ fun ColumnScope.SettingsNowPlaying() {
         )
         SettingsSwitch(
             title = stringResource(R.string.use_carousel),
+            description = stringResource(R.string.playback_page_swipe_desc),
             checked = useCarousel,
             onCheckedChange = { useCarousel = !useCarousel }
         )

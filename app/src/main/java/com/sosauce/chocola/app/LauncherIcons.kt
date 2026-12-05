@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
+import androidx.compose.runtime.mutableStateOf
 import com.sosauce.chocola.R
 
 internal data class LauncherIcon(val alias: String, val label: String, @DrawableRes val image: Int)
@@ -22,10 +23,24 @@ internal val launcherIcons = listOf(
     LauncherIcon("Icon06WaveLight", "06 · 浅色", R.drawable.bymusic_06_wave_light),
 )
 
+// The full-tile illustrations include a perimeter outside the intended tile face.
+internal const val LAUNCHER_ART_FACE_FRACTION = 0.86f
+internal const val LAUNCHER_ART_CORNER_FRACTION = 0.23f
+
 private const val DEFAULT_LAUNCHER_ALIAS = "Icon04GeometricLight"
 
 internal fun LauncherIcon.component(context: Context): ComponentName =
     ComponentName(context.packageName, "com.sosauce.chocola." + alias)
+
+// Shared by the picker and About surfaces so an in-process icon switch is visible immediately.
+private val selectedLauncherIcon = mutableStateOf<LauncherIcon?>(null)
+
+internal fun onLauncherIconChanged(icon: LauncherIcon) {
+    selectedLauncherIcon.value = icon
+}
+
+internal fun displayedLauncherIcon(context: Context): LauncherIcon =
+    selectedLauncherIcon.value ?: currentLauncherIcon(context)
 
 internal fun currentLauncherIcon(context: Context): LauncherIcon =
     launcherIcons.firstOrNull { icon ->

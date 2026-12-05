@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.sosauce.chocola.core.designsystem.NowPlayingButton
+import com.sosauce.chocola.core.designsystem.PlaybackPageStyle
 import com.sosauce.chocola.core.designsystem.components.ActionButtonsRow
 import com.sosauce.chocola.core.designsystem.components.CuteSlider
 import com.sosauce.chocola.core.domain.player.MusicState
@@ -43,7 +44,7 @@ import com.sosauce.chocola.feature.playing.presentation.components.Artwork
 import com.sosauce.chocola.feature.playing.presentation.components.LocalArtworkSlot
 import com.sosauce.chocola.feature.playing.presentation.components.PlayingTopRow
 import com.sosauce.chocola.feature.playing.presentation.components.QuickActionsRow
-import com.sosauce.chocola.feature.playing.presentation.components.rememberTurntableEnabled
+import com.sosauce.chocola.feature.playing.presentation.components.currentPlaybackPageStyle
 
 @Composable
 fun NowPlayingLandscape(
@@ -59,9 +60,10 @@ fun NowPlayingLandscape(
 
     var showDetailsDialog by remember { mutableStateOf(false) }
 
-    val useTurntable = rememberTurntableEnabled()
+    val style = currentPlaybackPageStyle()
+    val useTurntable = style == PlaybackPageStyle.VINYL
     Scaffold(
-        containerColor = if (useTurntable || LocalArtworkSlot.current != null) Color.Transparent else MaterialTheme.colorScheme.background
+        containerColor = if (style != PlaybackPageStyle.CLASSIC || LocalArtworkSlot.current != null) Color.Transparent else MaterialTheme.colorScheme.background
     ) { paddingValues ->
 
         if (showDetailsDialog) {
