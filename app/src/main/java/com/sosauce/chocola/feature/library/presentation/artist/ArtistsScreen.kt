@@ -59,7 +59,8 @@ import com.sosauce.chocola.core.presentation.util.barsContentTransform
 import com.sosauce.chocola.core.presentation.util.selfAlignHorizontally
 import com.sosauce.chocola.feature.library.presentation.artist.components.FavoriteArtistItem
 import com.sosauce.nekobites.components.AnimatedSelectedIcon
-import com.sosauce.nekobites.components.LoadingBox
+import com.sosauce.chocola.feature.library.presentation.main.drawer.LibraryDrawerLoadingBox
+import com.sosauce.chocola.feature.library.presentation.main.drawer.LocalLibraryDrawerPlacement
 import com.sosauce.nekobites.components.NoXFound
 import com.sosauce.sweetselect.rememberSweetSelectState
 
@@ -76,11 +77,13 @@ fun SharedTransitionScope.ArtistsScreen(
     val lazyState = rememberLazyListState()
     val multiSelectState = rememberSweetSelectState<Artist>()
 
+    val drawer = LocalLibraryDrawerPlacement.current
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             if (onOpenDrawer != null) {
                 SmallTopAppBar(
+                    modifier = drawer.pushed,
                     title = stringResource(R.string.artists),
                     titleColor = COUITheme.colorScheme.labelPrimary,
                     navigationIcon = {
@@ -96,6 +99,7 @@ fun SharedTransitionScope.ArtistsScreen(
         },
         bottomBar = {
             AnimatedContent(
+                modifier = drawer.pinnedFooter,
                 targetState = multiSelectState.isInSelectionMode,
                 transitionSpec = { barsContentTransform }
             ) { isInSelectionMode ->
@@ -131,7 +135,7 @@ fun SharedTransitionScope.ArtistsScreen(
         }
     ) { paddingValues ->
 
-        LoadingBox(
+        LibraryDrawerLoadingBox(
             isLoading = state.isLoading
         ) {
             LazyColumn(
