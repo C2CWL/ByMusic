@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="online_history_title">搜索历史</string>
+    <string name="online_history_clear">清空历史</string>
+    <string name="online_history_remove">移除搜索记录：%1$s</string>
+</resources>

@@ -75,6 +75,46 @@ class PluginOnlineServicesTest {
     }
 
     @Test
+    fun coverEnrichmentUsesPluginItemAndDoesNotOverwritePlaybackIdentity() = runBlocking {
+        install(
+            """
+            module.exports = {
+              platform: 'cover-meta',
+              supportedSearchType: ['music'],
+              async search() {
+                return { isEnd: true, data: [{
+                  id: 'song', title: 'Original', token: 'required',
+                  url: 'https://cdn.example.com/song.mp3'
+                }] };
+              },
+              async getMusicInfo(item) {
+                if (item.token !== 'required') throw new Error('missing custom field');
+                return {
+                  id: 'different', platform: 'other', url: 'https://elsewhere.example/a.mp3',
+                  artwork: '//img.example.com/a.jpg?sig=a%2Fb',
+                  headers: { Authorization: 'do-not-forward' }
+                };
+              }
+            };
+            """.trimIndent()
+        )
+        val track = service.searchMusic("cover-meta", "song", 1).tracks.single()
+        val id = OnlineMediaId("cover-meta", "song")
+        assertNull(track.artUri)
+        assertEquals("https://img.example.com/a.jpg?sig=a%2Fb", service.coverInfo(id))
+        assertEquals("https://cdn.example.com/song.mp3", service.mediaSource(id, "low")?.url)
+        assertNull(service.mediaSource(id, "low")?.headers?.get("Authorization"))
+    }
+
+    @Test
+    fun pluginWithoutCoverEnrichmentKeepsSearchArtwork() = runBlocking {
+        install(fictionalPlugin)
+        val track = service.searchMusic("虚构音源", "周", 1).tracks.first()
+        assertEquals("https://img.example.com/1.jpg", track.artUri)
+        assertNull(service.coverInfo(OnlineMediaId("虚构音源", "1")))
+    }
+
+    @Test
     fun chartDetailReceivesTheOriginalItemAndRemembersSongsForPlayback() = runBlocking {
         install(
             """

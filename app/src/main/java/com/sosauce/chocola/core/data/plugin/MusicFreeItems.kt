@@ -3,6 +3,7 @@ package com.sosauce.chocola.core.data.plugin
 import com.sosauce.chocola.core.domain.model.CuteTrack
 import com.sosauce.chocola.core.domain.online.OnlineMediaId
 import com.sosauce.chocola.core.domain.online.OnlineTracks
+import com.sosauce.chocola.core.domain.online.OnlineUrlPolicy
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -23,6 +24,13 @@ object MusicFreeItems {
         is JsonPrimitive -> v.contentOrNull?.takeIf { it.isNotBlank() }
         else -> null
     }
+
+    /** MusicFree uses artwork for tracks; older lists also use coverImg/cover. */
+    fun JsonObject.artworkUrl(): String? = sequenceOf("artwork", "coverImg", "cover")
+        .mapNotNull { key ->
+            (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+        }
+        .firstNotNullOfOrNull(OnlineUrlPolicy::normalizeArtwork)
 
     /** `duration` is seconds in the protocol; some plugins send strings. */
     fun JsonObject.durationMillis(): Long {
@@ -66,7 +74,7 @@ object MusicFreeItems {
             title = title,
             artist = item.string("artist").orEmpty(),
             album = item.string("album").orEmpty(),
-            artworkUrl = item.string("artwork"),
+            artworkUrl = item.artworkUrl(),
             durationMillis = item.durationMillis()
         )
     }
