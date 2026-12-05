@@ -74,7 +74,6 @@ import com.sosauce.chocola.core.designsystem.toHiddenNowPlayingButtons
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.runBlocking
 
 @Composable
@@ -309,15 +308,13 @@ fun rememberHideSingleAlbums() =
     rememberPreference(key = HIDE_SINGLE_ALBUM, defaultValue = false)
 
 @Composable
-fun rememberInitialScreenBlocking(): Screen {
+fun rememberStartupDestinationBlocking(): String {
     val context = LocalContext.current
-
-    val screen = runBlocking {
-        context.dataStore.data.mapLatest {
-            it[INITIAL_SCREEN] ?: Screen.Main.toString()
-        }.first()
+    return remember(context) {
+        runBlocking {
+            context.dataStore.data.first()[INITIAL_SCREEN] ?: Screen.Main.toString()
+        }
     }
-    return Screen.toScreen(screen)
 }
 //
 //suspend fun getPauseOnMute(context: Context) =
