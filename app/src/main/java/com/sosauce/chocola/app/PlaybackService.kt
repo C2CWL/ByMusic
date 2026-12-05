@@ -73,11 +73,6 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
 class PlaybackService : MediaLibraryService(), KoinComponent {
-    companion object {
-        // The service and the library UI run in the same process.
-        private val _launchPlayback = MutableStateFlow<LaunchPlayback>(LaunchPlayback.Pending)
-        internal val launchPlayback = _launchPlayback.asStateFlow()
-    }
 
 
     private var mediaLibrarySession: MediaLibrarySession? = null
@@ -571,6 +566,10 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
 
     companion object {
+        // The service and the library UI run in the same process.
+        private val _launchPlayback = MutableStateFlow<LaunchPlayback>(LaunchPlayback.Pending)
+        internal val launchPlayback = _launchPlayback.asStateFlow()
+
         private const val ROOT_ID = "CHOCOLA_ROOT_ID"
         private const val CHECKPOINT_INTERVAL_MS = 5_000L
 
