@@ -56,10 +56,11 @@ fun QuickActionsRow(
     if (showTimePicker) {
         CuteTimePicker(
             currentTimerTime = musicState.sleepTimerRemainingDuration,
+            waitingForTrackEnd = musicState.sleepTimerWaitingForTrackEnd,
             onDismissRequest = { showTimePicker = false },
-            onSetTimer = { hours, minutes ->
+            onSetTimer = { hours, minutes, finishCurrentTrack ->
                 showTimePicker = false
-                onHandlePlayerActions(PlayerActions.SetSleepTimer(hours, minutes))
+                onHandlePlayerActions(PlayerActions.SetSleepTimer(hours, minutes, finishCurrentTrack))
             },
             onCancelTimer = { onHandlePlayerActions(PlayerActions.CancelSleepTimer) }
         )
@@ -161,8 +162,9 @@ fun QuickActionsRow(
         }
 
         Spacer(Modifier.weight(1f))
+        val activeTimer = musicState.sleepTimerRemainingDuration > 0 || musicState.sleepTimerWaitingForTrackEnd
         val timerColor by animateColorAsState(
-            if (musicState.sleepTimerRemainingDuration > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer
+            if (activeTimer) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer
         )
 
         AnimatedVisibility(
@@ -179,7 +181,7 @@ fun QuickActionsRow(
                 shapes = ButtonDefaults.shapes()
             ) {
                 val icon =
-                    if (musicState.sleepTimerRemainingDuration > 0) R.drawable.sleep_timer_active_filled else R.drawable.sleep_timer_filled
+                    if (activeTimer) R.drawable.sleep_timer_active_filled else R.drawable.sleep_timer_filled
                 Icon(
                     painter = painterResource(icon),
                     contentDescription = null

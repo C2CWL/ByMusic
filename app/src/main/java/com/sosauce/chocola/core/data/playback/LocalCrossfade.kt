@@ -26,6 +26,7 @@ internal class LocalCrossfade(
     private val newStandby: () -> ExoPlayer,
     private val releaseStandby: (ExoPlayer) -> Unit,
     private val promote: (outgoing: ExoPlayer, incoming: ExoPlayer) -> Unit,
+    private val mayOverlap: () -> Boolean = { true },
 ) : Player.Listener {
     private data class Pairing(val source: MediaItem, val target: MediaItem, val targetIndex: Int)
     private data class Fade(
@@ -132,6 +133,10 @@ internal class LocalCrossfade(
     }
 
     private fun tick() {
+        if (!mayOverlap()) {
+            cancel()
+            return
+        }
         if (retiring || !primary.isPlaying) return
         val pairing = pairing()
         val duration = primary.duration

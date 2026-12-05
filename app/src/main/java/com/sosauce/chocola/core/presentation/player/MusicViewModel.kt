@@ -43,6 +43,9 @@ import com.sosauce.chocola.core.data.lyrics.LyricsParser
 import com.sosauce.chocola.core.data.mapper.toMediaItem
 import com.sosauce.chocola.core.data.mapper.toSnapshot
 import com.sosauce.chocola.core.data.playback.toTrack
+import com.sosauce.chocola.core.data.playback.SleepAtTrackEnd
+import com.sosauce.chocola.core.domain.player.SleepTimerExpiryAction
+import com.sosauce.chocola.core.domain.player.sleepTimerExpiryAction
 import com.sosauce.chocola.core.data.plugin.PluginMusicService
 import com.sosauce.chocola.core.domain.online.OnlineLyricsProvider
 import com.sosauce.chocola.core.domain.online.OnlineMediaId
@@ -118,7 +121,7 @@ class MusicViewModel(
     var artworkImageBitmap by mutableStateOf<ImageBitmap?>(null)
         private set
 
-    var sleepCountdownTimer: CountDownTimer? = null
+    private var sleepCountdownTimer: CountDownTimer? = null
     private val playerListener =
         @UnstableApi
         object : Player.Listener {
@@ -400,6 +403,11 @@ class MusicViewModel(
 
     init {
         viewModelScope.launch {
+            SleepAtTrackEnd.pending.collect { waiting ->
+                _musicState.update { it.copy(sleepTimerWaitingForTrackEnd = waiting) }
+            }
+        }
+        viewModelScope.launch {
             musicState.map { it.track }.distinctUntilChanged()
                 .map { it.lyricTimingKey() }.distinctUntilChanged()
                 .collectLatest { key ->
@@ -545,6 +553,8 @@ class MusicViewModel(
 
 
     override fun onCleared() {
+        sleepCountdownTimer?.cancel()
+        sleepCountdownTimer = null
         stopPositionUpdates()
         _isControllerConnected.value = false
         mediaController?.removeListener(playerListener)
@@ -618,6 +628,7 @@ class MusicViewModel(
                 mediaController!!.playbackParameters.withPitch(action.pitch)
 
             is PlayerActions.CancelSleepTimer -> {
+                SleepAtTrackEnd.cancel()
                 sleepCountdownTimer?.cancel()
                 sleepCountdownTimer = null
                 _musicState.update {
@@ -686,7 +697,8 @@ class MusicViewModel(
                 val totalTimeMillis =
                     Duration.ofHours(action.hours).plusMinutes(action.minutes).toMillis()
 
-                // Cancel any active timer before setting a new one
+                // Cancel any active or waiting timer before setting a new one.
+                SleepAtTrackEnd.cancel()
                 sleepCountdownTimer?.cancel()
                 sleepCountdownTimer = null
 
@@ -700,7 +712,15 @@ class MusicViewModel(
                     }
 
                     override fun onFinish() {
-                        mediaController!!.pauseWithFadeOut()
+                        val controller = mediaController
+                        when (sleepTimerExpiryAction(
+                            finishCurrentTrack = action.finishCurrentTrack,
+                            playbackRequested = controller?.playWhenReady == true,
+                            boundaryArmed = action.finishCurrentTrack && SleepAtTrackEnd.arm(),
+                        )) {
+                            SleepTimerExpiryAction.Fade -> controller?.pauseWithFadeOut()
+                            SleepTimerExpiryAction.WaitForTrackEnd, SleepTimerExpiryAction.NoOp -> Unit
+                        }
                         cancel()
                         sleepCountdownTimer = null
                         _musicState.update {

@@ -35,7 +35,8 @@ sealed interface PlayerActions {
 
     data class SetSleepTimer(
         val hours: Long,
-        val minutes: Long
+        val minutes: Long,
+        val finishCurrentTrack: Boolean = false,
     ) : PlayerActions
 
     data class ReArrangeQueue(

@@ -22,6 +22,7 @@ data class MusicState(
     val pitch: Float = 1.0f,
     val isPlayerReady: Boolean = false,
     val sleepTimerRemainingDuration: Long = 0,
+    val sleepTimerWaitingForTrackEnd: Boolean = false,
     val mediaIndex: Int = 0,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val shuffle: Boolean = false,
