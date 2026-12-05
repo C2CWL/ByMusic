@@ -46,6 +46,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -67,7 +68,9 @@ import com.sosauce.chocola.core.designsystem.theme.SystemUiController
 import com.sosauce.chocola.feature.splash.BrandSplashGate
 import com.sosauce.chocola.feature.splash.BrandSplashLayout
 import com.sosauce.chocola.feature.splash.BrandSplashMotion
+import com.sosauce.chocola.feature.splash.BrandSplashStyle
 import com.sosauce.chocola.feature.splash.SplashIconBounds
+import com.sosauce.chocola.feature.splash.DiscGeometry
 import kotlin.math.roundToInt
 
 private val cormorantGaramond = FontFamily(
@@ -87,15 +90,19 @@ fun BrandSplashScreen(
     grow: () -> Float = { 1f },
     chrome: () -> Float = { 1f },
     ringActive: Boolean = true,
+    style: BrandSplashStyle = BrandSplashStyle.Classic,
     systemIcon: SplashIconBounds? = null,
     @DrawableRes launcherIconRes: Int,
 ) {
     val launcherIcon = painterResource(launcherIconRes)
+    val classic = style == BrandSplashStyle.Classic
+    val accent = colorResource(style.accentResource())
+    val darkAccent = colorResource(style.darkResource())
     val appName = stringResource(R.string.app_name)
     val activity = LocalActivity.current
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val animatorScale = rememberAnimatorDurationScale()
-    val animateRing = ringActive && BrandSplashGate.shouldAnimateRing(animatorScale) &&
+    val animateRing = classic && ringActive && BrandSplashGate.shouldAnimateRing(animatorScale) &&
         lifecycleState.isAtLeast(Lifecycle.State.STARTED)
     var originInWindow by remember { mutableStateOf(Offset.Zero) }
 
@@ -115,7 +122,7 @@ fun BrandSplashScreen(
             .onGloballyPositioned { originInWindow = it.positionInWindow() }
             .semantics { contentDescription = appName }
     ) {
-        Image(
+        if (classic) Image(
             painter = painterResource(R.drawable.splash_vinyl_bg),
             contentDescription = null,
             modifier = Modifier
@@ -128,7 +135,6 @@ fun BrandSplashScreen(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val t = grow()
             val discAlpha = BrandSplashMotion.discAlpha(t)
-            if (discAlpha <= 0f) return@Canvas
             val origin = originInWindow
             val start = systemIcon
                 ?.let {
@@ -137,14 +143,23 @@ fun BrandSplashScreen(
                     )
                 }
                 ?: BrandSplashMotion.defaultStart(size.width, size.height, density)
-            val end = BrandSplashMotion.recordGeometry(size.width, size.height)
-            val disc = BrandSplashMotion.discAt(t, start, end)
+            val disc = if (classic) {
+                BrandSplashMotion.discAt(t, start, BrandSplashMotion.recordGeometry(size.width, size.height))
+            } else {
+                val radius = minOf(size.width, size.height) * 0.235f
+                val end = DiscGeometry(size.width * 0.5f, size.height * 0.42f, radius)
+                BrandSplashMotion.discAt(t, start, end)
+            }
             val iconAlpha = BrandSplashMotion.launcherIconAlpha(t)
-            drawBrandDisc(
-                center = Offset(disc.centerX, disc.centerY),
-                radius = disc.radius,
-                alpha = discAlpha * (1f - iconAlpha)
-            )
+            if (classic) {
+                drawBrandDisc(
+                    center = Offset(disc.centerX, disc.centerY),
+                    radius = disc.radius,
+                    alpha = discAlpha * (1f - iconAlpha)
+                )
+            } else {
+                drawSplashArtwork(style, disc, t, accent, darkAccent)
+            }
             if (iconAlpha > 0f) {
                 val side = disc.radius * 2f
                 val corner = CornerRadius(side * LAUNCHER_ART_CORNER_FRACTION)
@@ -177,7 +192,7 @@ fun BrandSplashScreen(
             val ringStrokePx = (BrandSplashLayout.RING_STROKE_PX_AT_1080 * scale)
                 .coerceAtLeast(BrandSplashLayout.RING_STROKE_MIN_PX)
 
-            var baselineY = heightPx * BrandSplashLayout.WORDMARK_BASELINE_FRACTION
+            var baselineY = heightPx * if (classic) BrandSplashLayout.WORDMARK_BASELINE_FRACTION else 0.68f
             var ringCenterY = heightPx * BrandSplashLayout.RING_CENTER_FRACTION
             val ringBottom = ringCenterY + with(density) { ringRadius.toPx() }
             if (ringBottom > heightPx) {
@@ -189,8 +204,8 @@ fun BrandSplashScreen(
             ringCenterY = ringCenterY.coerceAtLeast(baselineY + fontPx)
 
             Text(
-                text = "ByMusic",
-                color = BrandSplashLayout.wordmarkColor,
+                text = appName,
+                color = if (classic) BrandSplashLayout.wordmarkColor else accent,
                 fontSize = fontSp,
                 fontFamily = cormorantGaramond,
                 fontWeight = FontWeight.Normal,
@@ -203,7 +218,7 @@ fun BrandSplashScreen(
                         IntOffset(0, (baselineY - fontPx * 0.82f).roundToInt())
                     }
             )
-            BrandSplashRing(
+            if (classic) BrandSplashRing(
                 animate = animateRing,
                 radius = ringRadius,
                 strokePx = ringStrokePx,
