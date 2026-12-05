@@ -345,3 +345,10 @@ fun rememberLightweightGlass() = rememberPreference(
     key = com.sosauce.chocola.core.data.datastore.PreferencesKeys.LIGHTWEIGHT_GLASS,
     defaultValue = true
 )
+
+
+@Composable
+internal fun rememberAudioOutputMode() = rememberPreference(
+    key = com.sosauce.chocola.core.data.datastore.PreferencesKeys.AUDIO_OUTPUT_MODE,
+    defaultValue = com.sosauce.chocola.core.data.audio.AudioOutputMode.SYSTEM.storedValue,
+)
