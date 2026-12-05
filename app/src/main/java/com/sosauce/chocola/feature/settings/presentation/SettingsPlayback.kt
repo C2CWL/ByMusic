@@ -40,7 +40,10 @@ import com.sosauce.chocola.core.data.audio.OptionalFfmpegDecoder
 import com.sosauce.chocola.core.designsystem.components.WavySlider
 import com.sosauce.chocola.core.presentation.preferences.rememberEnableEqualizer
 import com.sosauce.chocola.core.presentation.preferences.rememberFfmpegDecoderFallback
+import com.sosauce.chocola.core.domain.player.ReplayGainMode
 import com.sosauce.chocola.core.presentation.preferences.rememberKeepAlive
+import com.sosauce.chocola.core.presentation.preferences.rememberReplayGainMode
+import com.sosauce.chocola.core.presentation.preferences.rememberLocalCrossfade
 import com.sosauce.chocola.core.presentation.preferences.rememberPauseOnMute
 import com.sosauce.chocola.core.presentation.preferences.rememberSeekButtonsDuration
 import com.sosauce.nekobites.animations.bouncySpec
@@ -59,6 +62,7 @@ fun ColumnScope.SettingsPlayback(
 ) {
     var pauseOnMute by rememberPauseOnMute()
     var keepAlive by rememberKeepAlive()
+    var localCrossfade by rememberLocalCrossfade()
     var seekButtonsDuration by rememberSeekButtonsDuration()
     var enableEqualizer by rememberEnableEqualizer()
     val hasFfmpeg = remember { OptionalFfmpegDecoder.available }
@@ -95,7 +99,16 @@ fun ColumnScope.SettingsPlayback(
                 onCheckedChange = { fallback = it }
             )
         }
+        SettingsRowDivider()
+        SettingsSwitch(
+            title = stringResource(R.string.local_crossfade),
+            description = stringResource(R.string.local_crossfade_description),
+            checked = localCrossfade,
+            onCheckedChange = { localCrossfade = !localCrossfade },
+        )
     }
+
+    ReplayGainSettings()
 
     SettingsSection(title = stringResource(R.string.equalizer)) {
         SettingsSwitch(
@@ -148,6 +161,33 @@ fun ColumnScope.SettingsPlayback(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReplayGainSettings() {
+    var mode by rememberReplayGainMode()
+    SettingsSection(title = stringResource(R.string.replay_gain_title)) {
+        Text(
+            text = stringResource(R.string.replay_gain_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+        SettingsPicker {
+            items(ReplayGainMode.entries) { option ->
+                val label = when (option) {
+                    ReplayGainMode.OFF -> R.string.replay_gain_off
+                    ReplayGainMode.TRACK -> R.string.replay_gain_track
+                    ReplayGainMode.ALBUM -> R.string.replay_gain_album
+                }
+                SelectableTile(
+                    selected = ReplayGainMode.stored(mode) == option,
+                    onClick = { mode = option.name },
+                    label = stringResource(label)
+                ) {}
             }
         }
     }

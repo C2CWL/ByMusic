@@ -35,7 +35,8 @@ sealed interface PlayerActions {
 
     data class SetSleepTimer(
         val hours: Long,
-        val minutes: Long
+        val minutes: Long,
+        val finishCurrentTrack: Boolean = false,
     ) : PlayerActions
 
     data class ReArrangeQueue(
@@ -54,6 +55,8 @@ sealed interface PlayerActions {
     data class PlayNext(
         val cuteTrack: CuteTrack
     ) : PlayerActions
+
+    data class SetLyricTimingOffset(val track: CuteTrack, val offsetMs: Int) : PlayerActions
 
     data class LoadLyrics(
         val uri: Uri

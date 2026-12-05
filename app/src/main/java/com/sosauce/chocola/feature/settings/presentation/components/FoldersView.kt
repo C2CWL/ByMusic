@@ -2,7 +2,11 @@ package com.sosauce.chocola.feature.settings.presentation.components
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.ui.Alignment
@@ -27,10 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastMap
 import com.sosauce.chocola.R
 import com.sosauce.chocola.core.domain.model.Folder
-import com.sosauce.nekobites.components.settings.SettingsGroupLabel
-import com.sosauce.nekobites.components.settings.SettingsIconBadge
-import com.sosauce.nekobites.components.settings.SettingsItem
-import com.sosauce.nekobites.components.settings.settingsItemShape
 import java.io.File
 
 private val FolderItemModifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp)
@@ -77,10 +78,7 @@ private fun LazyListScope.folderSection(
     if (folders.isEmpty()) return
 
     item(key = "${key}_label", contentType = "settingsLabel") {
-        SettingsGroupLabel(
-            text = stringResource(title),
-            modifier = Modifier
-        ) {
+        LibrarySectionLabel(text = stringResource(title)) {
             FilledTonalIconButton(
                 onClick = { onMove(folders.fastMap { it.path }) },
                 shapes = IconButtonDefaults.shapes()
@@ -97,21 +95,27 @@ private fun LazyListScope.folderSection(
         key = { _, folder -> "${key}_${folder.path}" },
         contentType = { _, _ -> "folder" }
     ) { index, folder ->
-        SettingsItem(
-            baseShape = settingsItemShape(
-                isFirst = index == 0,
-                isLast = index == folders.lastIndex
-            ),
-            modifier = FolderItemModifier
+        Surface(
+            modifier = FolderItemModifier.fillMaxWidth(),
+            shape = libraryItemShape(isFirst = index == 0, isLast = index == folders.lastIndex),
+            color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)
             ) {
-                SettingsIconBadge(
-                    icon = R.drawable.folder_rounded,
-                    shape = MaterialShapes.Square.toShape()
-                )
+                Box(
+                    modifier = Modifier.size(42.dp)
+                        .background(MaterialTheme.colorScheme.secondaryContainer, MaterialShapes.Square.toShape()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.folder_rounded),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     Text(

@@ -12,7 +12,7 @@ import coil3.request.crossfade
 import com.sosauce.chocola.app.di.appModule
 import com.sosauce.chocola.app.di.bakeryModule
 import com.sosauce.chocola.core.data.diagnostics.DiagBootstrap
-import com.sosauce.chocola.core.data.plugin.PluginNetwork
+import com.sosauce.chocola.core.data.network.AppNetworkAccess
 import okhttp3.OkHttpClient
 import org.koin.android.ext.koin.androidContext
 import org.koin.androix.startup.KoinStartup
@@ -20,6 +20,8 @@ import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.koinConfiguration
 
 class App : Application(), KoinStartup, SingletonImageLoader.Factory {
+
+    internal val networkAccess by lazy { AppNetworkAccess(this) }
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
@@ -44,7 +46,7 @@ class App : Application(), KoinStartup, SingletonImageLoader.Factory {
         // Local file:// and content:// still use Coil's default fetchers.
         val client = runCatching {
             org.koin.core.context.GlobalContext.get().get<OkHttpClient>()
-        }.getOrElse { PluginNetwork.client() }
+        }.getOrElse { networkAccess.createClient() }
         return ImageLoader.Builder(context)
             .crossfade(true)
             .components {

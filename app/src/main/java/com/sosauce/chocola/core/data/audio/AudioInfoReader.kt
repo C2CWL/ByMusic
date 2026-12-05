@@ -11,7 +11,11 @@ import com.sosauce.chocola.core.domain.model.CuteTrack
 /** Reads local audio stream facts with the dependencies already present in the app. */
 object AudioInfoReader {
 
+    private val localSchemes = setOf("content", "file", "android.resource")
+
     fun read(context: Context, track: CuteTrack): AudioInfo {
+        // MediaExtractor can fetch remote URLs itself; this is a local metadata reader.
+        if (track.isOnline || track.uri.scheme !in localSchemes) return AudioInfo()
         val format = fileExtension(context, track)
         var estimatedBitRate = 0
 
@@ -45,7 +49,7 @@ object AudioInfoReader {
 
     /** Cheap metadata-only path for the player badge. Never opens plugin URLs. */
     fun readPlaybackFormat(context: Context, track: CuteTrack): AudioInfo {
-        if (track.isOnline || track.uri.scheme !in setOf("content", "file", "android.resource")) return AudioInfo()
+        if (track.isOnline || track.uri.scheme !in localSchemes) return AudioInfo()
         val format = fileExtension(context, track)
         return readFromMediaExtractor(context, track, format, 0) ?: AudioInfo(format = format)
     }

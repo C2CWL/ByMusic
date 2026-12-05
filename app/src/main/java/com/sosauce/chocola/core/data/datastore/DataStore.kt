@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sosauce.chocola.core.data.datastore.LegacyPreferencesKeys.EQUALIZER_BANDS
 import com.sosauce.chocola.core.data.datastore.LegacyPreferencesKeys.EQUALIZER_PRESETS
+import com.sosauce.chocola.core.domain.model.LyricTimingOffset
 
 private const val PREFERENCES_NAME = "settings"
 
@@ -27,8 +28,10 @@ data object LegacyPreferencesKeys {
 
 data object PreferencesKeys {
     val THEME = stringPreferencesKey("theme")
+    val BLOCK_APP_NETWORK = booleanPreferencesKey("block_app_network")
     val LIBRARY_BACKGROUND = stringPreferencesKey("library_background")
     val LIGHTWEIGHT_GLASS = booleanPreferencesKey("lightweight_glass")
+    val SPLASH_STYLE = stringPreferencesKey("splash_style")
     val OLED_BLACK = booleanPreferencesKey("oled_black")
     val USE_SYSTEM_FONT = booleanPreferencesKey("use_sys_font")
     val WHITELISTED_FOLDERS = stringSetPreferencesKey("WHITELISTED_FOLDERS")
@@ -67,6 +70,8 @@ data object PreferencesKeys {
     val LYRICS_FONT_SIZE = intPreferencesKey("LYRICS_FONT_SIZE")
     val LYRICS_SHOW_TRANSLATION = booleanPreferencesKey("LYRICS_SHOW_TRANSLATION")
     val LYRICS_SHOW_PHONETIC = booleanPreferencesKey("LYRICS_SHOW_PHONETIC")
+    internal fun lyricTimingOffset(trackKey: String) =
+        intPreferencesKey("lyric_timing_offset_" + LyricTimingOffset.preferenceSuffix(trackKey))
 
     val SORT_ARTISTS_ASCENDING = booleanPreferencesKey("SORT_ARTISTS_ASCENDING")
     val SORT_ALBUMS_ASCENDING = booleanPreferencesKey("SORT_ALBUMS_ASCENDING")
@@ -87,6 +92,8 @@ data object PreferencesKeys {
     val NOW_PLAYING_SHAPE_MORPH = booleanPreferencesKey("NOW_PLAYING_SHAPE_MORPH")
     val KEEP_ALIVE = booleanPreferencesKey("KEEP_ALIVE")
     val FFMPEG_DECODER_FALLBACK = booleanPreferencesKey("FFMPEG_DECODER_FALLBACK")
+    val REPLAY_GAIN_MODE = stringPreferencesKey("replay_gain_mode")
+    val LOCAL_CROSSFADE = booleanPreferencesKey("LOCAL_CROSSFADE")
     val AOD_ENABLE_GESTURES = booleanPreferencesKey("AOD_ENABLE_GESTURES")
     val AOD_SHOW_CONTROLS = booleanPreferencesKey("AOD_SHOW_CONTROLS")
     val AUTO_ADD_SUBFOLDERS = booleanPreferencesKey("AUTO_ADD_SUBFOLDERS")

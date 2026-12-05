@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="splash_animation_style">开屏动画</string>
+    <string name="splash_style_classic">经典</string>
+    <string name="splash_style_royal">尊贵</string>
+    <string name="splash_style_refined">有品位</string>
+    <string name="splash_style_obsidian">黑曜石</string>
+</resources>
