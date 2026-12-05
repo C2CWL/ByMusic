@@ -1,30 +1,15 @@
 # ByMusic
 
-本地安卓音乐播放器。基于 [Chocola](https://github.com/sosauce/Chocola)（sosauce）源码的独立下游发行版，**不是**官方 Chocola，也不是 GitHub fork。
+独立维护的开源 Android 音乐播放器。支持本地曲库、歌词、播放队列、自定义播放器样式，也可按需启用在线音乐插件。
 
-- 应用名：`ByMusic`
-- 包名：`c2cw.bymusic`
-- 当前版本：`0.1`
-- 技术栈：Kotlin、Jetpack Compose、Media3（沿用上游）
-- 启动图标：外观设置中可切换 12 款自定义图标，默认 `04_Geometric_Light`；桌面刷新可能有延迟
-- 下载：以本仓库 [Releases](https://github.com/C2CWL/ByMusic/releases) 为准
+- [下载 ByMusic](https://github.com/C2CWL/ByMusic/releases) · [提交问题](https://github.com/C2CWL/ByMusic/issues)
+- Android 9 及以上。应用 ID：`c2cw.bymusic`。
+- 覆盖升级请使用同一签名渠道的新版 APK，不必先卸载旧版。
 
-## 说明
+## 构建与贡献
 
-- 保留上游版权声明与 GPL-3.0 许可。
-- 本版本主要为改名、独立包名与自定义图标；**未改播放内核与动画**，流畅度尚未实机验证。
-- 不声称相对上游有性能提升。
+使用 JDK 17 或 21、Android SDK 和仓库里的 Gradle Wrapper。见[构建与贡献指南](GET_STARTED.md)。对外版本以本仓库 Releases 为准。
 
-## 构建
+## 许可证与致谢
 
-```bash
-./gradlew assembleDebug
-./gradlew assembleRelease
-```
-
-正式签名包由韩国侧 `release.sh bymusic` 基于 CI 的未签名 Release 产物签发。
-
-## 许可与致谢
-
-本项目基于 Chocola，遵循 [GNU GPL v3](LICENSE)。原作者与贡献者的版权归其所有。
-上游仓库：https://github.com/sosauce/Chocola
+ByMusic 源自 [Chocola](https://github.com/sosauce/Chocola)，现由 ByMusic 项目独立维护，不是 Chocola 的官方版本。保留原作者与贡献者的版权声明。应用源码遵循 [GNU GPL v3](LICENSE)，第三方资源依各自许可分发。
