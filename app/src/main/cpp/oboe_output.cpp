@@ -134,6 +134,30 @@ JNIEXPORT jlong JNICALL Java_com_sosauce_chocola_core_data_audio_OboeBridge_posi
     return p->stream->getFramesRead();
 }
 
+// Values reported by the opened stream, never replaced with requested defaults.
+// 0: API, 1: stream Hz, 2: exclusive sharing, 3: hardware Hz, then actual device IDs.
+JNIEXPORT jintArray JNICALL Java_com_sosauce_chocola_core_data_audio_OboeBridge_outputFacts(
+        JNIEnv* env, jobject, jlong handle) {
+    auto* p = fromHandle(handle);
+    if (!p || p->stream->getState() == oboe::StreamState::Disconnected) return nullptr;
+    auto& stream = *p->stream;
+    const auto api = stream.getAudioApi();
+    const jint apiId = api == oboe::AudioApi::AAudio ? 1 : api == oboe::AudioApi::OpenSLES ? 2 : 0;
+    const jint values[] = {
+        apiId, stream.getSampleRate(),
+        stream.getSharingMode() == oboe::SharingMode::Exclusive ? 1 : 0,
+        stream.getHardwareSampleRate(),
+    };
+    const auto ids = stream.getDeviceIds();
+    const auto count = static_cast<jsize>(ids.size());
+    auto result = env->NewIntArray(4 + count);
+    if (result) {
+        env->SetIntArrayRegion(result, 0, 4, values);
+        if (count > 0) env->SetIntArrayRegion(result, 4, count, ids.data());
+    }
+    return result;
+}
+
 JNIEXPORT jlong JNICALL Java_com_sosauce_chocola_core_data_audio_OboeBridge_bufferFrames(
         JNIEnv*, jobject, jlong handle) {
     auto* p = fromHandle(handle);
