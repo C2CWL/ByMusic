@@ -28,6 +28,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -128,6 +130,21 @@ internal fun LyricsPage(
     val hasPhonetic = remember(musicState.lyrics) { musicState.lyrics.any { it.phonetic != null } }
     val descTranslation = stringResource(R.string.lyrics_translation_desc)
     val descPhonetic = stringResource(R.string.lyrics_phonetic_desc)
+    val track = musicState.track
+    var showTiming by rememberSaveable(track.mediaId, track.uriText) { mutableStateOf(false) }
+    val hasTimedLyrics = remember(musicState.sourceLyrics) {
+        musicState.sourceLyrics.any { it.timestamp != 0 || it.hasWordTiming || it.endTimestamp != null }
+    }
+    if (showTiming && track.mediaId.isNotBlank() && hasTimedLyrics) {
+        LyricTimingSheet(
+            currentOffsetMs = musicState.lyricTimingOffsetMs,
+            onDismiss = { showTiming = false },
+            onSave = { offset ->
+                onHandlePlayerActions(PlayerActions.SetLyricTimingOffset(track, offset))
+                showTiming = false
+            }
+        )
+    }
 
       OledPageBackgroundTheme(enabled = applyOled) {
         val oledBackground = MaterialTheme.colorScheme.background
@@ -299,6 +316,17 @@ internal fun LyricsPage(
                             painter = painterResource(R.drawable.skip_next),
                             contentDescription = stringResource(R.string.next_song)
                         )
+                    }
+                    if (track.mediaId.isNotBlank() && hasTimedLyrics) {
+                        IconButton(onClick = { showTiming = true }) {
+                            Icon(
+                                painter = painterResource(R.drawable.timer),
+                                contentDescription = stringResource(R.string.lyric_timing_title),
+                                tint = if (musicState.lyricTimingOffsetMs != 0) {
+                                    MaterialTheme.colorScheme.primary
+                                } else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
