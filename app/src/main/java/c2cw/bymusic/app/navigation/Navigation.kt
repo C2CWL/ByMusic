@@ -91,6 +91,7 @@ import c2cw.bymusic.feature.playlists.presentation.PlaylistDetailsScreen
 import c2cw.bymusic.feature.playlists.presentation.PlaylistDetailsViewModel
 import c2cw.bymusic.feature.playlists.presentation.PlaylistViewModel
 import c2cw.bymusic.feature.playlists.presentation.PlaylistsScreen
+import c2cw.bymusic.feature.settings.presentation.ByMusicAboutScreen
 import c2cw.bymusic.feature.settings.presentation.SettingsScreen
 import c2cw.bymusic.core.domain.online.OnlineLyricsProvider
 import com.sosauce.nekobites.helpers.ObserveAsEvents
@@ -134,7 +135,7 @@ fun Nav(
     val glassBackdrop = rememberGlassBackdrop()
     // Settings cards are opaque and the dock sits at the bottom. Keep its static glass
     // fallback without recording/replaying the Settings page as a live blur source.
-    val liveGlassBackdrop = glassBackdrop.takeUnless { currentScreen is Screen.Settings }
+    val liveGlassBackdrop = glassBackdrop.takeUnless { currentScreen is Screen.Settings || currentScreen == Screen.About }
 
     SharedTransitionLayout {
         CompositionLocalProvider(
@@ -327,6 +328,10 @@ fun Nav(
                             onHandlePlayerActions = musicViewModel::handlePlayerActions
                         )
                         }
+                    }
+
+                    entry<Screen.About> {
+                        ByMusicAboutScreen(onBack = backStack::navigateBack)
                     }
 
                     entry<Screen.BakeryStory> { key ->
