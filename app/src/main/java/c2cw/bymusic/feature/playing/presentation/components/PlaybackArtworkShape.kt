@@ -31,12 +31,13 @@ internal fun rememberPlaybackArtworkShape(
     val selected = remember(selection) { ArtworkShape.toRoundedPolygon(selection) }
     rememberAnimatedShape(playing, MaterialShapes.Circle, selected)
 } else {
-    staticPlaybackArtworkShape(playbackArtworkTarget(selection, morph, playing), portraitVinyl)
+    val target = playbackArtworkTarget(selection, morph, playing)
+    nativePortraitVinylCircleShape(target, portraitVinyl) ?: ArtworkShape.toShape(target)
 }
 
 /** The printed label must fill a true circle; the Material polygon has slightly cut-in edges. */
-internal fun staticPlaybackArtworkShape(selection: String, portraitVinyl: Boolean): Shape =
-    if (portraitVinyl && selection == ArtworkShape.CIRCLE) CircleShape else ArtworkShape.toShape(selection)
+internal fun nativePortraitVinylCircleShape(selection: String, portraitVinyl: Boolean): Shape? =
+    CircleShape.takeIf { portraitVinyl && selection == ArtworkShape.CIRCLE }
 
 /** The record defaults to a circular print without changing other playback styles. */
 internal fun portraitVinylCoverSelection(selection: String): String =

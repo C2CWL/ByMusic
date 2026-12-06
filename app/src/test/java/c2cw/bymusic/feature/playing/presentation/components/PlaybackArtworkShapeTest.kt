@@ -24,8 +24,10 @@ class PlaybackArtworkShapeTest {
 
     @Test
     fun portraitVinylCircleUsesTheNativeRoundOutlineAndFillsTheLabelBounds() {
-        val mask = staticPlaybackArtworkShape(ArtworkShape.CIRCLE, portraitVinyl = true)
+        val mask = checkNotNull(nativePortraitVinylCircleShape(ArtworkShape.CIRCLE, portraitVinyl = true))
         assertSame(CircleShape, mask)
+        assertNull(nativePortraitVinylCircleShape(ArtworkShape.CIRCLE, portraitVinyl = false))
+        assertNull(nativePortraitVinylCircleShape(ArtworkShape.COOKIE_9, portraitVinyl = true))
         val outline = mask.createOutline(Size(96f, 96f), LayoutDirection.Ltr, Density(1f)) as Outline.Rounded
         assertEquals(0f, outline.roundRect.left, 0f)
         assertEquals(96f, outline.roundRect.right, 0f)
