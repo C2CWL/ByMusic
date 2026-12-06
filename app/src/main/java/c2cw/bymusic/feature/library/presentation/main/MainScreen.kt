@@ -59,6 +59,8 @@ import c2cw.bymusic.core.presentation.components.TracksSelectedBar
 import c2cw.bymusic.core.presentation.components.trackItems
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.presentation.preferences.rememberGroupByFolders
+import c2cw.bymusic.core.presentation.preferences.rememberLibraryBackground
+import c2cw.bymusic.core.presentation.preferences.rememberLibraryBackgroundEnabled
 import c2cw.bymusic.core.presentation.util.barsContentTransform
 import c2cw.bymusic.core.presentation.util.selfAlignHorizontally
 import c2cw.bymusic.feature.library.presentation.main.components.FolderHeader
@@ -111,7 +113,10 @@ fun SharedTransitionScope.MainScreen(
 
     val fullPlayerVisible = LocalPlayerSheet.current?.ownsBack == true
     val groupByFolders = state.groupByFolders
-    val background by c2cw.bymusic.core.presentation.preferences.rememberLibraryBackground()
+    val savedWallpaper by rememberLibraryBackground()
+    val wallpaperEnabled by rememberLibraryBackgroundEnabled()
+    val wallpaper = activeSongsWallpaper(savedWallpaper, wallpaperEnabled)
+    val songsSurface = songsSurfaceColor(MaterialTheme.colorScheme.background, wallpaper)
     var locateTrackId by remember { mutableStateOf<String?>(null) }
     var section by rememberSaveable { mutableStateOf(LibrarySection.Tracks) }
     var selectionArmed by remember { mutableStateOf(false) }
@@ -191,7 +196,7 @@ fun SharedTransitionScope.MainScreen(
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            SongsHeaderSurface(wallpaper = background, modifier = drawerPushModifier) {
+            SongsHeaderSurface(wallpaper = wallpaper, background = songsSurface, modifier = drawerPushModifier) {
                 LibraryTopBar(
                     handleBack = !fullPlayerVisible && !drawerState.backEnabled,
                     textFieldState = textFieldState,
@@ -257,15 +262,16 @@ fun SharedTransitionScope.MainScreen(
         Box(
             drawerPushModifier
                 .fillMaxSize()
+                .background(songsSurface)
         ) {
-            if (background.startsWith("content://")) {
+            if (wallpaper.isNotEmpty()) {
                 coil3.compose.AsyncImage(
-                    model = background,
+                    model = wallpaper,
                     contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.78f)))
+                Box(Modifier.fillMaxSize().background(songsSurface.copy(alpha = 0.78f)))
             }
             LoadingBox(isLoading = state.isLoading) {
                 LibraryTrackList(

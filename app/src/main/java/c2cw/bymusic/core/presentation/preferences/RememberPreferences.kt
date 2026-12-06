@@ -363,6 +363,12 @@ fun rememberLibraryBackground() = rememberPreference(
 )
 
 @Composable
+fun rememberLibraryBackgroundEnabled() = rememberPreference(
+    key = c2cw.bymusic.core.data.datastore.PreferencesKeys.LIBRARY_BACKGROUND_ENABLED,
+    defaultValue = false,
+)
+
+@Composable
 fun rememberLightweightGlass() = rememberPreference(
     key = c2cw.bymusic.core.data.datastore.PreferencesKeys.LIGHTWEIGHT_GLASS,
     defaultValue = true

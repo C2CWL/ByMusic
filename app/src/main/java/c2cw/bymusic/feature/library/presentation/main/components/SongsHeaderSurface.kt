@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -15,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -27,14 +27,14 @@ import coil3.request.ImageRequest
 @Composable
 internal fun SongsHeaderSurface(
     wallpaper: String,
+    background: Color,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glassEnabled by rememberLightweightGlass()
-    val background = MaterialTheme.colorScheme.background
     val windowSize = LocalWindowInfo.current.containerSize
     val frosted = glassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-        wallpaper.startsWith("content://") && windowSize.width > 0 && windowSize.height > 0
+        wallpaper.isNotEmpty() && windowSize.width > 0 && windowSize.height > 0
 
     Box(modifier.fillMaxWidth().background(background)) {
         if (frosted) {

@@ -12,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import c2cw.bymusic.R
 import c2cw.bymusic.core.presentation.preferences.rememberLibraryBackground
+import c2cw.bymusic.core.presentation.preferences.rememberLibraryBackgroundEnabled
 import c2cw.bymusic.core.presentation.preferences.rememberLightweightGlass
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsClickable
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSwitch
@@ -20,6 +21,7 @@ import com.sosauce.chocola.feature.settings.presentation.components.SettingsSwit
 fun LibraryAppearanceSettings() {
     val context = LocalContext.current
     var background by rememberLibraryBackground()
+    var backgroundEnabled by rememberLibraryBackgroundEnabled()
     var glass by rememberLightweightGlass()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -27,6 +29,7 @@ fun LibraryAppearanceSettings() {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 val previous = background
                 background = uri.toString()
+                backgroundEnabled = true
                 if (previous.isNotEmpty() && previous != uri.toString()) {
                     runCatching {
                         context.contentResolver.releasePersistableUriPermission(previous.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -42,10 +45,16 @@ fun LibraryAppearanceSettings() {
         onClick = { picker.launch(arrayOf("image/*")) }
     )
     if (background.isNotEmpty()) {
+        SettingsSwitch(
+            title = stringResource(R.string.library_background_enabled),
+            checked = backgroundEnabled,
+            onCheckedChange = { backgroundEnabled = it }
+        )
         SettingsClickable(
             title = stringResource(R.string.library_background_reset),
             onClick = {
                 val previous = background
+                backgroundEnabled = false
                 background = ""
                 runCatching {
                     context.contentResolver.releasePersistableUriPermission(previous.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
