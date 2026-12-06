@@ -35,6 +35,22 @@ internal fun rememberPlaybackArtworkShape(
 internal fun playbackArtworkTarget(selection: String, morph: Boolean, playing: Boolean): String =
     if (morph && !playing) ArtworkShape.CIRCLE else selection
 
+/** Some animated/custom paths can briefly produce an empty outline; keep the cover visible. */
+internal fun visiblePlaybackArtworkShape(target: Shape, fallback: Shape): Shape = object : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        if (!size.isUsableArtworkSize()) return Outline.Rectangle(Rect.Zero)
+        return artworkOutlineOrFallback(fallback.createOutline(size, layoutDirection, density)) {
+            target.createOutline(size, layoutDirection, density).takeIf { outline ->
+                when (outline) {
+                    is Outline.Generic -> outline.path.getBounds().size.isUsableArtworkSize()
+                    is Outline.Rectangle -> outline.rect.size.isUsableArtworkSize()
+                    is Outline.Rounded -> Size(outline.roundRect.width, outline.roundRect.height).isUsableArtworkSize()
+                }
+            }
+        }
+    }
+}
+
 /** Reveal the selected mask from outside the mini cover, with no hard switch partway through a drag. */
 internal fun revealPlaybackArtworkShape(start: Shape, target: Shape, progress: Float): Shape {
     if (!progress.isFinite() || progress <= 0f) return start

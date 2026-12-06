@@ -34,6 +34,7 @@ import c2cw.bymusic.core.presentation.preferences.rememberThumbStyle
 import c2cw.bymusic.core.presentation.preferences.rememberTrackStyle
 import c2cw.bymusic.core.presentation.preferences.rememberUseArtAsBackground
 import c2cw.bymusic.core.presentation.preferences.rememberPlaybackPageStyle
+import c2cw.bymusic.core.presentation.preferences.rememberPlaybackCoverRotation
 import c2cw.bymusic.core.designsystem.PlaybackPageStyle
 import c2cw.bymusic.feature.playing.presentation.components.label
 import c2cw.bymusic.feature.playing.presentation.expand.PlaybackSwipeMode
@@ -79,6 +80,7 @@ fun ColumnScope.SettingsNowPlaying() {
     }
     var dynamicDuration by rememberDynamicDuration()
     var shapeMorph by rememberNowPlayingShapeMorph()
+    var rotateCover by rememberPlaybackCoverRotation()
 
     val shapes = listOf(
         ArtworkShape.ROUNDED,
@@ -156,6 +158,12 @@ fun ColumnScope.SettingsNowPlaying() {
             description = stringResource(R.string.shape_morph_desc),
             checked = shapeMorph,
             onCheckedChange = { shapeMorph = !shapeMorph }
+        )
+        SettingsSwitch(
+            title = stringResource(R.string.playback_cover_rotation),
+            description = stringResource(R.string.playback_cover_rotation_desc),
+            checked = rotateCover,
+            onCheckedChange = { rotateCover = it },
         )
         SettingsClickable(
             title = stringResource(R.string.playback_swipe_title),

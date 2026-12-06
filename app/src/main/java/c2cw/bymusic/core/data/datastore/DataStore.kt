@@ -67,6 +67,7 @@ data object PreferencesKeys {
     val MIN_TRACK_DURATION = intPreferencesKey("MIN_TRACK_DURATION")
     val PLAYLIST_SORT = intPreferencesKey("PLAYLIST_SORT")
     val ARTWORK_SHAPE = stringPreferencesKey("ARTWORK_SHAPE")
+    val PLAYBACK_COVER_ROTATION = booleanPreferencesKey("PLAYBACK_COVER_ROTATION")
     val HAS_BEEN_THROUGH_SETUP = booleanPreferencesKey("HAS_BEEN_THROUGH_SETUP")
     val SORT_TRACKS_ASCENDING = booleanPreferencesKey("SORT_TRACKS_ASCENDING")
     val LAST_MUSIC_STATE = stringPreferencesKey("LAST_MUSIC_STATE")

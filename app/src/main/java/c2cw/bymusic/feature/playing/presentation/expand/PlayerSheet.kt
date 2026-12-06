@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -55,14 +54,13 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.takeOrElse
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -76,6 +74,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
@@ -84,7 +83,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -102,15 +100,14 @@ import c2cw.bymusic.core.presentation.components.MiniPlayerDefaults
 import c2cw.bymusic.core.presentation.components.MiniPlayerFace
 import c2cw.bymusic.core.presentation.components.drawMusicPosition
 import com.sosauce.chocola.core.presentation.navigation.Screen
-import c2cw.bymusic.core.presentation.preferences.rememberArtLyrics
 import c2cw.bymusic.core.presentation.preferences.rememberArtworkShape
+import c2cw.bymusic.core.presentation.preferences.rememberPlaybackCoverRotation
 import c2cw.bymusic.core.presentation.preferences.rememberNowPlayingShapeMorph
 import c2cw.bymusic.core.presentation.preferences.rememberPlaybackSwipeMode
 import c2cw.bymusic.core.presentation.preferences.rememberIsLandscape
 import c2cw.bymusic.core.designsystem.ArtworkShape
 import c2cw.bymusic.core.designsystem.PlaybackPageStyle
 import c2cw.bymusic.core.presentation.preferences.rememberPlaybackPageStyle
-import c2cw.bymusic.feature.lyrics.presentation.LyricsList
 import c2cw.bymusic.feature.lyrics.presentation.LyricsPage
 import c2cw.bymusic.feature.playing.presentation.NowPlaying
 import c2cw.bymusic.feature.playing.presentation.VinylLayout
@@ -129,6 +126,7 @@ import c2cw.bymusic.feature.playing.presentation.components.containsCoverPoint
 import c2cw.bymusic.feature.playing.presentation.components.playerTurntableThemeState
 import c2cw.bymusic.feature.playing.presentation.components.rememberPlaybackArtworkShape
 import c2cw.bymusic.feature.playing.presentation.components.revealPlaybackArtworkShape
+import c2cw.bymusic.feature.playing.presentation.components.visiblePlaybackArtworkShape
 import c2cw.bymusic.feature.playing.presentation.components.portraitLabelColor
 import c2cw.bymusic.feature.playing.presentation.components.portraitLabelIcon
 import c2cw.bymusic.feature.playing.presentation.components.portraitVinylBackdrop
@@ -156,7 +154,11 @@ internal fun PlayerSheet(
     val immersive = pageStyle == PlaybackPageStyle.IMMERSIVE
     val artworkShape by rememberArtworkShape()
     val shapeMorph by rememberNowPlayingShapeMorph()
-    val coverMask = rememberPlaybackArtworkShape(artworkShape, shapeMorph, musicState.isPlaying, systemAnimationsDisabled())
+    val selectedMask = rememberPlaybackArtworkShape(artworkShape, shapeMorph, musicState.isPlaying, systemAnimationsDisabled())
+    val coverMask = remember(selectedMask) {
+        visiblePlaybackArtworkShape(selectedMask, RoundedCornerShape(12.dp))
+    }
+    val rotateCover by rememberPlaybackCoverRotation()
     val (swipeMode) = rememberPlaybackSwipeMode()
     val landscape = rememberIsLandscape()
     val portraitVinyl = vinyl && !landscape
@@ -337,6 +339,7 @@ internal fun PlayerSheet(
 
         val travel = PlayerExpandMath.travelPx(dockRect.top, viewport.top)
         val dockActionLabel = stringResource(R.string.open_full_player)
+        val lyricsActionLabel = stringResource(R.string.lyrics)
         val expandCardLabel = stringResource(R.string.expand_player_card)
         val goTo: (Screen) -> Unit = { state.navigate(it, onNavigate) }
         val cardReady = cardFraction >= .99f
@@ -467,10 +470,17 @@ internal fun PlayerSheet(
                     val recordDegrees: (Float) -> Float = { angle ->
                         VinylExpandMath.normalizeDegrees(angle) * VinylExpandMath.discAlpha(state.progress)
                     }
-                    Box(Modifier.fixedSlot(artBase, artBase).graphicsLayer {
-                        project(record)
-                        alpha = if (lyricsVisible) 0f else 1f
-                    }) {
+                    Box(
+                        Modifier.fixedSlot(artBase, artBase).graphicsLayer {
+                            project(record)
+                            alpha = if (lyricsVisible) 0f else 1f
+                        }
+                            .then(if (fullInteractive) Modifier.clickable(
+                                role = Role.Button,
+                                onClickLabel = lyricsActionLabel,
+                                onClick = state::openLyrics,
+                            ) else Modifier),
+                    ) {
                         CompositionLocalProvider(
                             LocalTurntableShared provides turntable,
                             LocalTurntableMotionPaused provides !fullInteractive
@@ -575,20 +585,19 @@ internal fun PlayerSheet(
                 state = state,
                 musicState = musicState,
                 readCover = { cover },
-                fullArt = measuredArt,
-                travel = travel,
                 baseSide = label.width.roundToInt().coerceAtLeast(startArtSize.roundToInt()),
                 miniArtSize = startArtSize,
                 miniIconDp = if (glass) 22f else 20f,
                 vinyl = vinyl,
                 portraitVinyl = portraitVinyl,
                 immersive = immersive,
+                rotateCover = rotateCover,
                 coverMask = coverMask,
                 immersiveNeedsRotationBleed = artworkShape != ArtworkShape.CIRCLE,
                 rotation = { turntable.rotation.value },
                 lyricsVisible = lyricsVisible,
                 interactive = fullInteractive,
-                onHandlePlayerActions = onHandlePlayerActions
+                onOpenLyrics = state::openLyrics,
             )
             // Above both sets of controls, below the independent lyrics page.
             if (!miniInteractive && !fullInteractive) {
@@ -824,39 +833,37 @@ private fun SheetArtwork(
     state: PlayerSheetState,
     musicState: MusicState,
     readCover: () -> SheetRect,
-    fullArt: SheetRect?,
-    travel: Float,
     baseSide: Int,
     miniArtSize: Float,
     miniIconDp: Float,
     vinyl: Boolean,
     portraitVinyl: Boolean,
     immersive: Boolean,
+    rotateCover: Boolean,
     coverMask: Shape,
     immersiveNeedsRotationBleed: Boolean,
     rotation: () -> Float,
     lyricsVisible: Boolean,
     interactive: Boolean,
-    onHandlePlayerActions: (PlayerActions) -> Unit
+    onOpenLyrics: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val artLyrics by rememberArtLyrics()
-    var showLyrics by remember(musicState.track.mediaId) { mutableStateOf(false) }
-    LaunchedEffect(state.settled) {
-        if (state.settled == 0f) showLyrics = false
-    }
+    val lyricsLabel = stringResource(R.string.lyrics)
     val context = LocalContext.current
     val artUri = musicState.track.artUri
     val request = remember(artUri, context) {
         ImageRequest.Builder(context).data(artUri).crossfade(TURNTABLE_COVER_SWAP_MS).build()
     }
-    var lastCover by remember { mutableStateOf<Painter?>(null) }
+    // Mini and full use the same painter. Retain this track’s successful
+    // frame if resizing briefly causes an image request to fail.
+    var lastCover by remember(musicState.track.mediaId, artUri) { mutableStateOf<Painter?>(null) }
     val immersiveSpin = remember(musicState.track.mediaId) { Animatable(0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val reduceMotion = systemAnimationsDisabled()
-    val spinEnabled = immersive && interactive && state.canStartDockGesture() &&
-        !showLyrics && !artUri.isNullOrBlank() && !reduceMotion && musicState.isPlaying
-    LaunchedEffect(spinEnabled, immersiveSpin, lifecycle) {
+    val spinEnabled = rotateCover && immersive && interactive && state.canStartDockGesture() &&
+        !artUri.isNullOrBlank() && !reduceMotion && musicState.isPlaying
+    LaunchedEffect(spinEnabled, rotateCover, immersiveSpin, lifecycle) {
+        if (!rotateCover) immersiveSpin.snapTo(0f)
         if (!spinEnabled) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
@@ -890,7 +897,7 @@ private fun SheetArtwork(
                     progress = smoothstep(.4f, if (portraitVinyl) .85f else 1f, g),
                 )
                 clip = true
-                rotationZ = if (vinyl) VinylExpandMath.normalizeDegrees(rotation()) * VinylExpandMath.discAlpha(g) else 0f
+                rotationZ = if (vinyl && rotateCover) VinylExpandMath.normalizeDegrees(rotation()) * VinylExpandMath.discAlpha(g) else 0f
                 alpha = when {
                     lyricsVisible -> 0f
                     // Hand the shared cover off to the sliding record at the full-size endpoint.
@@ -903,7 +910,11 @@ private fun SheetArtwork(
                 drawRect(portraitLabelColor, alpha = coverTint())
             } else Modifier)
             .sheetSemantics(interactive)
-            .then(if (artLyrics && interactive) Modifier.clickable { showLyrics = !showLyrics } else Modifier),
+            .then(if (!vinyl && interactive) Modifier.clickable(
+                role = Role.Button,
+                onClickLabel = lyricsLabel,
+                onClick = onOpenLyrics,
+            ) else Modifier),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -924,92 +935,20 @@ private fun SheetArtwork(
             contentDescription = stringResource(R.string.artwork),
             placeholder = lastCover,
             onSuccess = { lastCover = it.painter },
-            onError = { lastCover = null },
+            error = lastCover,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().then(
-                if (immersive && !reduceMotion) Modifier.graphicsLayer {
-                    // Rotate the picture inside its fixed mask, not the tap area or backdrop.
+                if (immersive && rotateCover && !reduceMotion) Modifier.drawWithContent {
+                    // Draw the rotated bitmap inside the existing fixed mask without an
+                    // additional transformed hardware layer that can blank the large cover.
                     val angle = VinylExpandMath.normalizeDegrees(immersiveSpin.value)
                     val expanded = smoothstep(.72f, 1f, state.progress)
-                    rotationZ = angle * expanded
-                    // A rotating square needs enough image beyond the mask to cover its corners.
-                    if (immersiveNeedsRotationBleed) {
-                        scaleX = PlayerExpandMath.lerp(1f, 1.415f, expanded)
-                        scaleY = scaleX
+                    val bleed = if (immersiveNeedsRotationBleed) PlayerExpandMath.lerp(1f, 1.415f, expanded) else 1f
+                    scale(bleed, bleed) {
+                        rotate(angle * expanded) { this@drawWithContent.drawContent() }
                     }
                 } else Modifier
             )
         )
-    }
-    if (showLyrics && fullArt != null) {
-        val scroll = remember(state, travel) { ArtworkLyricsScroll(state, travel) }
-        DisposableEffect(scroll) { onDispose { scroll.cancel() } }
-        Box(
-            Modifier.fixedSlot(fullArt.width.roundToInt(), fullArt.height.roundToInt())
-                .graphicsLayer {
-                    project(fullArt)
-                    val g = state.progress
-                    alpha = if (lyricsVisible) 0f else PlayerExpandMath.chromeAlpha(g)
-                    translationY += PlayerExpandMath.settleOffsetDp(g).dp.toPx()
-                }
-                .sheetSemantics(interactive)
-                .clickable(enabled = interactive, onClickLabel = stringResource(R.string.close)) { showLyrics = false }
-                .nestedScroll(scroll)
-                .background(colors.surface.copy(alpha = .88f))
-        ) {
-            LyricsList(
-                musicState = musicState,
-                onHandlePlayerActions = onHandlePlayerActions,
-                textShadow = true,
-                emptyLyrics = { Text(stringResource(R.string.no_lyrics_note)) }
-            )
-        }
-    }
-}
-
-/** Receives downward deltas left over after the inline artwork lyrics reach their top. */
-private class ArtworkLyricsScroll(
-    private val state: PlayerSheetState,
-    private val travel: Float
-) : NestedScrollConnection {
-    private var start: Float? = null
-    private var displacement = 0f
-
-    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        if (source != NestedScrollSource.UserInput || !state.dragging) return Offset.Zero
-        return update(available.y)
-    }
-
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        if (source != NestedScrollSource.UserInput || available.y <= 0f || state.settled != 1f) return Offset.Zero
-        start = state.beginDrag() ?: return Offset.Zero
-        displacement = 0f
-        return update(available.y)
-    }
-
-    private fun update(deltaY: Float): Offset {
-        val initial = start ?: return Offset.Zero
-        displacement += deltaY
-        state.dragTo(PlayerExpandMath.dragProgress(initial, displacement, travel))
-        return Offset(0f, deltaY)
-    }
-
-    override suspend fun onPreFling(available: Velocity): Velocity {
-        val initial = start ?: return Velocity.Zero
-        start = null
-        state.endDrag(
-            PlayerExpandMath.dragProgress(initial, displacement, travel),
-            available.y,
-            travel,
-            startedExpanded = true
-        )
-        return Velocity(0f, available.y)
-    }
-
-    fun cancel() {
-        if (start != null) {
-            start = null
-            state.cancelDrag()
-        }
     }
 }

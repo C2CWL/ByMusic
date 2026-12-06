@@ -1,0 +1,4 @@
+<resources>
+    <string name="playback_cover_rotation">Rotate the cover</string>
+    <string name="playback_cover_rotation_desc">Spin the cover in Vinyl and Immersive styles while music plays.</string>
+</resources>

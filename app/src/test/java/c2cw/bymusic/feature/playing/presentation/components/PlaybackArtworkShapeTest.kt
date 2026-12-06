@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import c2cw.bymusic.core.designsystem.ArtworkShape
@@ -40,6 +41,22 @@ class PlaybackArtworkShapeTest {
         }
         assertNull(expandedArtworkRevealSize(Size(Float.MAX_VALUE, 50f), .5f))
         assertEquals(Size(250f, 200f), expandedArtworkRevealSize(Size(100f, 80f), .5f))
+    }
+
+    @Test
+    fun emptyExpandedMaskFallsBackWithoutDiscardingAValidCustomMask() {
+        val size = Size(64f, 64f)
+        val density = Density(1f)
+        val bounds = Outline.Rectangle(Rect(0f, 0f, 64f, 64f))
+        val valid = Outline.Rectangle(Rect(4f, 4f, 60f, 60f))
+        fun shape(outline: Outline): Shape = object : Shape {
+            override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = outline
+        }
+        val fallback = shape(bounds)
+        val empty = visiblePlaybackArtworkShape(shape(Outline.Rectangle(Rect.Zero)), fallback)
+        val custom = visiblePlaybackArtworkShape(shape(valid), fallback)
+        assertSame(bounds, empty.createOutline(size, LayoutDirection.Ltr, density))
+        assertSame(valid, custom.createOutline(size, LayoutDirection.Ltr, density))
     }
 
     @Test
