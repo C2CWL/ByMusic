@@ -18,10 +18,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,12 +50,10 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.skydoves.cloudy.cloudy
 import c2cw.bymusic.R
-import c2cw.bymusic.core.designsystem.ArtworkShape
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.presentation.preferences.rememberArtworkShape
 import c2cw.bymusic.core.presentation.preferences.rememberNowPlayingShapeMorph
 import c2cw.bymusic.feature.playing.presentation.VinylLayout
-import com.sosauce.nekobites.animations.rememberAnimatedShape
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -88,6 +84,7 @@ internal fun TurntableDisc(
     armOffset: () -> Float = { 0f },
     rotationDegrees: ((Float) -> Float)? = null,
     portrait: Boolean = false,
+    coverShape: Shape? = null,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val surface = MaterialTheme.colorScheme.surface
@@ -179,20 +176,12 @@ internal fun TurntableDisc(
     // modifiers keeps their caches (brushes, strokes) until size/color change.
     val discFraction = if (portrait) VinylLayout.PORTRAIT_DISC_FRACTION else TURNTABLE_DISC_FRACTION
     val labelFraction = if (portrait) VinylLayout.PORTRAIT_COVER_FRACTION else TURNTABLE_LABEL_FRACTION
-    val labelShape: Shape = if (portrait) {
-        CircleShape
-    } else {
+    // The imported shape only changes the picture printed in the center.
+    // Never change the shape of the actual record or its grooves.
+    val labelShape = coverShape ?: run {
         val artworkShape by rememberArtworkShape()
         val shapeMorph by rememberNowPlayingShapeMorph()
-        if (shapeMorph) {
-            rememberAnimatedShape(
-                condition = musicState.isPlaying,
-                shapeA = MaterialShapes.Circle,
-                shapeB = ArtworkShape.toRoundedPolygon(artworkShape)
-            )
-        } else {
-            ArtworkShape.toShape(artworkShape)
-        }
+        rememberPlaybackArtworkShape(artworkShape, shapeMorph, musicState.isPlaying, animationsDisabled)
     }
     val legacyTexture = remember(accent, portrait) {
         if (portrait) Modifier else Modifier.legacyVinyl(accent)
