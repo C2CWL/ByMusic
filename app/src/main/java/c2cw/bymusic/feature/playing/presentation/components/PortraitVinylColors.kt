@@ -20,9 +20,6 @@ import androidx.compose.ui.graphics.lerp
 internal val portraitLabelColor = Color(0xFF1D2025)
 internal val portraitLabelIcon = Color(0xFFE4E4E4)
 private val portraitSurface = Color(0xFF151515)
-internal val midnightVinylWax = Color(0xFF174C93)
-private val vinylControlBlue = Color(0xFF3478CE)
-private val vinylFooter = Color(0xFF101D30)
 private val neutralVinylAccent = Color(0xFF89919E)
 internal val LocalPortraitVinylAccent = compositionLocalOf { neutralVinylAccent }
 
@@ -98,7 +95,11 @@ internal fun portraitVinylTint(seed: Color?): Color {
 
 private fun lerpHue(from: Float, to: Float, amount: Float): Float = from + (to - from) * amount
 
-internal fun portraitPlayButtonColor(accent: Color): Color = lerp(vinylControlBlue, accent, .14f)
+internal fun portraitPlayButtonColor(accent: Color): Color = lerp(accent, Color.White, .25f)
+
+internal fun portraitVinylFooterColor(accent: Color): Color = lerp(portraitSurface, accent, .15f)
+
+internal fun portraitVinylMetalColor(accent: Color): Color = lerp(accent, turntableSteelLight, .36f)
 
 @Composable
 internal fun rememberPortraitVinylAccent(seed: Color?): State<Color> =
@@ -130,7 +131,7 @@ internal fun Modifier.portraitVinylBackdrop(accent: Color): Modifier =
             Brush.verticalGradient(
                 0f to portraitSurface,
                 .78f to portraitSurface,
-                1f to lerp(vinylFooter, accent, .045f),
+                1f to portraitVinylFooterColor(accent),
             )
         },
     )

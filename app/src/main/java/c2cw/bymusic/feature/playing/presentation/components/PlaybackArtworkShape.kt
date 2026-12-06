@@ -2,6 +2,7 @@
 
 package c2cw.bymusic.feature.playing.presentation.components
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -25,12 +26,17 @@ internal fun rememberPlaybackArtworkShape(
     morph: Boolean,
     playing: Boolean,
     reduceMotion: Boolean,
+    portraitVinyl: Boolean = false,
 ): Shape = if (morph && !reduceMotion && selection != ArtworkShape.CIRCLE) {
     val selected = remember(selection) { ArtworkShape.toRoundedPolygon(selection) }
     rememberAnimatedShape(playing, MaterialShapes.Circle, selected)
 } else {
-    ArtworkShape.toShape(playbackArtworkTarget(selection, morph, playing))
+    staticPlaybackArtworkShape(playbackArtworkTarget(selection, morph, playing), portraitVinyl)
 }
+
+/** The printed label must fill a true circle; the Material polygon has slightly cut-in edges. */
+internal fun staticPlaybackArtworkShape(selection: String, portraitVinyl: Boolean): Shape =
+    if (portraitVinyl && selection == ArtworkShape.CIRCLE) CircleShape else ArtworkShape.toShape(selection)
 
 /** The record defaults to a circular print without changing other playback styles. */
 internal fun portraitVinylCoverSelection(selection: String): String =
