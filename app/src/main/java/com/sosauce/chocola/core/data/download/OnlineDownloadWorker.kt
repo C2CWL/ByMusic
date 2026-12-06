@@ -12,10 +12,10 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.sosauce.chocola.app.App
-import com.sosauce.chocola.core.data.diagnostics.DiagLogger
-import com.sosauce.chocola.core.domain.online.OnlineMediaId
-import com.sosauce.chocola.core.domain.online.QualityRequest
-import com.sosauce.chocola.core.domain.online.QualityTier
+import c2cw.bymusic.core.data.diagnostics.DiagLogger
+import c2cw.bymusic.core.domain.online.OnlineMediaId
+import c2cw.bymusic.core.domain.online.QualityRequest
+import c2cw.bymusic.core.domain.online.QualityTier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.component.KoinComponent

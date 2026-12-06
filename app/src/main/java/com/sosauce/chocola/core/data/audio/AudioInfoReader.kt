@@ -6,7 +6,7 @@ import android.media.MediaFormat
 import android.webkit.MimeTypeMap
 import com.kyant.taglib.AudioPropertiesReadStyle
 import com.kyant.taglib.TagLib
-import com.sosauce.chocola.core.domain.model.CuteTrack
+import c2cw.bymusic.core.domain.model.CuteTrack
 
 /** Reads local audio stream facts with the dependencies already present in the app. */
 object AudioInfoReader {

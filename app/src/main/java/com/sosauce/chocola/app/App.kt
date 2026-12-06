@@ -9,10 +9,10 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
-import com.sosauce.chocola.app.di.appModule
-import com.sosauce.chocola.app.di.bakeryModule
-import com.sosauce.chocola.core.data.diagnostics.DiagBootstrap
-import com.sosauce.chocola.core.data.network.AppNetworkAccess
+import c2cw.bymusic.app.di.appModule
+import c2cw.bymusic.app.di.bakeryModule
+import c2cw.bymusic.core.data.diagnostics.DiagBootstrap
+import c2cw.bymusic.core.data.network.AppNetworkAccess
 import okhttp3.OkHttpClient
 import org.koin.android.ext.koin.androidContext
 import org.koin.androix.startup.KoinStartup

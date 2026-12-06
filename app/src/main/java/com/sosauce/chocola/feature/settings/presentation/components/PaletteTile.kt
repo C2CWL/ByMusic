@@ -18,12 +18,12 @@ import androidx.compose.ui.util.fastForEachIndexed
 import com.materialkolor.DynamicMaterialExpressiveTheme
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicMaterialThemeState
-import com.sosauce.chocola.core.designsystem.CutePaletteStyle
-import com.sosauce.chocola.core.designsystem.theme.isEffectiveDark
-import com.sosauce.chocola.core.designsystem.theme.shouldApplyOledBlack
-import com.sosauce.chocola.core.presentation.preferences.rememberAppTheme
-import com.sosauce.chocola.core.presentation.preferences.rememberOledBlack
-import com.sosauce.chocola.core.presentation.util.toPaletteStyle
+import c2cw.bymusic.core.designsystem.CutePaletteStyle
+import c2cw.bymusic.core.designsystem.theme.isEffectiveDark
+import c2cw.bymusic.core.designsystem.theme.shouldApplyOledBlack
+import c2cw.bymusic.core.presentation.preferences.rememberAppTheme
+import c2cw.bymusic.core.presentation.preferences.rememberOledBlack
+import c2cw.bymusic.core.presentation.util.toPaletteStyle
 import com.sosauce.nekobites.components.settings.SelectableTile
 
 @Composable

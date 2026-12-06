@@ -23,7 +23,7 @@ androidComponents {
 }
 
 android {
-    namespace = "com.sosauce.chocola"
+    namespace = "c2cw.bymusic"
     compileSdk = 37
     if (nativeAudio) {
         ndkVersion = "29.0.14206865"

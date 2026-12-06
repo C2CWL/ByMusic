@@ -39,9 +39,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.sosauce.chocola.R
-import com.sosauce.chocola.core.designsystem.NewFolderPolicy
-import com.sosauce.chocola.core.designsystem.components.WavySlider
+import c2cw.bymusic.R
+import c2cw.bymusic.core.designsystem.NewFolderPolicy
+import c2cw.bymusic.core.designsystem.components.WavySlider
 
 /** Preserve separated first/last corners for library rows backed by a lazy collection. */
 internal fun libraryItemShape(isFirst: Boolean, isLast: Boolean) = RoundedCornerShape(

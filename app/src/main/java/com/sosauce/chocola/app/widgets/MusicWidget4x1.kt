@@ -36,13 +36,13 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import com.sosauce.chocola.R
+import c2cw.bymusic.R
 import com.sosauce.chocola.app.MainActivity
 import com.sosauce.chocola.app.PlaybackService
-import com.sosauce.chocola.core.data.widgets.WIDGET_ART
-import com.sosauce.chocola.core.data.widgets.WIDGET_ARTIST
-import com.sosauce.chocola.core.data.widgets.WIDGET_IS_PLAYING
-import com.sosauce.chocola.core.data.widgets.WIDGET_TITLE
+import c2cw.bymusic.core.data.widgets.WIDGET_ART
+import c2cw.bymusic.core.data.widgets.WIDGET_ARTIST
+import c2cw.bymusic.core.data.widgets.WIDGET_IS_PLAYING
+import c2cw.bymusic.core.data.widgets.WIDGET_TITLE
 
 
 object MusicWidget4x1 : GlanceAppWidget() {

@@ -40,10 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import coil3.compose.AsyncImage
-import com.sosauce.chocola.R
-import com.sosauce.chocola.core.designsystem.components.CuteSlider
-import com.sosauce.chocola.core.designsystem.theme.ChocolaTheme
-import com.sosauce.chocola.core.domain.player.PlayerActions
+import c2cw.bymusic.R
+import c2cw.bymusic.core.designsystem.components.CuteSlider
+import c2cw.bymusic.core.designsystem.theme.ChocolaTheme
+import c2cw.bymusic.core.domain.player.PlayerActions
 import com.sosauce.nekobites.animations.AnimatedDrawable
 import com.sosauce.nekobites.animations.AnimatedDrawableFile
 import com.sosauce.nekobites.components.Spacer

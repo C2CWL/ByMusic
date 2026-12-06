@@ -3,11 +3,11 @@ package com.sosauce.chocola.core.data.audio
 import android.media.audiofx.DynamicsProcessing
 import androidx.collection.FloatList
 import androidx.collection.floatListOf
-import com.sosauce.chocola.core.data.datastore.UserPreferences
-import com.sosauce.chocola.core.data.diagnostics.DiagLogger
-import com.sosauce.chocola.core.domain.model.EqualizerBand
-import com.sosauce.chocola.core.domain.model.EqualizerPreset
-import com.sosauce.chocola.core.domain.util.copyMutate
+import c2cw.bymusic.core.data.datastore.UserPreferences
+import c2cw.bymusic.core.data.diagnostics.DiagLogger
+import c2cw.bymusic.core.domain.model.EqualizerBand
+import c2cw.bymusic.core.domain.model.EqualizerPreset
+import c2cw.bymusic.core.domain.util.copyMutate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update

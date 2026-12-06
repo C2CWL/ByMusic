@@ -1,8 +1,8 @@
 package com.sosauce.chocola.core.data.download
 
-import com.sosauce.chocola.core.data.plugin.PluginHttpPolicy
-import com.sosauce.chocola.core.data.plugin.PluginMediaSource
-import com.sosauce.chocola.core.data.plugin.PluginNetwork
+import c2cw.bymusic.core.data.plugin.PluginHttpPolicy
+import c2cw.bymusic.core.data.plugin.PluginMediaSource
+import c2cw.bymusic.core.data.plugin.PluginNetwork
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback

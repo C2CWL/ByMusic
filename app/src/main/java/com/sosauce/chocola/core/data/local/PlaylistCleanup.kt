@@ -2,7 +2,7 @@ package com.sosauce.chocola.core.data.local
 
 import android.content.Context
 import android.provider.MediaStore
-import com.sosauce.chocola.core.data.content.observe
+import c2cw.bymusic.core.data.content.observe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine

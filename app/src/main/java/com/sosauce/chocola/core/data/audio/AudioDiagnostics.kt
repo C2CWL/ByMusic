@@ -9,7 +9,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig
-import com.sosauce.chocola.core.data.diagnostics.DiagLogger
+import c2cw.bymusic.core.data.diagnostics.DiagLogger
 import kotlin.OptIn
 
 /** Low-frequency, deduplicated diagnostics for the existing Media3 audio path. */

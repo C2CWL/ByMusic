@@ -1,0 +1,159 @@
+package c2cw.bymusic.feature.playing.presentation.components
+
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.dp
+import c2cw.bymusic.feature.playing.presentation.VinylLayout
+
+/** Fixed lighting over the tinted pressing. */
+internal fun Modifier.pressedVinyl(
+    accent: Color,
+    haloAlpha: () -> Float = { 1f },
+): Modifier =
+    drawWithCache {
+        val radius = size.minDimension / 2f
+        val middle = Offset(size.width / 2f, size.height / 2f)
+        val label = VinylLayout.PORTRAIT_COVER_FRACTION
+        val deepest = Color(0xFF080A0E)
+        val innerChannel = lerp(deepest, accent, .53f)
+        val mainWax = lerp(deepest, accent, .67f)
+        val outerWax = lerp(deepest, accent, .35f)
+        val grooveSeat = lerp(deepest, accent, .24f)
+        val body = Brush.radialGradient(
+            0f to portraitLabelColor,
+            (label - .006f) to portraitLabelColor,
+            label to deepest,
+            (label + .018f) to grooveSeat,
+            (label + .048f) to innerChannel,
+            .66f to mainWax,
+            .80f to mainWax,
+            .94f to outerWax,
+            .985f to deepest,
+            1f to deepest,
+            center = middle,
+            radius = radius,
+        )
+        val surface = vinylRing(middle, radius)
+        val softLight = lerp(accent, Color.White, .23f)
+        // Screen-space lighting falls across the grooves, rather than lighting
+        // the entire radius uniformly or outlining it with a neon ring.
+        val shade = Brush.sweepGradient(
+            *vinylLobeStops(.42f, .025f).map { (position, opacity) ->
+                position to deepest.copy(alpha = opacity)
+            }.toTypedArray(),
+            center = middle,
+        )
+        val grooveLight = Brush.sweepGradient(
+            *vinylLobeStops(.16f, .88f).map { (position, opacity) ->
+                position to softLight.copy(alpha = opacity)
+            }.toTypedArray(),
+            center = middle,
+        )
+        val shadowCenter = middle + Offset(0f, radius * .040f)
+        val shadowRadius = radius * 1.045f
+        val shadow = Brush.radialGradient(
+            .90f to Color.Black.copy(alpha = .40f),
+            .978f to Color.Black.copy(alpha = .22f),
+            1f to Color.Transparent,
+            center = shadowCenter,
+            radius = shadowRadius,
+        )
+        val fine = Stroke(.32.dp.toPx())
+        val seam = Stroke(.48.dp.toPx())
+        val grooves = PressedVinylTexture.grooves
+        onDrawBehind {
+            val haloOpacity = haloAlpha()
+            drawCircle(shadow, shadowRadius, shadowCenter, alpha = haloOpacity)
+            drawCircle(body, radius)
+            clipPath(surface) {
+                drawCircle(shade, radius)
+                for (index in grooves.indices) {
+                    val groove = grooves[index]
+                    drawCircle(
+                        grooveLight,
+                        radius * groove.radius,
+                        alpha = groove.alpha,
+                        style = if (groove.seam) seam else fine,
+                    )
+                }
+            }
+        }
+    }
+
+/** Tiny matte flecks embedded in the pressing. */
+internal fun Modifier.pressedVinylGrain(accent: Color = portraitVinylTint(null)): Modifier =
+    drawWithCache {
+        val radius = size.minDimension / 2f
+        val grain = lerp(accent, Color.White, .33f)
+        val specks = PressedVinylTexture.grain
+        onDrawBehind {
+            for (index in specks.indices) {
+                val speck = specks[index]
+                drawCircle(
+                    grain,
+                    radius = radius * speck.size,
+                    center = center + Offset(speck.x, speck.y) * radius,
+                    alpha = speck.alpha,
+                )
+            }
+        }
+    }
+
+/** A very soft moving reflection on the wax; no orbiting particles or trails. */
+internal fun Modifier.pressedVinylGlints(
+    accent: Color,
+    elapsedSeconds: () -> Float,
+): Modifier = drawWithCache {
+    val radius = size.minDimension / 2f
+    val middle = Offset(size.width / 2f, size.height / 2f)
+    val surface = vinylRing(middle, radius)
+    val light = lerp(accent, Color.White, .29f)
+    val sweep = Brush.sweepGradient(
+        0f to Color.Transparent,
+        .14f to light.copy(alpha = .075f),
+        .29f to Color.Transparent,
+        1f to Color.Transparent,
+        center = middle,
+    )
+    onDrawBehind {
+        clipPath(surface) {
+            rotate(PressedVinylTexture.sheenAngle(elapsedSeconds()), pivot = middle) {
+                drawCircle(sweep, radius)
+            }
+        }
+    }
+}
+
+private fun vinylRing(middle: Offset, radius: Float): Path =
+    Path().apply {
+        fillType = PathFillType.EvenOdd
+        addOval(Rect(center = middle, radius = radius))
+        addOval(Rect(center = middle, radius = radius * VinylLayout.PORTRAIT_COVER_FRACTION))
+    }
+
+private fun vinylLobeStops(dark: Float, bright: Float): List<Pair<Float, Float>> {
+    val fill = (TurntableSheen.FILL_LOBE_DEGREES + 23f) / 360f
+    val key = (TurntableSheen.KEY_LOBE_DEGREES + 23f) / 360f
+    val shoulder = (dark + bright) / 2f
+    return listOf(
+        0f to dark,
+        fill - .12f to shoulder,
+        fill to bright,
+        fill + .12f to shoulder,
+        .5f to dark,
+        key - .12f to shoulder,
+        key to bright,
+        key + .12f to shoulder,
+        1f to dark,
+    )
+}
