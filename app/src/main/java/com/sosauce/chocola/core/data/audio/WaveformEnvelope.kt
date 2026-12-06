@@ -25,9 +25,16 @@ internal fun isLocalWaveformUri(value: String): Boolean {
             segments.size == 2 && segments[0] == "document" && segments[1].isNotEmpty() ||
                 segments.size == 4 && segments[0] == "tree" && segments[1].isNotEmpty() &&
                 segments[2] == "document" && segments[3].isNotEmpty()
+        "com.android.providers.media.documents" -> segments.size == 2 &&
+            segments[0] == "document" && MEDIA_DOCUMENT_AUDIO.matches(segments[1])
+        "com.android.providers.downloads.documents" -> segments.size == 2 &&
+            segments[0] == "document" && RAW_DOWNLOAD.matches(segments[1])
         else -> false
     }
 }
+
+private val MEDIA_DOCUMENT_AUDIO = Regex("audio(?:%3a|:)[0-9]+", RegexOption.IGNORE_CASE)
+private val RAW_DOWNLOAD = Regex("raw(?:%3a|:)(?:%2f).+", RegexOption.IGNORE_CASE)
 
 /** Fixed-size peak envelope across presentation timestamps; no decoded PCM is kept in memory. */
 internal class WaveformEnvelope(private val durationUs: Long) {
