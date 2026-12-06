@@ -37,6 +37,7 @@ import c2cw.bymusic.core.designsystem.CuteTheme
 import c2cw.bymusic.core.presentation.preferences.rememberAppTheme
 import c2cw.bymusic.core.presentation.preferences.rememberOledBlack
 import c2cw.bymusic.core.presentation.preferences.rememberPaletteStyle
+import c2cw.bymusic.core.presentation.preferences.rememberRandomLaunchAccent
 import c2cw.bymusic.core.presentation.preferences.rememberUseArtTheme
 import c2cw.bymusic.core.presentation.preferences.rememberUseSystemFont
 import c2cw.bymusic.core.presentation.util.toPaletteStyle
@@ -73,7 +74,7 @@ fun ChocolaTheme(
     val paletteStyle by rememberPaletteStyle()
     val isDark = isEffectiveDark(theme, isSystemInDarkTheme)
     val applyOled = shouldApplyOledBlack(theme, oledBlack, isSystemInDarkTheme)
-    val seedColor = rememberSeedColor(
+    val seedColor = rememberRandomLaunchAccent() ?: rememberSeedColor(
         isDark = isDark,
         useMaterialArt = useArtTheme,
         imageBitmap = artImageBitmap

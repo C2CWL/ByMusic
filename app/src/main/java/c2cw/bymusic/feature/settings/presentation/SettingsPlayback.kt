@@ -50,6 +50,7 @@ import c2cw.bymusic.core.presentation.preferences.rememberEnableEqualizer
 import c2cw.bymusic.core.presentation.preferences.rememberFfmpegDecoderFallback
 import c2cw.bymusic.core.domain.player.ReplayGainMode
 import c2cw.bymusic.core.presentation.preferences.rememberKeepAlive
+import c2cw.bymusic.core.presentation.preferences.rememberKeepPlaybackScreenOn
 import c2cw.bymusic.core.presentation.preferences.rememberReplayGainMode
 import c2cw.bymusic.core.presentation.preferences.rememberLocalCrossfade
 import c2cw.bymusic.core.presentation.preferences.rememberPauseOnMute
@@ -68,6 +69,7 @@ fun ColumnScope.SettingsPlayback(
 ) {
     var pauseOnMute by rememberPauseOnMute()
     var keepAlive by rememberKeepAlive()
+    var keepScreenOn by rememberKeepPlaybackScreenOn()
     var localCrossfade by rememberLocalCrossfade()
     var seekButtonsDuration by rememberSeekButtonsDuration()
     var enableEqualizer by rememberEnableEqualizer()
@@ -118,6 +120,13 @@ fun ColumnScope.SettingsPlayback(
             description = stringResource(R.string.local_crossfade_description),
             checked = localCrossfade,
             onCheckedChange = { localCrossfade = !localCrossfade },
+        )
+        SettingsRowDivider()
+        SettingsSwitch(
+            title = stringResource(R.string.keep_playback_screen_on),
+            description = stringResource(R.string.keep_playback_screen_on_description),
+            checked = keepScreenOn,
+            onCheckedChange = { keepScreenOn = it },
         )
     }
 

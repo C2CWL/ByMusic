@@ -3,17 +3,15 @@
 package c2cw.bymusic.feature.settings.presentation
 
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -27,10 +25,6 @@ import io.github.suqi8.coui.kmp.basic.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.retain.RetainedEffect
-import androidx.compose.runtime.retain.retain
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -57,7 +51,6 @@ import c2cw.bymusic.core.domain.player.PlayerActions
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.presentation.util.selfAlignHorizontally
 import c2cw.bymusic.feature.bakery.presentation.BakeryRoot
-import c2cw.bymusic.feature.playing.presentation.aod.AlwaysOnDisplay
 import c2cw.bymusic.feature.playing.presentation.expand.LocalPlayerSheet
 import c2cw.bymusic.feature.plugins.presentation.PluginsRoute
 import c2cw.bymusic.feature.plugins.presentation.PluginsViewModel
@@ -81,7 +74,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val backstack = rememberNavBackStack(initialScreen ?: SettingsScreen.Settings)
-    var showBackButton by retain { mutableStateOf(true) }
 
     val playerSheet = LocalPlayerSheet.current
     val goBack: () -> Unit = goBack@{
@@ -95,21 +87,15 @@ fun SettingsScreen(
         bottomBar = {
             Box {
                 MiniPlayerBarHost(musicState = musicState, modifier = Modifier.align(Alignment.BottomCenter))
-                AnimatedVisibility(
-                    visible = showBackButton,
-                    enter = slideInVertically { it },
-                    exit = slideOutVertically { it }
-                ) {
-                    AnimatedFab(
-                        onClick = goBack,
-                        modifier = Modifier
-                            .padding(start = 15.dp)
-                            .navigationBarsPadding()
-                            .selfAlignHorizontally(Alignment.Start),
-                        icon = R.drawable.back,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    )
-                }
+                AnimatedFab(
+                    onClick = goBack,
+                    modifier = Modifier
+                        .padding(start = 15.dp)
+                        .navigationBarsPadding()
+                        .selfAlignHorizontally(Alignment.Start),
+                    icon = R.drawable.back,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                )
             }
         }
     ) { paddingValues ->
@@ -159,40 +145,10 @@ fun SettingsScreen(
                     }
                 }
 
-                entry<SettingsScreen.Playback> {
-                    val viewModel = koinViewModel<PlaybackSettingsViewModel>()
-                    val state by viewModel.state.collectAsStateWithLifecycle()
+                entry<SettingsScreen.Playback> { PlaybackSettingsEntry(paddingValues) }
 
-                    SettingsSubpage(stringResource(R.string.playback_controls), paddingValues) {
-                        SettingsPlayback(
-                            state = state,
-                            onHandlePlaybackSettingsActions = viewModel::handlePlaybackSettingsActions
-                        )
-                    }
-                }
-
-                entry<SettingsScreen.AlwaysOnDisplay> {
-                    var showAod by retain { mutableStateOf(false) }
-
-                    RetainedEffect(showAod) {
-                        showBackButton = !showAod
-                        onRetire { showBackButton = true }
-                    }
-
-                    if (showAod) {
-                        AlwaysOnDisplay(
-                            title = musicState.track.title,
-                            artist = musicState.track.artist,
-                            showPause = musicState.showPauseButton,
-                            onHandlePlayerActions = onHandlePlayerActions,
-                            onExitAod = { showAod = false }
-                        )
-                    } else {
-                        ScrollPage(paddingValues) {
-                            AodSettings(onToggleAod = { toggle -> showAod = toggle })
-                        }
-                    }
-                }
+                // Older saved navigation state may still contain this key.
+                entry<SettingsScreen.AlwaysOnDisplay> { PlaybackSettingsEntry(paddingValues) }
 
                 entry<SettingsScreen.Backup> {
                     val viewModel = koinViewModel<BackupViewModel>()
@@ -320,5 +276,18 @@ internal fun ObserveLibraryScanEvents(events: Flow<LibraryEvents>) {
             is LibraryEvents.RescanError -> event.errorMessage
         }
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+}
+
+
+@Composable
+private fun PlaybackSettingsEntry(paddingValues: PaddingValues) {
+    val viewModel = koinViewModel<PlaybackSettingsViewModel>()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    SettingsSubpage(stringResource(R.string.playback_controls), paddingValues) {
+        SettingsPlayback(
+            state = state,
+            onHandlePlaybackSettingsActions = viewModel::handlePlaybackSettingsActions,
+        )
     }
 }

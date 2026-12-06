@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -28,25 +28,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import io.github.suqi8.coui.kmp.basic.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import io.github.suqi8.coui.kmp.basic.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import io.github.suqi8.coui.kmp.basic.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -62,6 +55,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +65,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import c2cw.bymusic.R
+import io.github.suqi8.coui.kmp.basic.ButtonDefaults as CouiButtonDefaults
+import io.github.suqi8.coui.kmp.basic.Checkbox as CouiCheckbox
+import io.github.suqi8.coui.kmp.basic.Text as CouiText
+import io.github.suqi8.coui.kmp.basic.TextButton as CouiTextButton
+import io.github.suqi8.coui.kmp.basic.TextField as CouiTextField
+import io.github.suqi8.coui.kmp.basic.TextFieldMode
+import io.github.suqi8.coui.kmp.layout.DialogButtonBar
+import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
+import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.window.WindowBottomSheet
+import io.github.suqi8.coui.kmp.window.WindowDialog
 import c2cw.bymusic.core.data.plugin.PluginCandidate
 import c2cw.bymusic.core.data.plugin.PluginCatalog
 import c2cw.bymusic.core.data.plugin.PluginCatalogEntry
@@ -187,17 +194,24 @@ private fun PluginsScreen(
     state.variablesEditor?.let { VariablesDialog(it, viewModel) }
     state.renameEditor?.let { RenameDialog(it, viewModel) }
     state.confirmDelete?.let { entry ->
-        AlertDialog(
+        WindowDialog(
+            show = true,
             onDismissRequest = viewModel::dismissDelete,
-            title = { Text(stringResource(R.string.plugins_delete_title)) },
-            text = { Text(stringResource(R.string.plugins_delete_body, entry.displayName)) },
-            confirmButton = {
-                TextButton(onClick = viewModel::confirmDelete) {
-                    Text(stringResource(R.string.plugins_delete), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = viewModel::dismissDelete) { Text(stringResource(R.string.plugins_cancel)) } }
-        )
+            title = stringResource(R.string.plugins_delete_title),
+            summary = stringResource(R.string.plugins_delete_body, entry.displayName),
+        ) {
+            DialogButtonBar(
+                negative = DialogButtonBarAction(
+                    text = stringResource(R.string.plugins_cancel),
+                    onClick = viewModel::dismissDelete,
+                ),
+                positive = null,
+                neutral = DialogButtonBarAction(
+                    text = stringResource(R.string.plugins_delete),
+                    onClick = viewModel::confirmDelete,
+                ),
+            )
+        }
     }
 }
 
@@ -338,10 +352,11 @@ private fun PluginSourceDialog(sourceUrl: String, onClose: () -> Unit) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val title = stringResource(R.string.plugins_view_source_link)
-    AlertDialog(
+    WindowDialog(
+        show = true,
         onDismissRequest = onClose,
-        title = { Text(title) },
-        text = {
+        title = title,
+        customContent = {
             Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
                 SelectionContainer {
                     Text(
@@ -354,24 +369,25 @@ private fun PluginSourceDialog(sourceUrl: String, onClose: () -> Unit) {
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = {
-                scope.launch {
-                    val clip = ClipData.newPlainText(title, sourceUrl)
-                    // URLs may carry tokens: don't put the value in the system preview.
-                    clip.description.extras = PersistableBundle().apply {
-                        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+    ) {
+        DialogButtonBar(
+            negative = DialogButtonBarAction(stringResource(R.string.plugins_close), onClick = onClose),
+            positive = DialogButtonBarAction(
+                text = stringResource(R.string.plugins_copy_source_link),
+                recommended = true,
+                onClick = {
+                    scope.launch {
+                        val clip = ClipData.newPlainText(title, sourceUrl)
+                        // URLs may carry tokens: don't put the value in the system preview.
+                        clip.description.extras = PersistableBundle().apply {
+                            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                        }
+                        clipboard.setClipEntry(ClipEntry(clip))
                     }
-                    clipboard.setClipEntry(ClipEntry(clip))
-                }
-            }) {
-                Text(stringResource(R.string.plugins_copy_source_link))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onClose) { Text(stringResource(R.string.plugins_close)) }
-        },
-    )
+                },
+            ),
+        )
+    }
 }
 
 @Composable
@@ -411,83 +427,81 @@ private fun WarningBox(text: String, title: String? = null, lines: List<String> 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ImportSheet(sheet: ImportSheetState, viewModel: PluginsViewModel) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.readFile(uri)
     }
     val colors = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = viewModel::closeSheet, sheetState = sheetState) {
+    WindowBottomSheet(
+        show = true,
+        onDismissRequest = viewModel::closeSheet,
+        showDragHandle = true,
+        allowDismiss = !sheet.isInstalling,
+        title = stringResource(if (sheet.isUpdate) R.string.plugins_update_title else R.string.plugins_import_title),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
-                .padding(bottom = 16.dp),
+                .padding(start = 4.dp, end = 4.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                stringResource(if (sheet.isUpdate) R.string.plugins_update_title else R.string.plugins_import_title),
-                style = MaterialTheme.typography.headlineSmall
-            )
-
             if (!sheet.isUpdate && sheet.catalog == null) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = sheet.tab == ImportTab.FILE,
-                        onClick = { viewModel.selectTab(ImportTab.FILE) },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2)
-                    ) { Text(stringResource(R.string.plugins_tab_file)) }
-                    SegmentedButton(
-                        selected = sheet.tab == ImportTab.LINK,
-                        onClick = { viewModel.selectTab(ImportTab.LINK) },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2)
-                    ) { Text(stringResource(R.string.plugins_tab_link)) }
-                }
+                PluginImportModePicker(sheet.tab, viewModel::selectTab)
 
                 when (sheet.tab) {
-                    ImportTab.FILE -> OutlinedButton(
+                    ImportTab.FILE -> Button(
                         onClick = { picker.launch(arrayOf("*/*")) },
                         enabled = !sheet.isReading && !sheet.isInstalling,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.plugins_pick_file)) }
+                    ) { CouiText(stringResource(R.string.plugins_pick_file)) }
 
                     ImportTab.LINK -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
+                            PluginFormField(
                                 value = sheet.url,
                                 onValueChange = viewModel::setUrl,
-                                label = { Text(stringResource(R.string.plugins_link_label)) },
-                                placeholder = { Text(stringResource(R.string.plugins_link_hint)) },
-                                singleLine = true,
+                                label = stringResource(R.string.plugins_link_label),
+                                hint = stringResource(R.string.plugins_link_hint),
                                 enabled = !sheet.isReading && !sheet.isInstalling,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             )
                             Spacer(Modifier.width(8.dp))
-                            Button(onClick = viewModel::readLink, enabled = !sheet.isReading && !sheet.isInstalling && sheet.url.isNotBlank()) {
-                                Text(stringResource(R.string.plugins_read))
-                            }
+                            Button(
+                                onClick = viewModel::readLink,
+                                enabled = !sheet.isReading && !sheet.isInstalling && sheet.url.isNotBlank(),
+                                minWidth = 0.dp,
+                                insideMargin = PaddingValues(horizontal = 12.dp),
+                                colors = CouiButtonDefaults.buttonColorsPrimary(),
+                            ) { CouiText(stringResource(R.string.plugins_read)) }
                         }
-                        TextButton(
+                        CouiTextButton(
+                            text = stringResource(R.string.plugins_subscription_save),
                             onClick = { viewModel.addSubscription(sheet.url) },
-                            enabled = !sheet.isReading && !sheet.isInstalling && sheet.url.startsWith("https://", true)
-                        ) { Text(stringResource(R.string.plugins_subscription_save)) }
+                            enabled = !sheet.isReading && !sheet.isInstalling && sheet.url.startsWith("https://", true),
+                            colors = CouiButtonDefaults.textButtonColorsTransparent(),
+                        )
                         if (sheet.subscriptions.isNotEmpty()) {
                             Text(stringResource(R.string.plugins_subscriptions_title), style = MaterialTheme.typography.titleSmall)
                             sheet.subscriptions.forEach { url ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(
+                                    CouiTextButton(
+                                        text = url,
                                         onClick = { viewModel.refreshSubscription(url) },
                                         enabled = !sheet.isReading && !sheet.isInstalling,
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text(url, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                    TextButton(
+                                        modifier = Modifier.weight(1f),
+                                        minWidth = 0.dp,
+                                        colors = CouiButtonDefaults.textButtonColorsTransparent(),
+                                    )
+                                    CouiTextButton(
+                                        text = stringResource(R.string.plugins_subscription_remove),
                                         onClick = { viewModel.removeSubscription(url) },
-                                        enabled = !sheet.isReading && !sheet.isInstalling
-                                    ) { Text(stringResource(R.string.plugins_subscription_remove)) }
+                                        enabled = !sheet.isReading && !sheet.isInstalling,
+                                        minWidth = 0.dp,
+                                        colors = CouiButtonDefaults.textButtonColorsTransparent(),
+                                    )
                                 }
                             }
                         }
@@ -505,12 +519,12 @@ private fun ImportSheet(sheet: ImportSheetState, viewModel: PluginsViewModel) {
             sheet.error?.let { Text(it, color = colors.error, style = MaterialTheme.typography.bodyMedium) }
 
             sheet.catalog?.let { catalog ->
-                TextButton(
+                CouiTextButton(
+                    text = stringResource(if (sheet.candidate != null) R.string.plugins_catalog_back else R.string.plugins_catalog_change),
                     onClick = if (sheet.candidate != null) viewModel::backToCatalog else viewModel::resetImport,
-                    enabled = !sheet.isReading && !sheet.isInstalling
-                ) {
-                    Text(stringResource(if (sheet.candidate != null) R.string.plugins_catalog_back else R.string.plugins_catalog_change))
-                }
+                    enabled = !sheet.isReading && !sheet.isInstalling,
+                    colors = CouiButtonDefaults.textButtonColorsTransparent(),
+                )
                 if (sheet.candidate == null) {
                     CatalogEntries(catalog, !sheet.isReading, viewModel::readCatalogEntry)
                 }
@@ -529,23 +543,31 @@ private fun ImportSheet(sheet: ImportSheetState, viewModel: PluginsViewModel) {
                     )
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = sheet.riskAccepted, onCheckedChange = viewModel::setRiskAccepted, enabled = !sheet.isInstalling)
+                    CouiCheckbox(
+                        state = if (sheet.riskAccepted) ToggleableState.On else ToggleableState.Off,
+                        onClick = { viewModel.setRiskAccepted(!sheet.riskAccepted) },
+                        enabled = !sheet.isInstalling,
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.plugins_risk_accept), style = MaterialTheme.typography.bodyMedium)
                 }
             }
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = viewModel::closeSheet, enabled = !sheet.isInstalling) {
-                    Text(stringResource(R.string.plugins_cancel))
-                }
-                if (sheet.catalog == null || sheet.candidate != null) {
-                    Spacer(Modifier.width(8.dp))
-                    Button(
+            DialogButtonBar(
+                negative = DialogButtonBarAction(
+                    text = stringResource(R.string.plugins_cancel),
+                    enabled = !sheet.isInstalling,
+                    onClick = viewModel::closeSheet,
+                ),
+                positive = if (sheet.catalog == null || sheet.candidate != null) {
+                    DialogButtonBarAction(
+                        text = stringResource(R.string.plugins_install),
+                        enabled = sheet.candidate != null && sheet.riskAccepted && !sheet.isInstalling,
+                        recommended = true,
                         onClick = viewModel::install,
-                        enabled = sheet.candidate != null && sheet.riskAccepted && !sheet.isInstalling
-                    ) { Text(stringResource(R.string.plugins_install)) }
-                }
-            }
+                    )
+                } else null,
+            )
         }
     }
 }
@@ -561,11 +583,11 @@ private fun CatalogEntries(catalog: PluginCatalog, enabled: Boolean, onSelect: (
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         items(catalog.entries, key = { it.url }) { entry ->
-            OutlinedButton(onClick = { onSelect(entry) }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { onSelect(entry) }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth()) {
                     val label = listOfNotNull(entry.name, entry.version).joinToString(" · ")
-                    if (label.isNotEmpty()) Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(entry.url, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (label.isNotEmpty()) CouiText(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    CouiText(entry.url, style = COUITheme.textStyles.bodyS, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -629,62 +651,137 @@ private fun InfoRow(label: String, value: String, valueColor: Color = MaterialTh
 }
 
 @Composable
+private fun PluginImportModePicker(selected: ImportTab, onSelect: (ImportTab) -> Unit) {
+    val colors = COUITheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().background(colors.backgroundElevated, shape)
+            .padding(3.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        listOf(ImportTab.FILE to R.string.plugins_tab_file, ImportTab.LINK to R.string.plugins_tab_link)
+            .forEach { (tab, label) ->
+                val active = selected == tab
+                Box(
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp).clip(shape)
+                        .background(if (active) colors.cardBackground else Color.Transparent)
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) })
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CouiText(
+                        text = stringResource(label),
+                        style = COUITheme.textStyles.buttonM,
+                        color = if (active) colors.labelPrimary else colors.labelSecondary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+    }
+}
+
+@Composable
+private fun PluginFormField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+    enabled: Boolean = true,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        CouiText(label, style = COUITheme.textStyles.bodyS, color = COUITheme.colorScheme.labelSecondary)
+        CouiTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            backgroundMode = TextFieldMode.Rectangle,
+            label = hint ?: label,
+            singleLine = true,
+            enabled = enabled,
+        )
+    }
+}
+
+@Composable
 private fun CodeDialog(state: CodeViewerState, onClose: () -> Unit) {
-    AlertDialog(
+    WindowDialog(
+        show = true,
         onDismissRequest = onClose,
-        title = { Text(state.title) },
-        text = {
+        title = state.title,
+        customContent = {
             Box(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 SelectionContainer {
                     Text(state.code, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.plugins_close)) } }
-    )
+    ) {
+        DialogButtonBar(
+            negative = null,
+            positive = DialogButtonBarAction(stringResource(R.string.plugins_close), onClick = onClose),
+        )
+    }
 }
 
 @Composable
 private fun RenameDialog(state: RenameEditorState, viewModel: PluginsViewModel) {
-    AlertDialog(
+    WindowDialog(
+        show = true,
         onDismissRequest = viewModel::closeRename,
-        title = { Text(stringResource(R.string.plugins_rename_title)) },
-        text = {
-            OutlinedTextField(
+        title = stringResource(R.string.plugins_rename_title),
+        customContent = {
+            PluginFormField(
                 value = state.value,
                 onValueChange = viewModel::setRenameValue,
-                label = { Text(stringResource(R.string.plugins_rename_label)) },
-                singleLine = true,
+                label = stringResource(R.string.plugins_rename_label),
             )
         },
-        confirmButton = { TextButton(onClick = viewModel::saveRename) { Text(stringResource(R.string.plugins_save)) } },
-        dismissButton = { TextButton(onClick = viewModel::closeRename) { Text(stringResource(R.string.plugins_cancel)) } }
-    )
+    ) {
+        DialogButtonBar(
+            negative = DialogButtonBarAction(stringResource(R.string.plugins_cancel), onClick = viewModel::closeRename),
+            positive = DialogButtonBarAction(
+                stringResource(R.string.plugins_save), recommended = true, onClick = viewModel::saveRename
+            ),
+        )
+    }
 }
 
 @Composable
 private fun VariablesDialog(state: VariablesEditorState, viewModel: PluginsViewModel) {
-    AlertDialog(
+    WindowDialog(
+        show = true,
         onDismissRequest = viewModel::closeVariables,
-        title = { Text(state.plugin.displayName) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.plugins_variables_hint), style = MaterialTheme.typography.bodySmall)
+        title = state.plugin.displayName,
+        customContent = {
+            Column(
+                Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                CouiText(
+                    stringResource(R.string.plugins_variables_hint),
+                    style = COUITheme.textStyles.bodyS,
+                    color = COUITheme.colorScheme.labelSecondary,
+                )
                 state.plugin.manifest.userVariables.forEach { v ->
-                    OutlinedTextField(
+                    PluginFormField(
                         value = state.values[v.key].orEmpty(),
                         onValueChange = { viewModel.setVariable(v.key, it) },
-                        label = { Text(v.name ?: v.key) },
-                        placeholder = { v.hint?.let { Text(it) } },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        label = v.name ?: v.key,
+                        hint = v.hint,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
         },
-        confirmButton = { TextButton(onClick = viewModel::saveVariables) { Text(stringResource(R.string.plugins_save)) } },
-        dismissButton = { TextButton(onClick = viewModel::closeVariables) { Text(stringResource(R.string.plugins_cancel)) } }
-    )
+    ) {
+        DialogButtonBar(
+            negative = DialogButtonBarAction(stringResource(R.string.plugins_cancel), onClick = viewModel::closeVariables),
+            positive = DialogButtonBarAction(
+                stringResource(R.string.plugins_save), recommended = true, onClick = viewModel::saveVariables
+            ),
+        )
+    }
 }
 
 internal fun methodLabel(method: String): String = when (method) {

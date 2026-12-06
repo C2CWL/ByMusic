@@ -47,6 +47,7 @@ import c2cw.bymusic.feature.splash.BrandSplashStyle
 import c2cw.bymusic.feature.splash.BrandSplashLaunchSettings
 import c2cw.bymusic.feature.splash.BrandSplashPace
 import com.sosauce.chocola.core.presentation.navigation.Screen
+import c2cw.bymusic.core.designsystem.theme.pickRandomLaunchAccent
 import c2cw.bymusic.core.designsystem.NewFolderPolicy
 import c2cw.bymusic.core.designsystem.NowPlayingButton
 import c2cw.bymusic.core.designsystem.toHiddenNowPlayingButtons
@@ -65,6 +66,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
@@ -82,6 +85,25 @@ import java.io.IOException
 class UserPreferences(
     private val context: Context
 ) {
+    /** The previous seed lives in DataStore; the selected seed never changes in this process. */
+    internal suspend fun randomAccentForLaunch(): Int = launchAccentMutex.withLock {
+        launchAccent?.let { return@withLock it }
+        val selected = try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.LAST_RANDOM_ACCENT] =
+                    pickRandomLaunchAccent(prefs[PreferencesKeys.LAST_RANDOM_ACCENT])
+            }[PreferencesKeys.LAST_RANDOM_ACCENT] ?: pickRandomLaunchAccent(null)
+        } catch (_: IOException) {
+            pickRandomLaunchAccent(null)
+        }
+        selected.also { launchAccent = it }
+    }
+
+    private companion object {
+        val launchAccentMutex = Mutex()
+        var launchAccent: Int? = null
+    }
+
 
     internal fun observeLyricTimingOffset(trackKey: String) =
         PreferencesKeys.lyricTimingOffset(trackKey).let { key ->
