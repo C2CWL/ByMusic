@@ -41,6 +41,8 @@ data object PreferencesKeys {
     val HAS_SEEN_TIP = booleanPreferencesKey("has_seen_tip")
     val SNAP_SPEED_N_PITCH = booleanPreferencesKey("snap_peed_n_pitch")
     val USE_ART_THEME = booleanPreferencesKey("use_art_theme")
+    val USE_RANDOM_ACCENT = booleanPreferencesKey("use_random_accent")
+    val LAST_RANDOM_ACCENT = intPreferencesKey("last_random_accent")
     val SHOW_X_BUTTON = booleanPreferencesKey("show_x_button")
     val SHOW_SHUFFLE_BUTTON = booleanPreferencesKey("show_shuffle_button")
     val SAF_TRACKS = stringSetPreferencesKey("saf_tracks")
@@ -98,8 +100,7 @@ data object PreferencesKeys {
     val FFMPEG_DECODER_FALLBACK = booleanPreferencesKey("FFMPEG_DECODER_FALLBACK")
     val REPLAY_GAIN_MODE = stringPreferencesKey("replay_gain_mode")
     val LOCAL_CROSSFADE = booleanPreferencesKey("LOCAL_CROSSFADE")
-    val AOD_ENABLE_GESTURES = booleanPreferencesKey("AOD_ENABLE_GESTURES")
-    val AOD_SHOW_CONTROLS = booleanPreferencesKey("AOD_SHOW_CONTROLS")
+    val KEEP_PLAYBACK_SCREEN_ON = booleanPreferencesKey("KEEP_PLAYBACK_SCREEN_ON")
     val AUTO_ADD_SUBFOLDERS = booleanPreferencesKey("AUTO_ADD_SUBFOLDERS")
     val NEW_FOLDER_POLICY = stringPreferencesKey("NEW_FOLDER_POLICY")
 

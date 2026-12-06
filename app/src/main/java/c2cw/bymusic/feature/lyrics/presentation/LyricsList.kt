@@ -4,9 +4,7 @@ import android.app.SearchManager
 import android.content.ClipData
 import android.content.Intent
 import android.os.SystemClock
-import android.view.WindowManager
 import android.widget.Toast
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
@@ -32,7 +30,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.derivedStateOf
@@ -157,7 +154,6 @@ private fun LyricsListContent(
     emptyLyrics: @Composable () -> Unit
 ) {
     val clipboardManager = LocalClipboard.current
-    val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val lyricsAlignment by rememberLyricsAlignment()
@@ -230,15 +226,6 @@ private fun LyricsListContent(
         if (suppressAutoScroll && !userScroll.active) {
             delay(LyricsLayout.AutoScrollResumeMs)
             suppressAutoScroll = false
-        }
-    }
-
-    DisposableEffect(Unit) {
-        val window = activity?.window
-
-        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose {
-            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 

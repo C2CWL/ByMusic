@@ -30,6 +30,7 @@ sealed class SettingsScreen : NavKey {
     @Serializable
     data object Navigation : SettingsScreen()
 
+    /** Legacy key retained only for restored navigation state; renders Playback settings. */
     @Serializable
     data object AlwaysOnDisplay : SettingsScreen()
 
