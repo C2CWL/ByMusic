@@ -92,6 +92,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.size.Precision
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.components.liquidGlass
 import c2cw.bymusic.core.domain.player.MusicState
@@ -125,6 +126,10 @@ import c2cw.bymusic.feature.playing.presentation.components.TurntableDisc
 import c2cw.bymusic.feature.playing.presentation.components.TurntableSharedState
 import c2cw.bymusic.feature.playing.presentation.components.containsCoverPoint
 import c2cw.bymusic.feature.playing.presentation.components.playerTurntableThemeState
+import c2cw.bymusic.feature.playing.presentation.components.containedCoverRotationScale
+import c2cw.bymusic.feature.playing.presentation.components.playbackCoverDecodeSidePx
+import c2cw.bymusic.feature.playing.presentation.components.playbackCoverMemoryKey
+import c2cw.bymusic.feature.playing.presentation.components.rememberEmbeddedPlaybackCover
 import c2cw.bymusic.feature.playing.presentation.components.rememberPlaybackArtworkShape
 import c2cw.bymusic.feature.playing.presentation.components.revealPlaybackArtworkShape
 import c2cw.bymusic.feature.playing.presentation.components.visiblePlaybackArtworkShape
@@ -598,7 +603,7 @@ internal fun PlayerSheet(
                 immersive = immersive,
                 rotateCover = rotateCover,
                 coverMask = coverMask,
-                immersiveNeedsRotationBleed = artworkShape != ArtworkShape.CIRCLE,
+                shapeMorph = shapeMorph,
                 rotation = { turntable.rotation.value },
                 lyricsVisible = lyricsVisible,
                 interactive = fullInteractive,
@@ -846,7 +851,7 @@ private fun SheetArtwork(
     immersive: Boolean,
     rotateCover: Boolean,
     coverMask: Shape,
-    immersiveNeedsRotationBleed: Boolean,
+    shapeMorph: Boolean,
     rotation: () -> Float,
     lyricsVisible: Boolean,
     interactive: Boolean,
@@ -855,9 +860,29 @@ private fun SheetArtwork(
     val colors = MaterialTheme.colorScheme
     val lyricsLabel = stringResource(R.string.lyrics)
     val context = LocalContext.current
-    val artUri = musicState.track.artUri
-    val request = remember(artUri, context) {
-        ImageRequest.Builder(context).data(artUri).crossfade(TURNTABLE_COVER_SWAP_MS).build()
+    val track = musicState.track
+    val artUri = track.artUri
+    // A configuration change can temporarily remove the endpoint geometry.
+    // Stay on the full-size cache path while the sheet owns the screen.
+    val fullScreen = state.ownsBack || state.settled == 1f
+    val decodeSide = playbackCoverDecodeSidePx(baseSide, fullScreen)
+    val embedded = rememberEmbeddedPlaybackCover(track, fullCover = decodeSide != null && !vinyl)
+    var embeddedFailed by remember(track.mediaId, embedded) { mutableStateOf(false) }
+    val original = embedded?.takeUnless { embeddedFailed }
+    val request = remember(artUri, context, original, decodeSide) {
+        ImageRequest.Builder(context)
+            .data(original ?: artUri)
+            .apply {
+                if (decodeSide != null) {
+                    size(decodeSide, decodeSide)
+                    precision(Precision.EXACT)
+                    if (original == null && artUri != null) {
+                        memoryCacheKey(playbackCoverMemoryKey(artUri, decodeSide))
+                    }
+                }
+            }
+            .crossfade(TURNTABLE_COVER_SWAP_MS)
+            .build()
     }
     // Mini and full use the same painter. Retain this track’s successful
     // frame if resizing briefly causes an image request to fail.
@@ -901,7 +926,8 @@ private fun SheetArtwork(
                     target = coverMask,
                     progress = smoothstep(.4f, if (portraitVinyl) .85f else 1f, g),
                 )
-                clip = true
+                // The frame can morph without turning that shape into a mask on the album.
+                clip = vinyl || !fullScreen || g < .45f
                 rotationZ = if (vinyl && rotateCover) VinylExpandMath.normalizeDegrees(rotation()) * VinylExpandMath.discAlpha(g) else 0f
                 alpha = when {
                     lyricsVisible -> 0f
@@ -910,7 +936,10 @@ private fun SheetArtwork(
                     else -> 1f
                 }
             }
-            .background(background)
+            .background(
+                background,
+                shape = if (!vinyl && fullScreen) coverMask else androidx.compose.ui.graphics.RectangleShape,
+            )
             .then(if (portraitVinyl) Modifier.drawBehind {
                 drawRect(portraitLabelColor, alpha = coverTint())
             } else Modifier)
@@ -940,20 +969,25 @@ private fun SheetArtwork(
             contentDescription = stringResource(R.string.artwork),
             placeholder = lastCover,
             onSuccess = { lastCover = it.painter },
+            onError = { if (original != null) embeddedFailed = true },
             error = lastCover,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().then(
-                if (immersive && rotateCover && !reduceMotion) Modifier.drawWithContent {
-                    // Draw the rotated bitmap inside the existing fixed mask without an
-                    // additional transformed hardware layer that can blank the large cover.
-                    val angle = VinylExpandMath.normalizeDegrees(immersiveSpin.value)
-                    val expanded = smoothstep(.72f, 1f, state.progress)
-                    val bleed = if (immersiveNeedsRotationBleed) PlayerExpandMath.lerp(1f, 1.415f, expanded) else 1f
-                    scale(bleed, bleed) {
-                        rotate(angle * expanded) { this@drawWithContent.drawContent() }
+            contentScale = if (vinyl) ContentScale.Crop else ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().drawWithContent {
+                val expanded = smoothstep(.72f, 1f, state.progress)
+                val angle = if (immersive && rotateCover && !reduceMotion) {
+                    VinylExpandMath.normalizeDegrees(immersiveSpin.value) * expanded
+                } else 0f
+                val frameInset = if (!vinyl && shapeMorph) PlayerExpandMath.lerp(1f, .94f, expanded) else 1f
+                // Keep every edge visible and rotate within the slot instead of adding bleed.
+                val contained = containedCoverRotationScale(angle) * frameInset
+                if (angle == 0f && contained == 1f) {
+                    drawContent()
+                } else {
+                    scale(contained, contained) {
+                        rotate(angle) { this@drawWithContent.drawContent() }
                     }
-                } else Modifier
-            )
+                }
+            }
         )
     }
 }
