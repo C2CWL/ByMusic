@@ -27,9 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import androidx.core.app.ShareCompat
@@ -64,6 +67,7 @@ fun MoreOptionsButton(
     onShrinkToSearchbar: () -> Unit = {},
     onHandlePlayerActions: (PlayerActions) -> Unit,
     hiddenButtons: Set<NowPlayingButton> = emptySet(),
+    quietChrome: Boolean = false,
 ) {
 
     var showDetailsDialog by remember { mutableStateOf(false) }
@@ -117,10 +121,17 @@ fun MoreOptionsButton(
             .collapseHorizontally(item)
             .size(IconButtonDefaults.smallContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide))
             .animateWidth(interactionSources[index])
-        val colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
-        )
+        val colors = if (quietChrome) {
+            IconButtonDefaults.iconButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            )
+        } else {
+            IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = contentColorFor(MaterialTheme.colorScheme.surfaceContainer),
+            )
+        }
 
         when (item.key) {
             NowPlayingButton.LYRICS -> IconButton(
@@ -132,7 +143,7 @@ fun MoreOptionsButton(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.lyrics_filled),
-                    contentDescription = null
+                    contentDescription = stringResource(R.string.lyrics)
                 )
             }
 
@@ -148,23 +159,24 @@ fun MoreOptionsButton(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.queue),
-                    contentDescription = null
+                    contentDescription = stringResource(R.string.queue)
                 )
             }
 
-            else -> IconButton(
-                onClick = {
-                    showMoreDialog = !showMoreDialog
-                },
-                shape = shape,
-                colors = colors,
-                interactionSource = interactionSources[index],
-                modifier = buttonModifier
-            ) {
-                AnimatedDrawable(
-                    drawable = AnimatedDrawableFile.MORE_HOR,
-                    atEnd = showMoreDialog
-                )
+            else -> {
+                val moreLabel = stringResource(R.string.more_options)
+                IconButton(
+                    onClick = { showMoreDialog = !showMoreDialog },
+                    shape = shape,
+                    colors = colors,
+                    interactionSource = interactionSources[index],
+                    modifier = buttonModifier.semantics { contentDescription = moreLabel },
+                ) {
+                    AnimatedDrawable(
+                        drawable = AnimatedDrawableFile.MORE_HOR,
+                        atEnd = showMoreDialog
+                    )
+                }
             }
         }
     }

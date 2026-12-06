@@ -1,23 +1,38 @@
 package c2cw.bymusic.feature.playing.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -28,11 +43,12 @@ import c2cw.bymusic.core.designsystem.components.ActionButtonsRow
 import c2cw.bymusic.core.designsystem.components.CuteSlider
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.domain.player.PlayerActions
-import c2cw.bymusic.core.presentation.components.TitleAndArtist
+import c2cw.bymusic.core.presentation.preferences.rememberCenterTitle
+import c2cw.bymusic.core.presentation.preferences.rememberShowAlbumName
 import c2cw.bymusic.feature.playing.presentation.components.QuickActionsRow
 import c2cw.bymusic.feature.playing.presentation.components.hasVisibleQuickActions
 
-/** The cover supplies the colors; the lower scrim keeps text legible on bright artwork. */
+/** Keep the blurred artwork visible at the top, then shade the lower controls for contrast. */
 @Composable
 internal fun ImmersivePlaybackBackdrop(artUri: String?, content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -42,15 +58,15 @@ internal fun ImmersivePlaybackBackdrop(artUri: String?, content: @Composable () 
                 model = artUri,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize().cloudy(90)
+                modifier = Modifier.matchParentSize().cloudy(76),
             )
         }
         Box(
             Modifier.matchParentSize().background(
                 Brush.verticalGradient(
-                    0f to colors.scrim.copy(alpha = .62f),
-                    .49f to colors.scrim.copy(alpha = .64f),
-                    1f to colors.scrim.copy(alpha = .88f)
+                    0f to colors.scrim.copy(alpha = .40f),
+                    .53f to colors.scrim.copy(alpha = .57f),
+                    1f to colors.scrim.copy(alpha = .87f),
                 )
             )
         )
@@ -66,57 +82,110 @@ internal fun ImmersiveNowPlayingBody(
     onHandlePlayerActions: (PlayerActions) -> Unit,
     onShowSpeed: () -> Unit,
     onOpenLyrics: () -> Unit,
-    artwork: @Composable (Modifier) -> Unit
+    artwork: @Composable (Modifier) -> Unit,
 ) {
-    val track = musicState.track
-    Column(
-        modifier = Modifier.fillMaxSize().padding(paddingValues)
-            .padding(start = 24.dp, end = 24.dp, bottom = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    BoxWithConstraints(
+        Modifier.fillMaxSize().padding(paddingValues)
+            .padding(start = 26.dp, end = 26.dp, bottom = 12.dp),
     ) {
-        artwork(Modifier.weight(1f, fill = false))
-        TitleAndArtist(
-            title = track.title,
-            artist = track.artist,
-            album = track.album,
-            isFavorite = track.isFavorite,
-            onToggleFavorite = {
-                track.mediaId.toLongOrNull()?.let { onHandlePlayerActions(PlayerActions.ToggleFavorite(it)) }
-            },
-            hiddenButtons = hiddenButtons
-        )
-        if (NowPlayingButton.LYRICS !in hiddenButtons) {
-            val line = musicState.lyrics.lastOrNull {
-                !it.isAccompaniment && it.timestamp <= musicState.position && it.lineLyrics.isNotBlank()
+        val coverSize = minOf(maxWidth * .94f, maxHeight * .51f)
+        val topSpace = (maxHeight * .062f).coerceIn(12.dp, 44.dp)
+        val sectionSpace = (maxHeight * .026f).coerceIn(8.dp, 21.dp)
+        Column(Modifier.fillMaxSize()) {
+            // The hero can scroll on short screens or with large fonts; the controls stay anchored.
+            Column(
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(sectionSpace),
+            ) {
+                Spacer(Modifier.height(topSpace))
+                artwork(Modifier.size(coverSize).shadow(18.dp, CircleShape, clip = false))
+                ImmersiveTitle(musicState)
+                if (NowPlayingButton.LYRICS !in hiddenButtons) {
+                    ImmersiveLyricPreview(musicState, onOpenLyrics)
+                }
+                Spacer(Modifier.height(4.dp))
             }
-            if (line != null) {
-                Text(
-                    text = line.lineLyrics,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().clickable(
-                        role = Role.Button,
-                        onClickLabel = stringResource(R.string.lyrics),
-                        onClick = onOpenLyrics
-                    ).padding(vertical = 3.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (hasVisibleQuickActions(hiddenButtons)) {
+                    QuickActionsRow(
+                        musicState = musicState,
+                        onShowSpeedCard = onShowSpeed,
+                        onHandlePlayerActions = onHandlePlayerActions,
+                        hiddenButtons = hiddenButtons,
+                        quietChrome = true,
+                    )
+                }
+                CuteSlider(
+                    musicState = musicState,
+                    onHandlePlayerActions = onHandlePlayerActions,
+                    timesBelow = true,
+                )
+                ActionButtonsRow(
+                    musicState = musicState,
+                    onHandlePlayerActions = onHandlePlayerActions,
+                    hiddenButtons = hiddenButtons,
+                    quietChrome = true,
                 )
             }
         }
-        if (hasVisibleQuickActions(hiddenButtons)) {
-            QuickActionsRow(
-                musicState = musicState,
-                onShowSpeedCard = onShowSpeed,
-                onHandlePlayerActions = onHandlePlayerActions,
-                hiddenButtons = hiddenButtons
-            )
+    }
+}
+
+@Composable
+private fun ImmersiveTitle(musicState: MusicState) {
+    val showAlbumName by rememberShowAlbumName()
+    val centerTitle by rememberCenterTitle()
+    val track = musicState.track
+    val colors = MaterialTheme.colorScheme
+    val align = if (centerTitle) TextAlign.Center else TextAlign.Start
+    val subtitle = listOf(track.artist, track.album.takeIf { showAlbumName }).filterNotNull()
+        .filter(String::isNotBlank).joinToString(" · ")
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = track.title,
+            style = MaterialTheme.typography.headlineMedium,
+            color = colors.onBackground,
+            maxLines = 1,
+            textAlign = align,
+            modifier = Modifier.fillMaxWidth().basicMarquee(),
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.onSurfaceVariant,
+            maxLines = 1,
+            textAlign = align,
+            modifier = Modifier.fillMaxWidth().basicMarquee(),
+        )
+    }
+}
+
+@Composable
+private fun ImmersiveLyricPreview(musicState: MusicState, onOpenLyrics: () -> Unit) {
+    val position by rememberUpdatedState(musicState.position)
+    val lyrics = musicState.lyrics
+    val preview by remember(lyrics) {
+        derivedStateOf {
+            val active = lyrics.lastOrNull {
+                !it.isAccompaniment && it.timestamp <= position && it.lineLyrics.isNotBlank()
+            }
+            active?.lineLyrics ?: lyrics.firstOrNull { !it.isAccompaniment && it.lineLyrics.isNotBlank() }?.lineLyrics
         }
-        CuteSlider(musicState = musicState, onHandlePlayerActions = onHandlePlayerActions)
-        ActionButtonsRow(
-            musicState = musicState,
-            onHandlePlayerActions = onHandlePlayerActions,
-            hiddenButtons = hiddenButtons
+    }
+    val lyricsLabel = stringResource(R.string.lyrics)
+    Box(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClickLabel = lyricsLabel, onClick = onOpenLyrics)
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = preview ?: lyricsLabel,
+            color = if (preview != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

@@ -65,7 +65,8 @@ fun CuteSlider(
     musicState: MusicState,
     onHandlePlayerActions: (PlayerActions) -> Unit,
     modifier: Modifier = Modifier,
-    compact: Boolean = false
+    compact: Boolean = false,
+    timesBelow: Boolean = false,
 ) {
     val haptics = LocalHapticFeedback.current
     val thumbStyle by rememberThumbStyle()
@@ -108,8 +109,8 @@ fun CuteSlider(
     val multiplier = if (dynamicDuration) musicState.speed else 1f
 
     val colors = MaterialTheme.colorScheme
-    val timeColor = if (compact) colors.onSurfaceVariant else colors.primary
-    val timeStyle = if (compact) MaterialTheme.typography.labelMedium else LocalTextStyle.current
+    val timeColor = if (compact || timesBelow) colors.onSurfaceVariant else colors.primary
+    val timeStyle = if (compact || timesBelow) MaterialTheme.typography.labelMedium else LocalTextStyle.current
     val times: @Composable () -> Unit = {
         Row(
             modifier = Modifier
@@ -170,7 +171,7 @@ fun CuteSlider(
         }
     }
     Column(modifier = modifier) {
-        if (!compact) times()
+        if (!compact && !timesBelow) times()
         Slider(
             state = sliderState,
             onValueChange = { newValue ->
@@ -230,6 +231,6 @@ fun CuteSlider(
                 }
             }
         )
-        if (compact) times()
+        if (compact || timesBelow) times()
     }
 }

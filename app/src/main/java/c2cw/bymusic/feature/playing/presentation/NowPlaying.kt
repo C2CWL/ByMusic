@@ -204,7 +204,8 @@ private fun NowPlayingContent(
                 onClose = onShrinkToSearchbar,
                 onNavigate = onNavigate,
                 onShrinkToSearchbar = onShrinkToSearchbar,
-                onHandlePlayerActions = onHandlePlayerActions
+                onHandlePlayerActions = onHandlePlayerActions,
+                quietChrome = immersive,
             )
         },
         bottomBar = {
@@ -319,7 +320,8 @@ internal fun NowPlayingTopBar(
     onNavigate: (Screen) -> Unit,
     onShrinkToSearchbar: () -> Unit,
     onHandlePlayerActions: (PlayerActions) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    quietChrome: Boolean = false,
 ) {
     TopAppBar(
         modifier = modifier,
@@ -336,10 +338,14 @@ internal fun NowPlayingTopBar(
                 IconButton(
                     onClick = onClose,
                     shapes = IconButtonDefaults.shapes(),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        contentColor = contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
-                    ),
+                    colors = if (quietChrome) {
+                        IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                    } else {
+                        IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
+                        )
+                    },
                     modifier = Modifier
                         .padding(start = 15.dp)
                         .size(IconButtonDefaults.smallContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide))
@@ -347,7 +353,7 @@ internal fun NowPlayingTopBar(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.arrow_down),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.close),
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -360,7 +366,8 @@ internal fun NowPlayingTopBar(
                 onNavigate = onNavigate,
                 onShrinkToSearchbar = onShrinkToSearchbar,
                 onHandlePlayerActions = onHandlePlayerActions,
-                hiddenButtons = hiddenButtons
+                hiddenButtons = hiddenButtons,
+                quietChrome = quietChrome,
             )
         }
     )
