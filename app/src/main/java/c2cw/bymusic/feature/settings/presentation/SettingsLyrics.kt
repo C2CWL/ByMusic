@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import c2cw.bymusic.R
+import c2cw.bymusic.core.data.fonts.FontSlot
 import c2cw.bymusic.core.designsystem.LyricsAlignment
 import c2cw.bymusic.core.presentation.preferences.rememberArtLyrics
 import c2cw.bymusic.core.presentation.preferences.rememberLyricsAlignment
@@ -116,6 +117,8 @@ fun ColumnScope.SettingsLyrics() {
                 Icon(painterResource(R.drawable.add), stringResource(R.string.lyrics_font_larger))
             }
         }
+        SettingsRowDivider()
+        FontFileSettings(FontSlot.Lyrics)
         SettingsRowDivider()
         SettingsSwitch(
             title = stringResource(R.string.art_lyrics),
