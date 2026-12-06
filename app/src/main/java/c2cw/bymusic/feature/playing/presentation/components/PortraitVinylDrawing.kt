@@ -24,11 +24,12 @@ internal fun Modifier.pressedVinyl(
         val radius = size.minDimension / 2f
         val middle = Offset(size.width / 2f, size.height / 2f)
         val label = VinylLayout.PORTRAIT_COVER_FRACTION
-        val deepest = Color(0xFF080A0E)
-        val innerChannel = lerp(deepest, accent, .53f)
-        val mainWax = lerp(deepest, accent, .67f)
-        val outerWax = lerp(deepest, accent, .35f)
-        val grooveSeat = lerp(deepest, accent, .24f)
+        val deepest = Color(0xFF080E19)
+        val waxTint = lerp(midnightVinylWax, accent, .24f)
+        val innerChannel = lerp(deepest, waxTint, .77f)
+        val mainWax = lerp(deepest, waxTint, .67f)
+        val outerWax = lerp(deepest, waxTint, .39f)
+        val grooveSeat = lerp(deepest, waxTint, .46f)
         val body = Brush.radialGradient(
             0f to portraitLabelColor,
             (label - .006f) to portraitLabelColor,
@@ -36,7 +37,8 @@ internal fun Modifier.pressedVinyl(
             (label + .018f) to grooveSeat,
             (label + .048f) to innerChannel,
             .66f to mainWax,
-            .80f to mainWax,
+            .79f to lerp(mainWax, deepest, .19f),
+            .875f to mainWax,
             .94f to outerWax,
             .985f to deepest,
             1f to deepest,
@@ -44,26 +46,26 @@ internal fun Modifier.pressedVinyl(
             radius = radius,
         )
         val surface = vinylRing(middle, radius)
-        val softLight = lerp(accent, Color.White, .23f)
+        val softLight = lerp(waxTint, Color.White, .46f)
         // Screen-space lighting falls across the grooves, rather than lighting
         // the entire radius uniformly or outlining it with a neon ring.
         val shade = Brush.sweepGradient(
-            *vinylLobeStops(.42f, .025f).map { (position, opacity) ->
+            *vinylLobeStops(.36f, .035f).map { (position, opacity) ->
                 position to deepest.copy(alpha = opacity)
             }.toTypedArray(),
             center = middle,
         )
         val grooveLight = Brush.sweepGradient(
-            *vinylLobeStops(.16f, .88f).map { (position, opacity) ->
+            *vinylLobeStops(.25f, .95f).map { (position, opacity) ->
                 position to softLight.copy(alpha = opacity)
             }.toTypedArray(),
             center = middle,
         )
         val shadowCenter = middle + Offset(0f, radius * .040f)
-        val shadowRadius = radius * 1.045f
+        val shadowRadius = radius * 1.09f
         val shadow = Brush.radialGradient(
             .90f to Color.Black.copy(alpha = .40f),
-            .978f to Color.Black.copy(alpha = .22f),
+            .965f to waxTint.copy(alpha = .12f),
             1f to Color.Transparent,
             center = shadowCenter,
             radius = shadowRadius,
@@ -94,7 +96,7 @@ internal fun Modifier.pressedVinyl(
 internal fun Modifier.pressedVinylGrain(accent: Color = portraitVinylTint(null)): Modifier =
     drawWithCache {
         val radius = size.minDimension / 2f
-        val grain = lerp(accent, Color.White, .33f)
+        val grain = lerp(lerp(midnightVinylWax, accent, .24f), Color.White, .55f)
         val specks = PressedVinylTexture.grain
         onDrawBehind {
             for (index in specks.indices) {

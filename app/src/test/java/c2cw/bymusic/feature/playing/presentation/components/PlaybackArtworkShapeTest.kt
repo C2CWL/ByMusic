@@ -16,6 +16,13 @@ import org.junit.Test
 
 class PlaybackArtworkShapeTest {
     @Test
+    fun portraitVinylDefaultIsCircularButOtherSelectedShapesStayAvailable() {
+        assertEquals(ArtworkShape.CIRCLE, portraitVinylCoverSelection(ArtworkShape.ROUNDED))
+        assertEquals(ArtworkShape.CIRCLE, portraitVinylCoverSelection(ArtworkShape.CIRCLE))
+        assertEquals("flower", portraitVinylCoverSelection("flower"))
+    }
+
+    @Test
     fun togglingPlaybackChangesShapeOnlyWhenMorphIsEnabled() {
         val selected = ArtworkShape.COOKIE_9
         assertEquals(ArtworkShape.CIRCLE, playbackArtworkTarget(selected, morph = true, playing = false))

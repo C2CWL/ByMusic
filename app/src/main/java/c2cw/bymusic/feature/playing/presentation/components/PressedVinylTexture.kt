@@ -32,7 +32,7 @@ internal object PressedVinylTexture {
                 val seam = index in seams
                 Groove(
                     radius = inner + fraction * (.978f - inner),
-                    alpha = if (seam) .070f + random.nextFloat() * .040f else .022f + random.nextFloat() * .048f,
+                    alpha = if (seam) .085f + random.nextFloat() * .035f else .025f + random.nextFloat() * .057f,
                     seam = seam,
                 )
             }
@@ -45,12 +45,12 @@ internal object PressedVinylTexture {
             List(270) { index ->
                 val angle = random.nextDouble() * 2 * PI
                 val distance = sqrt(inner * inner + random.nextFloat() * (outer * outer - inner * inner))
-                val coarse = index % 34 == 0
+                val coarse = index % 18 == 0
                 Speck(
                     x = cos(angle).toFloat() * distance,
                     y = sin(angle).toFloat() * distance,
                     size = if (coarse) .0018f + random.nextFloat() * .0012f else .00065f + random.nextFloat() * .0012f,
-                    alpha = if (coarse) .10f + random.nextFloat() * .12f else .020f + random.nextFloat() * .060f,
+                    alpha = if (coarse) .12f + random.nextFloat() * .12f else .034f + random.nextFloat() * .078f,
                 )
             }
         }
