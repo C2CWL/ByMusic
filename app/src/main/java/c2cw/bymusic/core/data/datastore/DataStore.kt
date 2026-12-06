@@ -43,7 +43,8 @@ data object PreferencesKeys {
     val SHOW_SHUFFLE_BUTTON = booleanPreferencesKey("show_shuffle_button")
     val SAF_TRACKS = stringSetPreferencesKey("saf_tracks")
     val GROUP_BY_FOLDERS = booleanPreferencesKey("GROUP_BY_FOLDERS")
-    val CAROUSEL = booleanPreferencesKey("CAROUSEL")
+    val CAROUSEL = booleanPreferencesKey("CAROUSEL") // Legacy playback swipe setting.
+    val PLAYBACK_SWIPE_MODE = stringPreferencesKey("PLAYBACK_SWIPE_MODE")
     val MEDIA_INDEX_TO_MEDIA_ID = stringPreferencesKey("MEDIA_INDEX_TO_MEDIA_ID")
     val NUMBER_OF_ALBUM_GRIDS = intPreferencesKey("NUMBER_OF_ALBUM_GRIDS")
     val HIDDEN_FOLDERS = stringSetPreferencesKey("HIDDEN_FOLDERS")

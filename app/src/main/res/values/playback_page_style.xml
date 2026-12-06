@@ -7,5 +7,8 @@
     <string name="playback_page_vinyl_desc">保留唱片、唱针和黑胶动画</string>
     <string name="playback_page_immersive">沉浸</string>
     <string name="playback_page_immersive_desc">大圆封面，背景随专辑配色变化</string>
-    <string name="playback_page_swipe_desc">开启后左右滑动切歌；关闭后横滑打开歌词。三种样式共用。</string>
+    <string name="playback_swipe_title">播放页滑动手势</string>
+    <string name="playback_swipe_lyrics">横滑切换歌词</string>
+    <string name="playback_swipe_tracks">横滑切歌</string>
+    <string name="playback_swipe_split">横滑封面切歌词，横滑其他区域切歌</string>
 </resources>

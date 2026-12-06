@@ -98,7 +98,7 @@ import c2cw.bymusic.core.presentation.components.MiniPlayerFace
 import c2cw.bymusic.core.presentation.components.drawMusicPosition
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.presentation.preferences.rememberArtLyrics
-import c2cw.bymusic.core.presentation.preferences.rememberCarousel
+import c2cw.bymusic.core.presentation.preferences.rememberPlaybackSwipeMode
 import c2cw.bymusic.core.presentation.preferences.rememberIsLandscape
 import c2cw.bymusic.core.designsystem.PlaybackPageStyle
 import c2cw.bymusic.core.presentation.preferences.rememberPlaybackPageStyle
@@ -143,7 +143,7 @@ internal fun PlayerSheet(
     val (pageStyle) = rememberPlaybackPageStyle()
     val vinyl = pageStyle == PlaybackPageStyle.VINYL
     val immersive = pageStyle == PlaybackPageStyle.IMMERSIVE
-    val swipeChangesTrack by rememberCarousel()
+    val (swipeMode) = rememberPlaybackSwipeMode()
     val landscape = rememberIsLandscape()
     val portraitVinyl = vinyl && !landscape
     val artworkSeed = rememberPlayerArtworkSeed(musicState.track.artUri.takeIf { musicState.isPlayerReady })
@@ -357,10 +357,18 @@ internal fun PlayerSheet(
                 .then(if (fullInteractive) {
                     Modifier.playbackHorizontalSwipe(
                         rtl = rtl,
-                        showingLyrics = false,
-                        changesTrack = swipeChangesTrack,
-                        onSwipe = { forward ->
-                            if (swipeChangesTrack) {
+                        targetAt = { down ->
+                            swipeMode.target(
+                                startsOnCover = swipeMode == PlaybackSwipeMode.SPLIT && playbackCoverHit(
+                                    x = down.x,
+                                    y = down.y,
+                                    bounds = if (vinyl) record else cover,
+                                    round = vinyl || immersive,
+                                ),
+                            )
+                        },
+                        onSwipe = { target, forward ->
+                            if (target == PlaybackSwipeTarget.TRACK) {
                                 onHandlePlayerActions(
                                     if (forward) PlayerActions.SeekToNextMusic
                                     else PlayerActions.SeekToPreviousMusic
@@ -571,8 +579,8 @@ internal fun PlayerSheet(
                     Box(
                         Modifier.fillMaxSize().playbackHorizontalSwipe(
                             rtl = rtl,
-                            showingLyrics = true,
-                            onSwipe = { state.closeLyrics() },
+                            targetAt = { PlaybackSwipeTarget.CLOSE_LYRICS },
+                            onSwipe = { _, _ -> state.closeLyrics() },
                         )
                     ) {
                         VinylLyricsLayer(
@@ -597,7 +605,9 @@ internal fun PlayerSheet(
                 val lyricsBackground = MaterialTheme.colorScheme.background
                 Box(
                     Modifier.fillMaxSize()
-                        .playbackHorizontalSwipe(rtl, showingLyrics = true) { state.closeLyrics() }
+                        .playbackHorizontalSwipe(rtl, targetAt = { PlaybackSwipeTarget.CLOSE_LYRICS }) { _, _ ->
+                            state.closeLyrics()
+                        }
                         .graphicsLayer {
                             val p = state.lyricsProgress.coerceIn(0f, 1f)
                             alpha = p
@@ -759,28 +769,28 @@ private fun Modifier.sheetDrag(
 @Composable
 private fun Modifier.playbackHorizontalSwipe(
     rtl: Boolean,
-    showingLyrics: Boolean,
-    changesTrack: Boolean = false,
-    onSwipe: (forward: Boolean) -> Unit,
+    targetAt: (Offset) -> PlaybackSwipeTarget,
+    onSwipe: (target: PlaybackSwipeTarget, forward: Boolean) -> Unit,
 ): Modifier {
     val action by rememberUpdatedState(onSwipe)
-    return pointerInput(rtl, showingLyrics, changesTrack) {
+    val currentTargetAt by rememberUpdatedState(targetAt)
+    return pointerInput(rtl) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
+            // Lock the action at touch-down. Crossing the cover mid-swipe must not switch tracks.
+            val target = currentTargetAt(down.position)
             var travel = Offset.Zero
             val threshold = (size.width * .16f).coerceIn(48.dp.toPx(), 84.dp.toPx())
             val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
                 travel = change.position - down.position
-                if (acceptsPlaybackSwipe(
-                        travel.x, travel.y, viewConfiguration.touchSlop, showingLyrics, rtl, changesTrack
-                    )) change.consume()
+                if (target.accepts(travel.x, travel.y, viewConfiguration.touchSlop, rtl)) change.consume()
             } ?: return@awaitEachGesture
             val completed = horizontalDrag(drag.id) { change ->
                 travel = change.position - down.position
                 change.consume()
             }
-            if (completed && acceptsPlaybackSwipe(travel.x, travel.y, threshold, showingLyrics, rtl, changesTrack)) {
-                action(isPlaybackSwipeForward(travel.x, rtl))
+            if (completed && target.accepts(travel.x, travel.y, threshold, rtl)) {
+                action(target, isPlaybackSwipeForward(travel.x, rtl))
             }
         }
     }

@@ -61,7 +61,8 @@ import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.domain.player.PlayerActions
 import c2cw.bymusic.core.presentation.preferences.rememberArtLyrics
 import c2cw.bymusic.core.presentation.preferences.rememberArtworkShape
-import c2cw.bymusic.core.presentation.preferences.rememberCarousel
+import c2cw.bymusic.core.presentation.preferences.rememberPlaybackSwipeMode
+import c2cw.bymusic.feature.playing.presentation.expand.PlaybackSwipeMode
 import c2cw.bymusic.core.presentation.preferences.rememberIsLandscape
 import c2cw.bymusic.core.presentation.preferences.rememberNowPlayingShapeMorph
 import c2cw.bymusic.feature.lyrics.presentation.LyricsList
@@ -159,7 +160,8 @@ fun Artwork(
         return
     }
 
-    val useCarousel by rememberCarousel()
+    val (swipeMode) = rememberPlaybackSwipeMode()
+    val useCarousel = swipeMode == PlaybackSwipeMode.TRACKS
     var artworkShape by rememberArtworkShape()
     val artLyrics by rememberArtLyrics()
     val shapeMorph by rememberNowPlayingShapeMorph()

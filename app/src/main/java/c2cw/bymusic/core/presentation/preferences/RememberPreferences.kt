@@ -8,6 +8,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import c2cw.bymusic.feature.playing.presentation.expand.PlaybackSwipeMode
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.ALBUM_SORT
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.AOD_ENABLE_GESTURES
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.AOD_SHOW_CONTROLS
@@ -39,6 +40,7 @@ import c2cw.bymusic.core.data.datastore.PreferencesKeys.NOW_PLAYING_HIDDEN_BUTTO
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.NOW_PLAYING_SHAPE_MORPH
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.NUMBER_OF_ALBUM_GRIDS
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.PALETTE_STYLE
+import c2cw.bymusic.core.data.datastore.PreferencesKeys.PLAYBACK_SWIPE_MODE
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.PAUSE_ON_MUTE
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.PLAYLIST_SORT
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.REGEX_FILTER
@@ -122,8 +124,11 @@ fun rememberGroupByFolders() =
     rememberPreference(key = GROUP_BY_FOLDERS, defaultValue = false)
 
 @Composable
-fun rememberCarousel() =
-    rememberPreference(key = CAROUSEL, defaultValue = false)
+internal fun rememberPlaybackSwipeMode(): Pair<PlaybackSwipeMode, (PlaybackSwipeMode) -> Unit> {
+    val legacy by rememberPreference(key = CAROUSEL, defaultValue = false)
+    val (stored, setStored) = rememberPreference(key = PLAYBACK_SWIPE_MODE, defaultValue = "")
+    return PlaybackSwipeMode.fromStored(stored, legacy) to { setStored(it.storedValue) }
+}
 
 @Composable
 fun rememberAlbumGrids() =
