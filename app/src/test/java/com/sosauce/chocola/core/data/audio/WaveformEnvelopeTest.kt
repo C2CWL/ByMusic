@@ -13,6 +13,8 @@ class WaveformEnvelopeTest {
             "content://media/9A2F-144C/audio/media/4",
             "content://com.android.externalstorage.documents/document/primary%3AMusic%2Fa.mp3",
             "file:///storage/emulated/0/Music/song.mp3",
+            "content://com.android.providers.media.documents/document/audio%3A42",
+            "content://com.android.providers.downloads.documents/document/raw%3A%2Fstorage%2Femulated%2F0%2FDownload%2Fsong.flac",
         ).forEach { assertTrue(it, isLocalWaveformUri(it)) }
         listOf(
             "https://example.com/audio",
@@ -21,6 +23,8 @@ class WaveformEnvelopeTest {
             "content://com.google.android.apps.docs/storage/song",
             "content://media/picker/0/com.example.cloud/media/12",
             "content://media/external/video/media/18",
+            "content://com.android.providers.media.documents/document/video%3A42",
+            "content://com.android.providers.downloads.documents/document/msf%3A42",
             "content://media/external/audio/media/18?source=https%3A%2F%2Fexample.com",
         ).forEach { assertFalse(it, isLocalWaveformUri(it)) }
     }
