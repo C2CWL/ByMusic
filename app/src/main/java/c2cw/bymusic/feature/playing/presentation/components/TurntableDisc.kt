@@ -187,7 +187,8 @@ internal fun TurntableDisc(
     val labelShape = coverShape ?: run {
         val artworkShape by rememberArtworkShape()
         val shapeMorph by rememberNowPlayingShapeMorph()
-        rememberPlaybackArtworkShape(artworkShape, shapeMorph, musicState.isPlaying, animationsDisabled)
+        val selection = if (portrait) portraitVinylCoverSelection(artworkShape) else artworkShape
+        rememberPlaybackArtworkShape(selection, shapeMorph, musicState.isPlaying, animationsDisabled)
     }
     val legacyTexture = remember(accent, portrait) {
         if (portrait) Modifier else Modifier.legacyVinyl(accent)

@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -130,6 +131,7 @@ import c2cw.bymusic.feature.playing.presentation.components.visiblePlaybackArtwo
 import c2cw.bymusic.feature.playing.presentation.components.portraitLabelColor
 import c2cw.bymusic.feature.playing.presentation.components.portraitLabelIcon
 import c2cw.bymusic.feature.playing.presentation.components.portraitVinylBackdrop
+import c2cw.bymusic.feature.playing.presentation.components.portraitVinylCoverSelection
 import c2cw.bymusic.feature.playing.presentation.components.rememberPlayerArtworkSeed
 import c2cw.bymusic.feature.playing.presentation.components.rememberPortraitVinylAccent
 import c2cw.bymusic.feature.playing.presentation.components.turntableBackdrop
@@ -154,14 +156,15 @@ internal fun PlayerSheet(
     val immersive = pageStyle == PlaybackPageStyle.IMMERSIVE
     val artworkShape by rememberArtworkShape()
     val shapeMorph by rememberNowPlayingShapeMorph()
-    val selectedMask = rememberPlaybackArtworkShape(artworkShape, shapeMorph, musicState.isPlaying, systemAnimationsDisabled())
-    val coverMask = remember(selectedMask) {
-        visiblePlaybackArtworkShape(selectedMask, RoundedCornerShape(12.dp))
-    }
     val rotateCover by rememberPlaybackCoverRotation()
     val (swipeMode) = rememberPlaybackSwipeMode()
     val landscape = rememberIsLandscape()
     val portraitVinyl = vinyl && !landscape
+    val coverSelection = if (portraitVinyl) portraitVinylCoverSelection(artworkShape) else artworkShape
+    val selectedMask = rememberPlaybackArtworkShape(coverSelection, shapeMorph, musicState.isPlaying, systemAnimationsDisabled())
+    val coverMask = remember(selectedMask, portraitVinyl) {
+        visiblePlaybackArtworkShape(selectedMask, if (portraitVinyl) CircleShape else RoundedCornerShape(12.dp))
+    }
     val artworkSeed = rememberPlayerArtworkSeed(musicState.track.artUri.takeIf { musicState.isPlayerReady })
     val turntableTheme = if (vinyl && landscape) playerTurntableThemeState(artworkSeed) else null
     val reflected = if (portraitVinyl) rememberPortraitVinylAccent(artworkSeed) else null

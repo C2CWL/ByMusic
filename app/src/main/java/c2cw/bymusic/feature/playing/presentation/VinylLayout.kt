@@ -6,9 +6,9 @@ import c2cw.bymusic.core.designsystem.NowPlayingButton
  * Layout rules shared by the portrait and landscape turntable pages.
  */
 internal object VinylLayout {
-    const val PORTRAIT_DISC_FRACTION = .94f
-    const val PORTRAIT_DISC_BLEED = .11f
-    const val PORTRAIT_COVER_FRACTION = .54f
+    const val PORTRAIT_DISC_FRACTION = .97f
+    const val PORTRAIT_DISC_BLEED = .122f
+    const val PORTRAIT_COVER_FRACTION = .505f
 
     fun portraitDiscOffset(side: Float, rtl: Boolean): Float =
         side * PORTRAIT_DISC_BLEED * if (rtl) 1f else -1f

@@ -32,6 +32,10 @@ internal fun rememberPlaybackArtworkShape(
     ArtworkShape.toShape(playbackArtworkTarget(selection, morph, playing))
 }
 
+/** The record defaults to a circular print without changing other playback styles. */
+internal fun portraitVinylCoverSelection(selection: String): String =
+    if (selection == ArtworkShape.ROUNDED) ArtworkShape.CIRCLE else selection
+
 internal fun playbackArtworkTarget(selection: String, morph: Boolean, playing: Boolean): String =
     if (morph && !playing) ArtworkShape.CIRCLE else selection
 
