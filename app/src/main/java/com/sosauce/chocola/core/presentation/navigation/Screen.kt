@@ -31,6 +31,9 @@ sealed class Screen : NavKey {
     ) : Screen()
 
     @Serializable
+    data object About : Screen()
+
+    @Serializable
     data object Albums : Screen()
 
     @Serializable
