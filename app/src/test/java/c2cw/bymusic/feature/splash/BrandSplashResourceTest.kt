@@ -58,11 +58,44 @@ class BrandSplashResourceTest {
         val icons = locate("src/main/java/com/sosauce/chocola/app/LauncherIcons.kt").readText()
         val aliases = Regex("""<activity-alias android:name="com\.sosauce\.chocola\.([\w]+)"[^>]+android:icon="@mipmap/([\w]+)"""")
             .findAll(manifest).associate { it.groupValues[1] to it.groupValues[2] }
-        assertEquals(12, aliases.size)
-        val catalog = Regex("""LauncherIcon\("([\w]+)", "[^"]+", R.drawable.([\w]+)\)""")
+        assertEquals(13, aliases.size)
+        val aliasConstants = Regex("""const val (\w+_ALIAS) = "([\w]+)"""")
             .findAll(icons).associate { it.groupValues[1] to it.groupValues[2] }
+        val catalog = Regex("""LauncherIcon\((?:"([\w]+)"|([\w]+)), (?:null|"[^"]+"), R.drawable.([\w]+)\)""")
+            .findAll(icons).associate {
+                val (literal, constant, drawable) = it.destructured
+                (literal.ifEmpty { aliasConstants.getValue(constant) }) to drawable
+            }
         assertEquals(aliases, catalog)
-        catalog.values.forEach { locate("src/main/res/drawable-nodpi/$it.png") }
+        catalog.values.forEach { drawable ->
+            val extension = if (drawable == "bymusic_ice_blue") "webp" else "png"
+            locate("src/main/res/drawable-nodpi/$drawable.$extension")
+        }
+    }
+
+    @Test
+    fun packageAndStableDefaultAliasShareTheIceBlueArtwork() {
+        val manifest = locate("src/main/AndroidManifest.xml").readText()
+        val app = manifest.substringAfter("<application").substringBefore(">")
+        val aliasTags = Regex("""<activity-alias [^>]+>""").findAll(manifest)
+            .map { it.value }.toList()
+        val manifestDefaults = aliasTags.filter { it.contains("""android:enabled="true"""") }
+        val default = manifestDefaults.single()
+        val previous = aliasTags.single { it.contains("""android:name="com.sosauce.chocola.Icon04GeometricLightLegacy"""") }
+        assertTrue(default.contains("""android:name="com.sosauce.chocola.Icon04GeometricLight""""))
+        assertTrue(previous.contains("""android:enabled="false""""))
+        assertTrue(previous.contains("""android:icon="@mipmap/bymusic_04_geometric_light""""))
+        for (tag in listOf(app, default)) {
+            assertTrue(tag.contains("""android:icon="@mipmap/bymusic_ice_blue""""))
+            assertTrue(tag.contains("""android:roundIcon="@mipmap/bymusic_ice_blue""""))
+        }
+        val adaptive = locate("src/main/res/mipmap-anydpi-v26/bymusic_ice_blue.xml").readText()
+        assertTrue(adaptive.contains("@drawable/bymusic_ice_blue_adaptive"))
+        val preview = locate("src/main/res/drawable-nodpi/bymusic_ice_blue.webp")
+        val layers = locate("src/main/res/drawable-nodpi/bymusic_ice_blue_adaptive.webp")
+        assertEquals(400 to 400, webpSize(preview.readBytes()))
+        assertEquals(432 to 432, webpSize(layers.readBytes()))
+        assertTrue(preview.length() + layers.length() < 70_000)
     }
 
     @Test
