@@ -9,7 +9,10 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import c2cw.bymusic.R
@@ -49,7 +53,8 @@ fun QuickActionsRow(
     musicState: MusicState,
     onShowSpeedCard: () -> Unit,
     onHandlePlayerActions: (PlayerActions) -> Unit,
-    hiddenButtons: Set<NowPlayingButton> = emptySet()
+    hiddenButtons: Set<NowPlayingButton> = emptySet(),
+    quietChrome: Boolean = false,
 ) {
     var showTimePicker by remember { mutableStateOf(false) }
 
@@ -66,6 +71,55 @@ fun QuickActionsRow(
         )
     }
 
+
+    if (quietChrome) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (NowPlayingButton.FAVORITE !in hiddenButtons) {
+                CompactPlayerAction(
+                    icon = R.drawable.favorite_filled,
+                    label = if (musicState.track.isFavorite) R.string.remove_favorite else R.string.add_favorite,
+                    active = musicState.track.isFavorite,
+                    enabled = musicState.track.mediaId.toLongOrNull() != null,
+                ) {
+                    musicState.track.mediaId.toLongOrNull()?.let { onHandlePlayerActions(PlayerActions.ToggleFavorite(it)) }
+                }
+            }
+            if (NowPlayingButton.SHUFFLE !in hiddenButtons) {
+                CompactPlayerAction(R.drawable.shuffle, R.string.shuffle, musicState.shuffle) {
+                    onHandlePlayerActions(PlayerActions.Shuffle)
+                }
+            }
+            if (NowPlayingButton.REPEAT !in hiddenButtons) {
+                val repeatingOne = musicState.repeatMode == Player.REPEAT_MODE_ONE
+                CompactPlayerAction(
+                    if (repeatingOne) R.drawable.repeat_one else R.drawable.repeat,
+                    R.string.repeat,
+                    musicState.repeatMode != Player.REPEAT_MODE_OFF,
+                ) { onHandlePlayerActions(PlayerActions.ChangeRepeatMode) }
+            }
+            if (NowPlayingButton.SPEED !in hiddenButtons) {
+                CompactPlayerAction(
+                    R.drawable.speed_filled, R.string.speed,
+                    musicState.speed != 1f || musicState.pitch != 1f,
+                    onClick = onShowSpeedCard,
+                )
+            }
+            if (NowPlayingButton.SLEEP_TIMER !in hiddenButtons) {
+                val active = musicState.sleepTimerRemainingDuration > 0 || musicState.sleepTimerWaitingForTrackEnd
+                CompactPlayerAction(
+                    if (active) R.drawable.sleep_timer_active_filled else R.drawable.sleep_timer_filled,
+                    R.string.sleep_timer, active,
+                    detail = musicState.sleepTimerRemainingDuration.takeIf { it > 0 }
+                        ?.let { DateUtils.formatElapsedTime(it / 1_000) },
+                ) { showTimePicker = true }
+            }
+        }
+        return
+    }
 
     val items = rememberAnimatedGroupItems(keys = quickActionsGroup, hidden = hiddenButtons)
     val interactionSources = List(3) { rememberInteractionSource() }
@@ -196,6 +250,31 @@ fun QuickActionsRow(
         }
     }
 
+}
+
+@Composable
+private fun CompactPlayerAction(
+    icon: Int,
+    label: Int,
+    active: Boolean,
+    enabled: Boolean = true,
+    detail: String? = null,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val tint = when {
+        !enabled -> colors.onSurfaceVariant.copy(alpha = .38f)
+        active -> colors.primary
+        else -> colors.onSurfaceVariant
+    }
+    IconButton(onClick = onClick, enabled = enabled) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(painterResource(icon), stringResource(label), modifier = Modifier.size(22.dp), tint = tint)
+            if (detail != null) {
+                Text(detail, color = tint, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+        }
+    }
 }
 
 private val quickActionsGroup = listOf(

@@ -21,6 +21,7 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -74,7 +75,8 @@ fun PlayPauseButton(
 fun ActionButtonsRow(
     musicState: MusicState,
     onHandlePlayerActions: (PlayerActions) -> Unit,
-    hiddenButtons: Set<NowPlayingButton> = emptySet()
+    hiddenButtons: Set<NowPlayingButton> = emptySet(),
+    quietChrome: Boolean = false,
 ) {
 
     val interactionSources = List(5) { rememberInteractionSource() }
@@ -84,10 +86,13 @@ fun ActionButtonsRow(
 
     AnimatedButtonGroup(
         items = items,
-        spacing = 10.dp,
+        spacing = if (quietChrome) 2.dp else 10.dp,
         modifier = Modifier.fillMaxWidth()
     ) { item ->
         val index = actionButtonsGroup.indexOf(item.key)
+        val colors = MaterialTheme.colorScheme
+        fun buttonColor(default: Color) = if (quietChrome) Color.Transparent else default
+        fun iconColor(default: Color) = if (quietChrome) colors.onSurface else colors.contentColorFor(default)
         val buttonModifier =
             animatedWeight(item, if (item.key == NowPlayingButton.PLAY_PAUSE) 1.5f else 1f)
                 .height(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide).height)
@@ -98,8 +103,8 @@ fun ActionButtonsRow(
                 onClick = { onHandlePlayerActions(PlayerActions.SeekToPreviousMusic) },
                 shapes = IconButtonDefaults.shapes(),
                 colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.tertiary,
-                    contentColor = contentColorFor(MaterialTheme.colorScheme.tertiary)
+                    containerColor = buttonColor(colors.tertiary),
+                    contentColor = iconColor(colors.tertiary)
                 ),
                 interactionSource = interactionSources[index],
                 modifier = buttonModifier
@@ -114,8 +119,8 @@ fun ActionButtonsRow(
                 onClick = { onHandlePlayerActions(PlayerActions.RewindTo(seekDurationInSeconds)) },
                 shapes = IconButtonDefaults.shapes(),
                 colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
+                    containerColor = buttonColor(colors.surfaceContainer),
+                    contentColor = iconColor(colors.surfaceContainer)
                 ),
                 interactionSource = interactionSources[index],
                 modifier = buttonModifier
@@ -132,8 +137,8 @@ fun ActionButtonsRow(
                     onClick = { onHandlePlayerActions(PlayerActions.PlayOrPause) },
                     shapes = IconButtonDefaults.shapes(),
                     colors = IconButtonDefaults.iconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = contentColorFor(MaterialTheme.colorScheme.primary)
+                        containerColor = buttonColor(colors.primary),
+                        contentColor = iconColor(colors.primary)
                     ),
                     interactionSource = interactionSources[index],
                     modifier = buttonModifier.semantics { contentDescription = actionLabel }
@@ -149,8 +154,8 @@ fun ActionButtonsRow(
                 onClick = { onHandlePlayerActions(PlayerActions.SeekTo(seekDurationInSeconds)) },
                 shapes = IconButtonDefaults.shapes(),
                 colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
+                    containerColor = buttonColor(colors.surfaceContainer),
+                    contentColor = iconColor(colors.surfaceContainer)
                 ),
                 interactionSource = interactionSources[index],
                 modifier = buttonModifier
@@ -165,8 +170,8 @@ fun ActionButtonsRow(
                 onClick = { onHandlePlayerActions(PlayerActions.SeekToNextMusic) },
                 shapes = IconButtonDefaults.shapes(),
                 colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.tertiary,
-                    contentColor = contentColorFor(MaterialTheme.colorScheme.tertiary)
+                    containerColor = buttonColor(colors.tertiary),
+                    contentColor = iconColor(colors.tertiary)
                 ),
                 interactionSource = interactionSources[index],
                 modifier = buttonModifier
