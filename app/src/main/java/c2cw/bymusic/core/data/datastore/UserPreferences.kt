@@ -44,6 +44,9 @@ import c2cw.bymusic.core.data.datastore.PreferencesKeys.TRACK_SORT
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.WHITELISTED_FOLDERS
 import c2cw.bymusic.core.data.mapper.toJsonMap
 import c2cw.bymusic.feature.splash.BrandSplashStyle
+import c2cw.bymusic.feature.splash.BrandSplashLaunchSettings
+import c2cw.bymusic.feature.splash.BrandSplashPace
+import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.designsystem.NewFolderPolicy
 import c2cw.bymusic.core.designsystem.NowPlayingButton
 import c2cw.bymusic.core.designsystem.toHiddenNowPlayingButtons
@@ -93,8 +96,15 @@ class UserPreferences(
         context.dataStore.edit { if (offset == 0) it.remove(key) else it[key] = offset }
     }
 
-    internal suspend fun readBrandSplashStyle(): BrandSplashStyle =
-        BrandSplashStyle.fromKey(context.dataStore.data.first()[PreferencesKeys.SPLASH_STYLE])
+    internal suspend fun readBrandSplashLaunchSettings(): BrandSplashLaunchSettings {
+        val prefs = context.dataStore.data.first()
+        return BrandSplashLaunchSettings(
+            style = BrandSplashStyle.fromKey(prefs[PreferencesKeys.SPLASH_STYLE]),
+            pace = BrandSplashPace.fromKey(prefs[PreferencesKeys.SPLASH_PACE]),
+            customMs = prefs[PreferencesKeys.SPLASH_CUSTOM_MS] ?: BrandSplashPace.DEFAULT_MS,
+            destination = prefs[PreferencesKeys.INITIAL_SCREEN] ?: Screen.Main.toString(),
+        )
+    }
 
     private val json = Json {
         prettyPrint = true

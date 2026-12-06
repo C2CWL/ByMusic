@@ -32,6 +32,8 @@ data object PreferencesKeys {
     val LIBRARY_BACKGROUND = stringPreferencesKey("library_background")
     val LIGHTWEIGHT_GLASS = booleanPreferencesKey("lightweight_glass")
     val SPLASH_STYLE = stringPreferencesKey("splash_style")
+    val SPLASH_PACE = stringPreferencesKey("splash_pace")
+    val SPLASH_CUSTOM_MS = intPreferencesKey("splash_custom_ms")
     val OLED_BLACK = booleanPreferencesKey("oled_black")
     val USE_SYSTEM_FONT = booleanPreferencesKey("use_sys_font")
     val WHITELISTED_FOLDERS = stringSetPreferencesKey("WHITELISTED_FOLDERS")

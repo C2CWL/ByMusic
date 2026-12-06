@@ -5,4 +5,12 @@
     <string name="splash_style_royal">Royal</string>
     <string name="splash_style_refined">Refined</string>
     <string name="splash_style_obsidian">Obsidian</string>
+    <string name="splash_pace">Splash duration</string>
+    <string name="splash_pace_off">Off</string>
+    <string name="splash_pace_fast">Fast</string>
+    <string name="splash_pace_standard">Standard</string>
+    <string name="splash_pace_slow">Slow</string>
+    <string name="splash_pace_custom">Custom</string>
+    <string name="splash_pace_seconds">%1$.1f s</string>
+    <string name="splash_pace_no_animation">Skip</string>
 </resources>

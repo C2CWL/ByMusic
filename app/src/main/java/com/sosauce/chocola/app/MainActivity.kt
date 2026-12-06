@@ -62,11 +62,10 @@ class MainActivity : ComponentActivity() {
 
                 BrandSplashHost(
                     hasMusicPermission = canProceedToApp,
-                    isControllerConnected = musicViewModel.isControllerConnected,
                     handoff = splashHandoff,
                     launcherIconRes = launchIcon.image,
                     onLeaveSystemSplash = { keepSystemSplash = false }
-                ) {
+                ) { launchDestination ->
                     if (canProceedToApp) {
 
                         val lifecycleOwner = LocalLifecycleOwner.current
@@ -85,7 +84,8 @@ class MainActivity : ComponentActivity() {
 
                         SelectOverlayHost(state = rememberSelectOverlayState()) {
                             Nav(
-                                musicViewModel = musicViewModel
+                                musicViewModel = musicViewModel,
+                                launchDestination = launchDestination,
                             )
                         }
                     } else {

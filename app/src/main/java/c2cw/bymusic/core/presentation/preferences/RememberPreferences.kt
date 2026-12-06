@@ -55,6 +55,8 @@ import c2cw.bymusic.core.data.datastore.PreferencesKeys.SORT_ARTISTS_ASCENDING
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.SORT_PLAYLISTS_ASCENDING
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.SORT_TRACKS_ASCENDING
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.SPLASH_STYLE
+import c2cw.bymusic.core.data.datastore.PreferencesKeys.SPLASH_PACE
+import c2cw.bymusic.core.data.datastore.PreferencesKeys.SPLASH_CUSTOM_MS
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.THEME
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.OLED_BLACK
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.THUMB_STYLE
@@ -78,10 +80,9 @@ import c2cw.bymusic.core.designsystem.TrackStyle
 import c2cw.bymusic.core.designsystem.toHiddenNowPlayingButtons
 import c2cw.bymusic.core.domain.player.ReplayGainMode
 import c2cw.bymusic.feature.splash.BrandSplashStyle
+import c2cw.bymusic.feature.splash.BrandSplashPace
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 
 @Composable
 internal fun rememberReplayGainMode() =
@@ -90,6 +91,14 @@ internal fun rememberReplayGainMode() =
 @Composable
 internal fun rememberBrandSplashStyle() =
     rememberPreference(key = SPLASH_STYLE, defaultValue = BrandSplashStyle.Classic.key)
+
+@Composable
+internal fun rememberBrandSplashPace() =
+    rememberPreference(key = SPLASH_PACE, defaultValue = BrandSplashPace.Standard.key)
+
+@Composable
+internal fun rememberBrandSplashCustomMs() =
+    rememberPreference(key = SPLASH_CUSTOM_MS, defaultValue = BrandSplashPace.DEFAULT_MS)
 
 @Composable
 fun rememberAppTheme() =
@@ -333,15 +342,6 @@ fun rememberHiddenNowPlayingButtons(): Set<NowPlayingButton> {
 fun rememberHideSingleAlbums() =
     rememberPreference(key = HIDE_SINGLE_ALBUM, defaultValue = false)
 
-@Composable
-fun rememberStartupDestinationBlocking(): String {
-    val context = LocalContext.current
-    return remember(context) {
-        runBlocking {
-            context.dataStore.data.first()[INITIAL_SCREEN] ?: Screen.Main.toString()
-        }
-    }
-}
 //
 //suspend fun getPauseOnMute(context: Context) =
 //    getPreference(key = PAUSE_ON_MUTE, defaultValue = false, context = context)
