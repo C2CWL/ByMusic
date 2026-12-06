@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -51,6 +52,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import c2cw.bymusic.R
 import com.sosauce.chocola.core.data.audio.LocalWaveformReader
 import c2cw.bymusic.core.designsystem.ThumbStyle
@@ -60,6 +64,9 @@ import c2cw.bymusic.core.domain.player.PlayerActions
 import c2cw.bymusic.core.presentation.preferences.rememberDynamicDuration
 import c2cw.bymusic.core.presentation.preferences.rememberThumbStyle
 import c2cw.bymusic.core.presentation.preferences.rememberTrackStyle
+
+// The full page is composed behind the mini dock for artwork measurement.
+internal val LocalWaveformAnalysisEnabled = staticCompositionLocalOf { true }
 
 @Composable
 fun CuteSlider(
@@ -79,10 +86,18 @@ fun CuteSlider(
         musicState.isPlayerReady && !track.isOnline && musicState.duration > 0L
     ) {
         val context = LocalContext.current.applicationContext
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        val analysisEnabled = LocalWaveformAnalysisEnabled.current
         // A new source gets a fresh null state immediately; never display the previous envelope.
         key(track.mediaId, track.uriText, musicState.duration) {
-            val bars by produceState<FloatArray?>(initialValue = null) {
-                value = LocalWaveformReader.read(context, track.mediaId, track.uriText, musicState.duration)
+            val bars by produceState<FloatArray?>(null, analysisEnabled, lifecycle) {
+                if (analysisEnabled && value == null) {
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        if (value == null) {
+                            value = LocalWaveformReader.read(context, track.mediaId, track.uriText, musicState.duration)
+                        }
+                    }
+                }
             }
             bars
         }
