@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="custom_font_import_app">匯入應用程式字型</string>
+    <string name="custom_font_import_lyrics">匯入歌詞字型</string>
+    <string name="custom_font_reset_app">恢復預設應用程式字型</string>
+    <string name="custom_font_reset_lyrics">恢復預設歌詞字型</string>
+    <string name="custom_font_format">選擇 TTF 或 OTF 檔案</string>
+    <string name="custom_font_active">正在使用自訂字型，點按可更換</string>
+    <string name="custom_font_busy">正在匯入字型…</string>
+    <string name="custom_font_preview">Aa 你好，音樂</string>
+    <string name="custom_font_invalid">無法辨識此字型，請選擇有效的 TTF 或 OTF 檔案</string>
+    <string name="custom_font_too_large">字型檔案不能超過 32 MB</string>
+    <string name="custom_font_read_error">無法讀取或更改字型，請重試</string>
+</resources>
