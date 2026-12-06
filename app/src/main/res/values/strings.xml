@@ -120,6 +120,8 @@
     <string name="pause_on_mute_desc">音量调至静音时自动暂停播放</string>
     <string name="local_crossfade">本地歌曲交叉渐变</string>
     <string name="local_crossfade_description">仅在使用系统音频输出、本地歌曲自然播完时，提前约 4 秒渐入下一首。手动切歌、同专辑、随机播放、单曲循环或变速时不启用。</string>
+    <string name="local_gapless_preload">本地歌曲无缝切换</string>
+    <string name="local_gapless_preload_description">系统音频输出时预读纯本地队列的下一首，不叠加声音。适用时交叉渐变优先；不同音频格式仍可能有间隔。</string>
     <string name="keep_alive">保持活跃</string>
     <string name="keep_alive_desc">从最近应用删除本应用后继续播放音乐</string>
     <string name="its_empty_here">这里空空的</string>

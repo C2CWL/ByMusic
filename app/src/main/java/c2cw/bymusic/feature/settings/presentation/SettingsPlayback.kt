@@ -53,6 +53,7 @@ import c2cw.bymusic.core.presentation.preferences.rememberKeepAlive
 import c2cw.bymusic.core.presentation.preferences.rememberKeepPlaybackScreenOn
 import c2cw.bymusic.core.presentation.preferences.rememberReplayGainMode
 import c2cw.bymusic.core.presentation.preferences.rememberLocalCrossfade
+import c2cw.bymusic.core.presentation.preferences.rememberLocalGaplessPreload
 import c2cw.bymusic.core.presentation.preferences.rememberPauseOnMute
 import c2cw.bymusic.core.presentation.preferences.rememberSeekButtonsDuration
 import com.sosauce.chocola.feature.settings.presentation.components.SelectableTile
@@ -71,6 +72,7 @@ fun ColumnScope.SettingsPlayback(
     var keepAlive by rememberKeepAlive()
     var keepScreenOn by rememberKeepPlaybackScreenOn()
     var localCrossfade by rememberLocalCrossfade()
+    var localGaplessPreload by rememberLocalGaplessPreload()
     var seekButtonsDuration by rememberSeekButtonsDuration()
     var enableEqualizer by rememberEnableEqualizer()
     val hasFfmpeg = remember { OptionalFfmpegDecoder.available }
@@ -120,6 +122,13 @@ fun ColumnScope.SettingsPlayback(
             description = stringResource(R.string.local_crossfade_description),
             checked = localCrossfade,
             onCheckedChange = { localCrossfade = !localCrossfade },
+        )
+        SettingsRowDivider()
+        SettingsSwitch(
+            title = stringResource(R.string.local_gapless_preload),
+            description = stringResource(R.string.local_gapless_preload_description),
+            checked = localGaplessPreload,
+            onCheckedChange = { localGaplessPreload = it },
         )
         SettingsRowDivider()
         SettingsSwitch(

@@ -288,6 +288,10 @@ fun rememberKeepAlive() =
 fun rememberLocalCrossfade() =
     rememberPreference(key = c2cw.bymusic.core.data.datastore.PreferencesKeys.LOCAL_CROSSFADE, defaultValue = false)
 
+@Composable
+internal fun rememberLocalGaplessPreload() =
+    rememberPreference(key = c2cw.bymusic.core.data.datastore.PreferencesKeys.LOCAL_GAPLESS_PRELOAD, defaultValue = false)
+
 
 @Composable
 fun rememberDiagLoggingEnabled(): MutableState<Boolean> {

@@ -54,4 +54,19 @@ class LocalCrossfadePolicyTest {
         assertEquals(0.5f, LocalCrossfadePolicy.progress(2_000L, 4_000L), 0f)
         assertEquals(1f, LocalCrossfadePolicy.progress(-10L, 4_000L), 0f)
     }
+
+    @Test fun shorterTracksUseABoundedOverlapInsteadOfSilentlySkipping() {
+        assertEquals(4_000L, LocalCrossfadePolicy.window(60_000L, 60_000L))
+        assertEquals(2_500L, LocalCrossfadePolicy.window(5_000L, 60_000L))
+        assertEquals(1_500L, LocalCrossfadePolicy.window(60_000L, 3_000L))
+        assertEquals(0L, LocalCrossfadePolicy.window(60_000L, 900L))
+        assertEquals(0L, LocalCrossfadePolicy.window(0L, 60_000L))
+    }
+
+    @Test fun gaplessPreloadDoesNotRunConcurrentlyWithCrossfadeOrForAnOnlinePair() {
+        assertTrue(LocalCrossfadePolicy.gaplessPreload(enabled = true, hasLocalNext = true, willCrossfade = false))
+        assertFalse(LocalCrossfadePolicy.gaplessPreload(enabled = true, hasLocalNext = true, willCrossfade = true))
+        assertFalse(LocalCrossfadePolicy.gaplessPreload(enabled = true, hasLocalNext = false, willCrossfade = false))
+        assertFalse(LocalCrossfadePolicy.gaplessPreload(enabled = false, hasLocalNext = true, willCrossfade = false))
+    }
 }

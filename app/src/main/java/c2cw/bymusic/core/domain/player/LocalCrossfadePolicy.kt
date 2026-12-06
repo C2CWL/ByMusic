@@ -3,6 +3,16 @@ package c2cw.bymusic.core.domain.player
 internal object LocalCrossfadePolicy {
     const val DURATION_MS = 4_000L
     const val PREPARE_MS = 5_000L
+    const val MIN_FADE_MS = 750L
+    const val GAPLESS_PRELOAD_US = 3_000_000L
+
+    // Limit overlap to half of either track so the overlap cannot swallow most of a short track.
+    fun window(sourceDurationMs: Long, targetDurationMs: Long): Long =
+        minOf(DURATION_MS, sourceDurationMs / 2L, targetDurationMs / 2L)
+            .takeIf { it >= MIN_FADE_MS } ?: 0L
+
+    fun gaplessPreload(enabled: Boolean, hasLocalNext: Boolean, willCrossfade: Boolean): Boolean =
+        enabled && hasLocalNext && !willCrossfade
 
     // Generic content providers can proxy cloud storage. Only prefetch from known local sources.
     fun isLocal(scheme: String?, authority: String?, encodedPath: String?, ownAuthority: String): Boolean =
