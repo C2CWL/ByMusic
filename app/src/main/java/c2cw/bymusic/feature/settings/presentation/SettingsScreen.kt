@@ -41,9 +41,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.SinglePaneSceneStrategy
+import androidx.navigation3.scene.rememberNavigationEventState
+import androidx.navigation3.scene.rememberSceneState
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigationevent.compose.NavigationBackHandler
 import c2cw.bymusic.R
 import c2cw.bymusic.app.navigation.navigate
 import c2cw.bymusic.app.navigation.navigateBack
@@ -54,6 +59,7 @@ import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.presentation.util.selfAlignHorizontally
 import c2cw.bymusic.feature.bakery.presentation.BakeryRoot
 import c2cw.bymusic.feature.playing.presentation.aod.AlwaysOnDisplay
+import c2cw.bymusic.feature.playing.presentation.expand.LocalPlayerSheet
 import c2cw.bymusic.feature.plugins.presentation.PluginsRoute
 import c2cw.bymusic.feature.plugins.presentation.PluginsViewModel
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
@@ -78,7 +84,10 @@ fun SettingsScreen(
     val backstack = rememberNavBackStack(initialScreen ?: SettingsScreen.Settings)
     var showBackButton by retain { mutableStateOf(true) }
 
-    val goBack: () -> Unit = {
+    val playerSheet = LocalPlayerSheet.current
+    val goBack: () -> Unit = goBack@{
+        // Ownership can change between registering a Back handler and receiving its callback.
+        if (playerSheet?.ownsBack == true) return@goBack
         if (backstack.size == 1) onNavigateUp() else backstack.navigateBack()
     }
 
@@ -105,27 +114,8 @@ fun SettingsScreen(
             }
         }
     ) { paddingValues ->
-        NavDisplay(
+        val entries = rememberDecoratedNavEntries(
             backStack = backstack,
-            onBack = goBack,
-            transitionSpec = {
-                ContentTransform(
-                    targetContentEnter = slideInHorizontally { it } + fadeIn(),
-                    initialContentExit = slideOutHorizontally { -it / 4 } + fadeOut()
-                )
-            },
-            predictivePopTransitionSpec = {
-                ContentTransform(
-                    targetContentEnter = slideInHorizontally { -it / 4 } + fadeIn(),
-                    initialContentExit = slideOutHorizontally { it } + fadeOut()
-                )
-            },
-            popTransitionSpec = {
-                ContentTransform(
-                    targetContentEnter = slideInHorizontally { -it / 4 } + fadeIn(),
-                    initialContentExit = slideOutHorizontally { it } + fadeOut()
-                )
-            },
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator()
@@ -282,6 +272,42 @@ fun SettingsScreen(
                     )
                 }
             }
+        )
+        // Render the same stateful back stack throughout the player transition. Only its
+        // predictive Back registration is paused while the overlay owns that gesture.
+        val sceneState = rememberSceneState(
+            entries = entries,
+            sceneStrategies = listOf(SinglePaneSceneStrategy()),
+            onBack = goBack,
+        )
+        val eventState = rememberNavigationEventState(sceneState)
+        NavigationBackHandler(
+            state = eventState,
+            isBackEnabled = playerSheet?.ownsBack != true &&
+                sceneState.currentScene.previousEntries.isNotEmpty(),
+            onBackCompleted = goBack,
+        )
+        NavDisplay(
+            sceneState = sceneState,
+            navigationEventState = eventState,
+            transitionSpec = {
+                ContentTransform(
+                    targetContentEnter = slideInHorizontally { it } + fadeIn(),
+                    initialContentExit = slideOutHorizontally { -it / 4 } + fadeOut()
+                )
+            },
+            predictivePopTransitionSpec = {
+                ContentTransform(
+                    targetContentEnter = slideInHorizontally { -it / 4 } + fadeIn(),
+                    initialContentExit = slideOutHorizontally { it } + fadeOut()
+                )
+            },
+            popTransitionSpec = {
+                ContentTransform(
+                    targetContentEnter = slideInHorizontally { -it / 4 } + fadeIn(),
+                    initialContentExit = slideOutHorizontally { it } + fadeOut()
+                )
+            },
         )
     }
 }
