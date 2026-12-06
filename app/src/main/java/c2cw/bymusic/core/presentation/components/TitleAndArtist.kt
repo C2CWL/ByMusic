@@ -10,8 +10,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -26,9 +26,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.NowPlayingButton
@@ -51,10 +54,9 @@ fun TitleAndArtist(
     val centerTitle by rememberCenterTitle()
     val textAlignment = if (centerTitle) TextAlign.Center else TextAlign.Start
 
-    Row {
+    TitleAndActionLayout(centerTitle = centerTitle, titleContent = {
         Column(
             modifier = Modifier
-                .weight(1f)
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
         ) {
             AnimatedContent(
@@ -96,7 +98,7 @@ fun TitleAndArtist(
                 )
             }
         }
-
+    }, actionContent = {
         AnimatedVisibility(
             visible = NowPlayingButton.FAVORITE !in hiddenButtons,
             modifier = Modifier.padding(start = 5.dp),
@@ -117,6 +119,38 @@ fun TitleAndArtist(
                 )
             }
         }
+    })
+}
 
+@Composable
+private fun TitleAndActionLayout(
+    centerTitle: Boolean,
+    titleContent: @Composable () -> Unit,
+    actionContent: @Composable () -> Unit,
+) {
+    Layout(content = {
+        Box { titleContent() }
+        Box { actionContent() }
+    }) { measurables, constraints ->
+        val action = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
+        // Balance the actual (and possibly animating) action width on both sides.
+        // Centering only in the space left over from the button shifts text toward the start.
+        val reserved = action.width * if (centerTitle) 2 else 1
+        val titleWidth = if (constraints.hasBoundedWidth) {
+            (constraints.maxWidth - reserved).coerceAtLeast(0)
+        } else constraints.maxWidth
+        val title = measurables[0].measure(
+            constraints.copy(
+                minWidth = if (constraints.hasBoundedWidth) titleWidth else 0,
+                maxWidth = titleWidth,
+                minHeight = 0,
+            )
+        )
+        val width = constraints.constrainWidth(title.width + reserved)
+        val height = constraints.constrainHeight(maxOf(title.height, action.height))
+        layout(width, height) {
+            title.placeRelative(if (centerTitle) (width - title.width) / 2 else 0, 0)
+            action.placeRelative(width - action.width, 0)
+        }
     }
 }

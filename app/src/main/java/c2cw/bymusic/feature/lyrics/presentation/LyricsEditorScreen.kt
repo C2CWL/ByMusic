@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import c2cw.bymusic.R
+import c2cw.bymusic.core.designsystem.theme.LocalLyricsFont
 import c2cw.bymusic.core.domain.model.Lyrics
 import c2cw.bymusic.core.presentation.util.rememberFocusRequester
 import c2cw.bymusic.core.presentation.util.toLyricDuration
@@ -350,6 +351,7 @@ private fun LyricLineItem(
                 Text(
                     text = lyric.lineLyrics,
                     style = MaterialTheme.typography.titleMediumEmphasized,
+                    fontFamily = LocalLyricsFont.current,
                     modifier = Modifier.weight(1f)
                 )
             }

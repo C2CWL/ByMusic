@@ -49,6 +49,7 @@ import androidx.compose.ui.util.fastForEachIndexed
 import androidx.core.app.ShareCompat
 import androidx.core.net.toUri
 import c2cw.bymusic.R
+import c2cw.bymusic.core.designsystem.theme.LocalImportedAppFont
 import c2cw.bymusic.core.designsystem.components.CuteListItem
 import c2cw.bymusic.core.designsystem.components.ListArtwork
 import c2cw.bymusic.core.domain.model.CuteTrack
@@ -127,7 +128,7 @@ fun MusicListItem(
             text = track.title,
             maxLines = 1,
             style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = FontFamily.Default,
+                fontFamily = LocalImportedAppFont.current ?: FontFamily.Default,
                 fontWeight = if (songsRow) FontWeight.Medium else FontWeight.Normal
             ),
             color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -142,7 +143,7 @@ fun MusicListItem(
                 text = subtitle,
                 maxLines = 1,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Default,
+                    fontFamily = LocalImportedAppFont.current ?: FontFamily.Default,
                     fontWeight = FontWeight.Normal
                 ),
                 color = if (isActive && !songsRow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
