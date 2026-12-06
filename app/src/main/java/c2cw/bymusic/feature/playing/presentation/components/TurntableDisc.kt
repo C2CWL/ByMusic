@@ -50,6 +50,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.skydoves.cloudy.cloudy
 import c2cw.bymusic.R
+import c2cw.bymusic.core.presentation.preferences.rememberPlaybackCoverRotation
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.presentation.preferences.rememberArtworkShape
 import c2cw.bymusic.core.presentation.preferences.rememberNowPlayingShapeMorph
@@ -93,6 +94,7 @@ internal fun TurntableDisc(
     // The sheet and its lyrics layer share the record angle.
     val shared = LocalTurntableShared.current ?: remember { TurntableSharedState() }
     val rotation = shared.rotation
+    val rotateCover by rememberPlaybackCoverRotation()
     val armAngle = remember {
         Animatable(TurntableMotion.playPauseArmTarget(musicState.isPlaying))
     }
@@ -101,7 +103,11 @@ internal fun TurntableDisc(
     val motionPaused = LocalTurntableMotionPaused.current
     // Respect the system animation setting.
     val animationsDisabled = c2cw.bymusic.feature.playing.presentation.expand.systemAnimationsDisabled()
-    LaunchedEffect(musicState.isPlaying, lifecycle, motionPaused, animationsDisabled, portrait) {
+    LaunchedEffect(musicState.isPlaying, lifecycle, motionPaused, animationsDisabled, portrait, rotateCover) {
+        if (!rotateCover) {
+            rotation.snapTo(0f)
+            return@LaunchedEffect
+        }
         // Stop producing frames when the host lifecycle leaves the foreground.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             if (musicState.isPlaying && !motionPaused && !animationsDisabled) {
@@ -207,7 +213,7 @@ internal fun TurntableDisc(
             }
         }
         val discRotation = Modifier.graphicsLayer {
-            rotationZ = rotationDegrees?.invoke(rotation.value) ?: rotation.value
+            rotationZ = if (rotateCover) rotationDegrees?.invoke(rotation.value) ?: rotation.value else 0f
         }
         Box(Modifier.fillMaxSize().graphicsLayer {
             alpha = recordAlpha()

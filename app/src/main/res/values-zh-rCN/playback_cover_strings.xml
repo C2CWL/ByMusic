@@ -1,0 +1,4 @@
+<resources>
+    <string name="playback_cover_rotation">封面旋转</string>
+    <string name="playback_cover_rotation_desc">播放时旋转黑胶和沉浸样式的封面。关闭后封面保持静止。</string>
+</resources>

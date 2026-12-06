@@ -12,6 +12,7 @@ import c2cw.bymusic.feature.playing.presentation.expand.PlaybackSwipeMode
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.ALBUM_SORT
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.ARTIST_SORT
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.ARTWORK_SHAPE
+import c2cw.bymusic.core.data.datastore.PreferencesKeys.PLAYBACK_COVER_ROTATION
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.ART_AS_BACKGROUND
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.ART_LYRICS
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.AUTO_ADD_SUBFOLDERS
@@ -146,6 +147,10 @@ fun rememberAlbumGrids() =
 fun rememberArtworkShape() =
     rememberPreference(key = ARTWORK_SHAPE, defaultValue = ArtworkShape.ROUNDED)
 
+
+@Composable
+fun rememberPlaybackCoverRotation() =
+    rememberPreference(key = PLAYBACK_COVER_ROTATION, defaultValue = true)
 
 @Composable
 fun rememberUseArtAsBackground() =

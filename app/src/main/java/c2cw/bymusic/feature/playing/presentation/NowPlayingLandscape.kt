@@ -106,6 +106,7 @@ fun NowPlayingLandscape(
 //                        .fillMaxWidth(0.4f),
                     musicState = musicState,
                     onHandlePlayerActions = onHandlePlayerActions,
+                    onOpenLyrics = { onNavigate(Screen.Lyrics) },
                 )
             }
         )

@@ -27,20 +27,17 @@ import androidx.compose.ui.res.stringResource
 import c2cw.bymusic.R
 import c2cw.bymusic.core.data.fonts.FontSlot
 import c2cw.bymusic.core.designsystem.LyricsAlignment
-import c2cw.bymusic.core.presentation.preferences.rememberArtLyrics
 import c2cw.bymusic.core.presentation.preferences.rememberLyricsAlignment
 import c2cw.bymusic.core.presentation.preferences.rememberLyricsFontSize
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsRowDivider
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSection
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
-import com.sosauce.chocola.feature.settings.presentation.components.SettingsSwitch
 
 @Composable
 fun ColumnScope.SettingsLyrics() {
     var lyricsAlignment by rememberLyricsAlignment()
     var lyricsFontSize by rememberLyricsFontSize()
-    var artLyrics by rememberArtLyrics()
 
     val alignments = listOf(
         AlignmentOption(LyricsAlignment.START, R.drawable.align_left, R.string.start),
@@ -119,13 +116,6 @@ fun ColumnScope.SettingsLyrics() {
         }
         SettingsRowDivider()
         FontFileSettings(FontSlot.Lyrics)
-        SettingsRowDivider()
-        SettingsSwitch(
-            title = stringResource(R.string.art_lyrics),
-            description = stringResource(R.string.art_lyrics_desc),
-            checked = artLyrics,
-            onCheckedChange = { artLyrics = !artLyrics }
-        )
     }
 }
 

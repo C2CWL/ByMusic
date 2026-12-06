@@ -224,7 +224,8 @@ private fun NowPlayingContent(
             Artwork(
                 modifier = artModifier,
                 musicState = musicState,
-                onHandlePlayerActions = onHandlePlayerActions
+                onHandlePlayerActions = onHandlePlayerActions,
+                onOpenLyrics = { openPlayerLyrics?.invoke() ?: onNavigate(Screen.Lyrics) },
             )
         }
         if (immersive) {

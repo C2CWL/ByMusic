@@ -141,7 +141,7 @@ internal fun PortraitVinylBody(
             Modifier.fillMaxWidth().weight(8f),
             contentAlignment = Alignment.BottomStart
         ) {
-            Artwork(musicState = musicState, onHandlePlayerActions = onAction)
+            Artwork(musicState = musicState, onHandlePlayerActions = onAction, onOpenLyrics = openLyrics)
         }
 
         Column(Modifier.fillMaxWidth().then(sidePadding)) {
