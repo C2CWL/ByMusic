@@ -28,6 +28,7 @@ fun CuteListItem(
     trailingContent: (@Composable () -> Unit)? = null,
     verticalPadding: Dp = 12.dp,
     horizontalPadding: Dp = 8.dp,
+    textInset: Dp = 12.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
 
@@ -43,5 +44,5 @@ fun CuteListItem(
         insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
         startAction = leadingContent,
         endActions = trailingContent?.let { trailing -> { trailing() } },
-    ) { Column(Modifier.padding(horizontal = 12.dp), content = content) }
+    ) { Column(Modifier.padding(horizontal = textInset), content = content) }
 }

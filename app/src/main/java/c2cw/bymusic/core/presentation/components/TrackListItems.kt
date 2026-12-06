@@ -68,7 +68,7 @@ fun LazyListScope.trackItems(
         ) { showOverlay ->
             val colors = MaterialTheme.colorScheme
             val backgroundColor = when {
-                localSongs && isActive -> colors.primary.copy(alpha = 0.09f)
+                localSongs && isActive -> colors.primary.copy(alpha = 0.06f)
                 groupContainTracks -> colors.surfaceContainer
                 else -> Color.Transparent
             }
