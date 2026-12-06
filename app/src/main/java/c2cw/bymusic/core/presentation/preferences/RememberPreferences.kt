@@ -10,8 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import c2cw.bymusic.feature.playing.presentation.expand.PlaybackSwipeMode
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.ALBUM_SORT
-import c2cw.bymusic.core.data.datastore.PreferencesKeys.AOD_ENABLE_GESTURES
-import c2cw.bymusic.core.data.datastore.PreferencesKeys.AOD_SHOW_CONTROLS
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.ARTIST_SORT
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.ARTWORK_SHAPE
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.ART_AS_BACKGROUND
@@ -29,6 +27,7 @@ import c2cw.bymusic.core.data.datastore.PreferencesKeys.HIDE_SINGLE_ALBUM
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.INITIAL_SCREEN
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.FFMPEG_DECODER_FALLBACK
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.KEEP_ALIVE
+import c2cw.bymusic.core.data.datastore.PreferencesKeys.KEEP_PLAYBACK_SCREEN_ON
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.LYRICS_ALIGNMENT
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.LYRICS_FONT_SIZE
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.LYRICS_SHOW_PHONETIC
@@ -316,12 +315,8 @@ fun rememberInitialScreen() =
     rememberPreference(key = INITIAL_SCREEN, defaultValue = Screen.Main.toString())
 
 @Composable
-fun rememberAodEnableGestures() =
-    rememberPreference(key = AOD_ENABLE_GESTURES, defaultValue = true)
-
-@Composable
-fun rememberAodShowControls() =
-    rememberPreference(key = AOD_SHOW_CONTROLS, defaultValue = true)
+fun rememberKeepPlaybackScreenOn() =
+    rememberPreference(key = KEEP_PLAYBACK_SCREEN_ON, defaultValue = false)
 
 @Composable
 fun rememberAutoAddSubfolders() =

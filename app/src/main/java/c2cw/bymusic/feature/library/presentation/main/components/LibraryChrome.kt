@@ -26,12 +26,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton as MaterialIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,7 +55,6 @@ import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.presentation.preferences.rememberAppTheme
 import c2cw.bymusic.core.presentation.preferences.rememberOledBlack
 import c2cw.bymusic.feature.library.presentation.main.LibrarySection
-import c2cw.bymusic.feature.settings.presentation.SettingsAboutCard
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
 import io.github.suqi8.coui.kmp.basic.CancelButton
 import io.github.suqi8.coui.kmp.basic.Icon
@@ -220,7 +217,6 @@ fun LibraryDrawerSheet(
         else -> colorResource(R.color.drawer_neutral_light)
     }
     val selectionColor = colorResource(if (dark) R.color.drawer_selection_dark else R.color.drawer_selection_light)
-    var showAbout by rememberSaveable { mutableStateOf(false) }
     fun closeThen(action: () -> Unit) {
         onClose()
         action()
@@ -328,23 +324,12 @@ fun LibraryDrawerSheet(
                     open(Screen.Settings())
                 }
                 DrawerRow(R.string.about, R.drawable.info_filled, colors.primary) {
-                    closeThen { showAbout = true }
+                    open(Screen.About)
                 }
             }
         }
     }
-    if (showAbout) {
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            title = { Text(stringResource(R.string.about)) },
-            text = { SettingsAboutCard() },
-            confirmButton = {
-                TextButton(onClick = { showAbout = false }) {
-                    Text(stringResource(R.string.close))
-                }
-            },
-        )
-    }
+
 }
 
 @Composable

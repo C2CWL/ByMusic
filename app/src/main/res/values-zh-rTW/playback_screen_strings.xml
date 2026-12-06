@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keep_playback_screen_on">播放頁保持螢幕常亮</string>
+    <string name="keep_playback_screen_on_description">開啟完整播放頁時保持螢幕常亮；離開播放頁或切到背景後，恢復系統的螢幕逾時設定。</string>
+</resources>
