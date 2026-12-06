@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import c2cw.bymusic.R
+import c2cw.bymusic.core.designsystem.theme.LocalLyricsFont
 import c2cw.bymusic.core.data.lyrics.LyricsSidecar
 import c2cw.bymusic.core.domain.model.LyricWord
 import c2cw.bymusic.core.domain.model.Lyrics
@@ -340,7 +341,9 @@ private fun LyricLine(
     }
     val contentColor = MaterialTheme.colorScheme.onSurface
     val mainSize = fontSizeSp * LyricsLineStyle.currentSizeFactor(onArtwork)
+    val lyricsFont = LocalLyricsFont.current
     val mainStyle = MaterialTheme.typography.titleLargeEmphasized.copy(
+        fontFamily = lyricsFont,
         fontSize = mainSize.sp,
         lineHeight = (mainSize * 1.3f).sp,
         textAlign = textAlign
@@ -353,6 +356,7 @@ private fun LyricLine(
     val ranges = remember(lyric) { LyricsKaraoke.wordCharRanges(lyric.lineLyrics, lyric.words) }
     val wordFill = isCurrent && lyric.hasWordTiming && LyricsKaraoke.canFill(ranges)
     val extraStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontFamily = lyricsFont,
         fontSize = (fontSizeSp * LyricsLineStyle.ExtraSizeFactor).sp,
         lineHeight = (fontSizeSp * LyricsLineStyle.ExtraSizeFactor * 1.35f).sp,
         textAlign = textAlign,

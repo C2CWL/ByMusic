@@ -2,6 +2,7 @@
 
 package c2cw.bymusic.feature.settings.presentation
 
+import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -13,13 +14,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import c2cw.bymusic.R
+import c2cw.bymusic.core.data.fonts.FontSlot
+import c2cw.bymusic.core.data.fonts.ImportedFonts
+import c2cw.bymusic.core.designsystem.theme.LocalImportedAppFont
 import c2cw.bymusic.core.designsystem.CutePaletteStyle
 import c2cw.bymusic.core.designsystem.CuteTheme
 import c2cw.bymusic.core.designsystem.theme.resolveAppearancePrefs
@@ -39,6 +45,7 @@ import com.sosauce.chocola.feature.settings.presentation.components.SettingsClic
 import com.sosauce.nekobites.components.settings.SettingsGroup
 import com.sosauce.nekobites.components.settings.SettingsPicker
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSwitch
+import kotlinx.coroutines.launch
 
 /** Look & feel page content (appearance + now playing). Meant to be placed in a SettingsPage. */
 @Composable
@@ -49,6 +56,15 @@ fun ColumnScope.SettingsLookAndFeel(
     var oledBlack by rememberOledBlack()
     val appearance = resolveAppearancePrefs(theme, oledBlack)
     var useSystemFont by rememberUseSystemFont()
+    val customApp = LocalImportedAppFont.current != null
+    val fontContext = LocalContext.current
+    val fontScope = rememberCoroutineScope()
+    val chooseBuiltInFont: (Boolean) -> Unit = { system ->
+        fontScope.launch {
+            if (ImportedFonts.reset(fontContext.applicationContext, FontSlot.App)) useSystemFont = system
+            else Toast.makeText(fontContext, R.string.custom_font_read_error, Toast.LENGTH_SHORT).show()
+        }
+    }
     var showShuffleButton by rememberShowShuffleButton()
     var useMaterialArt by rememberUseArtTheme()
     var paletteStyle by rememberPaletteStyle()
@@ -137,21 +153,22 @@ fun ColumnScope.SettingsLookAndFeel(
         SettingsPicker(title = stringResource(R.string.font)) {
             item {
                 FontTile(
-                    selected = !useSystemFont,
-                    onClick = { useSystemFont = false },
+                    selected = !customApp && !useSystemFont,
+                    onClick = { chooseBuiltInFont(false) },
                     icon = R.drawable.match_case,
                     label = R.string.default_text
                 )
             }
             item {
                 FontTile(
-                    selected = useSystemFont,
-                    onClick = { useSystemFont = true },
+                    selected = !customApp && useSystemFont,
+                    onClick = { chooseBuiltInFont(true) },
                     icon = R.drawable.system_font,
                     label = R.string.system
                 )
             }
         }
+        FontFileSettings(FontSlot.App) { useSystemFont = false }
         SettingsSwitch(
             title = stringResource(R.string.use_art),
             checked = useMaterialArt,

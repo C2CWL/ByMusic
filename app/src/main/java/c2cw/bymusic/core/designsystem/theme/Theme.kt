@@ -3,6 +3,7 @@
 package c2cw.bymusic.core.designsystem.theme
 
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.TextStyles
 import io.github.suqi8.coui.kmp.theme.LocalContentColor as COUILocalContentColor
 import io.github.suqi8.coui.kmp.theme.lightColorScheme
 import io.github.suqi8.coui.kmp.theme.darkColorScheme
@@ -16,9 +17,13 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +32,7 @@ import com.materialkolor.DynamicMaterialExpressiveTheme
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicMaterialThemeState
 import c2cw.bymusic.R
+import c2cw.bymusic.core.data.fonts.ImportedFonts
 import c2cw.bymusic.core.designsystem.CuteTheme
 import c2cw.bymusic.core.presentation.preferences.rememberAppTheme
 import c2cw.bymusic.core.presentation.preferences.rememberOledBlack
@@ -34,6 +40,9 @@ import c2cw.bymusic.core.presentation.preferences.rememberPaletteStyle
 import c2cw.bymusic.core.presentation.preferences.rememberUseArtTheme
 import c2cw.bymusic.core.presentation.preferences.rememberUseSystemFont
 import c2cw.bymusic.core.presentation.util.toPaletteStyle
+
+internal val LocalImportedAppFont = staticCompositionLocalOf<FontFamily?> { null }
+internal val LocalLyricsFont = staticCompositionLocalOf { googleSansFlexFontFamily }
 
 @Composable
 fun ChocolaTheme(
@@ -48,6 +57,19 @@ fun ChocolaTheme(
     val useArtTheme by rememberUseArtTheme()
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val useSystemFont by rememberUseSystemFont()
+    val appContext = LocalContext.current.applicationContext
+    val importedFonts by ImportedFonts.selection.collectAsStateWithLifecycle()
+    LaunchedEffect(appContext) { ImportedFonts.load(appContext) }
+    val importedApp = importedFonts.app
+    val lyricFont = importedFonts.lyrics ?: googleSansFlexFontFamily
+    val materialBase = if (useSystemFont) MaterialTheme.typography else GoogleSansFlexTypography
+    val couiBase = COUITheme.textStyles
+    val typography = remember(materialBase, importedApp) {
+        if (importedApp == null) materialBase else materialBase.withFamily(importedApp)
+    }
+    val couiTypography = remember(couiBase, importedApp) {
+        if (importedApp == null) couiBase else couiBase.withFamily(importedApp)
+    }
     val paletteStyle by rememberPaletteStyle()
     val isDark = isEffectiveDark(theme, isSystemInDarkTheme)
     val applyOled = shouldApplyOledBlack(theme, oledBlack, isSystemInDarkTheme)
@@ -86,7 +108,7 @@ fun ChocolaTheme(
     DynamicMaterialExpressiveTheme(
         state = state,
         motionScheme = MotionScheme.expressive(),
-        typography = if (useSystemFont) MaterialTheme.typography else GoogleSansFlexTypography
+        typography = typography
     ) {
         OledPageBackgroundTheme(enabled = applyOled) {
             val material = MaterialTheme.colorScheme
@@ -100,12 +122,14 @@ fun ChocolaTheme(
                     backgroundElevated = material.surfaceContainerLow,
                 )
             }
-            COUITheme(colors = colors) {
+            COUITheme(colors = colors, textStyles = couiTypography) {
                 // M3 1.5 and this COUI theme overload do not provide LocalContentColor;
                 // without it, Text/Icon default to black on OLED surfaces.
                 CompositionLocalProvider(
                     LocalContentColor provides colors.labelPrimary,
-                    COUILocalContentColor provides colors.labelPrimary
+                    COUILocalContentColor provides colors.labelPrimary,
+                    LocalImportedAppFont provides importedApp,
+                    LocalLyricsFont provides lyricFont,
                 ) {
                     content()
                 }
@@ -141,98 +165,60 @@ fun sansFlexCustomWidth(width: Float): FontFamily {
     )
 }
 
-val GoogleSansFlexTypography = Typography().run {
-    copy(
-        displayLarge = displayLarge.copy(
-            fontFamily = googleSansFlexFontFamily,
-        ),
-        displayMedium = displayMedium.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        displaySmall = displaySmall.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        headlineLarge = headlineLarge.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        headlineMedium = headlineMedium.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        headlineSmall = headlineSmall.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        titleLarge = titleLarge.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        titleMedium = titleMedium.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        titleSmall = titleSmall.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        bodyLarge = bodyLarge.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        bodyMedium = bodyMedium.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        bodySmall = bodySmall.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        labelLarge = labelLarge.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        labelMedium = labelMedium.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        labelSmall = labelSmall.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        displayLargeEmphasized = displayLargeEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        displayMediumEmphasized = displayMediumEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        displaySmallEmphasized = displaySmallEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        headlineLargeEmphasized = headlineLargeEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        headlineMediumEmphasized = headlineMediumEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        headlineSmallEmphasized = headlineSmallEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        titleLargeEmphasized = titleLargeEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        titleMediumEmphasized = titleMediumEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        titleSmallEmphasized = titleSmallEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        bodyLargeEmphasized = bodyLargeEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        bodyMediumEmphasized = bodyMediumEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        bodySmallEmphasized = bodySmallEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        labelLargeEmphasized = labelLargeEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        labelMediumEmphasized = labelMediumEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        ),
-        labelSmallEmphasized = labelSmallEmphasized.copy(
-            fontFamily = googleSansFlexFontFamily
-        )
-    )
-}
+val GoogleSansFlexTypography = Typography().withFamily(googleSansFlexFontFamily)
 
+private fun Typography.withFamily(family: FontFamily): Typography = copy(
+    displayLarge = displayLarge.copy(fontFamily = family),
+    displayMedium = displayMedium.copy(fontFamily = family),
+    displaySmall = displaySmall.copy(fontFamily = family),
+    displayLargeEmphasized = displayLargeEmphasized.copy(fontFamily = family),
+    displayMediumEmphasized = displayMediumEmphasized.copy(fontFamily = family),
+    displaySmallEmphasized = displaySmallEmphasized.copy(fontFamily = family),
+    headlineLarge = headlineLarge.copy(fontFamily = family),
+    headlineMedium = headlineMedium.copy(fontFamily = family),
+    headlineSmall = headlineSmall.copy(fontFamily = family),
+    headlineLargeEmphasized = headlineLargeEmphasized.copy(fontFamily = family),
+    headlineMediumEmphasized = headlineMediumEmphasized.copy(fontFamily = family),
+    headlineSmallEmphasized = headlineSmallEmphasized.copy(fontFamily = family),
+    titleLarge = titleLarge.copy(fontFamily = family),
+    titleMedium = titleMedium.copy(fontFamily = family),
+    titleSmall = titleSmall.copy(fontFamily = family),
+    titleLargeEmphasized = titleLargeEmphasized.copy(fontFamily = family),
+    titleMediumEmphasized = titleMediumEmphasized.copy(fontFamily = family),
+    titleSmallEmphasized = titleSmallEmphasized.copy(fontFamily = family),
+    bodyLarge = bodyLarge.copy(fontFamily = family),
+    bodyMedium = bodyMedium.copy(fontFamily = family),
+    bodySmall = bodySmall.copy(fontFamily = family),
+    bodyLargeEmphasized = bodyLargeEmphasized.copy(fontFamily = family),
+    bodyMediumEmphasized = bodyMediumEmphasized.copy(fontFamily = family),
+    bodySmallEmphasized = bodySmallEmphasized.copy(fontFamily = family),
+    labelLarge = labelLarge.copy(fontFamily = family),
+    labelMedium = labelMedium.copy(fontFamily = family),
+    labelSmall = labelSmall.copy(fontFamily = family),
+    labelLargeEmphasized = labelLargeEmphasized.copy(fontFamily = family),
+    labelMediumEmphasized = labelMediumEmphasized.copy(fontFamily = family),
+    labelSmallEmphasized = labelSmallEmphasized.copy(fontFamily = family),
+)
+
+private fun TextStyles.withFamily(family: FontFamily): TextStyles = copy(
+    displayL = displayL.copy(fontFamily = family),
+    display = display.copy(fontFamily = family),
+    displayM = displayM.copy(fontFamily = family),
+    displayS = displayS.copy(fontFamily = family),
+    displayXS = displayXS.copy(fontFamily = family),
+    headlineL = headlineL.copy(fontFamily = family),
+    headlineM = headlineM.copy(fontFamily = family),
+    headlineS = headlineS.copy(fontFamily = family),
+    headlineXS = headlineXS.copy(fontFamily = family),
+    bodyXL = bodyXL.copy(fontFamily = family),
+    bodyL = bodyL.copy(fontFamily = family),
+    bodyM = bodyM.copy(fontFamily = family),
+    bodyS = bodyS.copy(fontFamily = family),
+    bodyXS = bodyXS.copy(fontFamily = family),
+    buttonL = buttonL.copy(fontFamily = family),
+    buttonM = buttonM.copy(fontFamily = family),
+    buttonS = buttonS.copy(fontFamily = family),
+    description = description.copy(fontFamily = family),
+    caption = caption.copy(fontFamily = family),
+    tag = tag.copy(fontFamily = family),
+)

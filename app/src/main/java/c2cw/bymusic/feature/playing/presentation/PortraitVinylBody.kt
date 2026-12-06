@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import c2cw.bymusic.R
+import c2cw.bymusic.core.designsystem.theme.LocalLyricsFont
 import com.sosauce.chocola.core.data.audio.AudioInfo
 import com.sosauce.chocola.core.data.audio.AudioInfoReader
 import com.sosauce.chocola.core.data.audio.audioCodecLabel
@@ -275,6 +276,7 @@ private fun VinylLyricPreview(
             ) else Modifier)
             .padding(vertical = 10.dp),
         style = MaterialTheme.typography.bodyMedium,
+        fontFamily = if (!line?.lineLyrics.isNullOrBlank()) LocalLyricsFont.current else null,
         color = colors.onSurfaceVariant,
         textAlign = if (centerTitle) TextAlign.Center else TextAlign.Start,
         maxLines = 1,

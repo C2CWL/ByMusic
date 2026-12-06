@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.skydoves.cloudy.cloudy
 import c2cw.bymusic.R
+import c2cw.bymusic.core.designsystem.theme.LocalLyricsFont
 import c2cw.bymusic.core.designsystem.NowPlayingButton
 import c2cw.bymusic.core.designsystem.components.ActionButtonsRow
 import c2cw.bymusic.core.designsystem.components.CuteSlider
@@ -208,6 +209,7 @@ private fun ImmersiveLyricPreview(musicState: MusicState, onOpenLyrics: () -> Un
             text = preview ?: lyricsLabel,
             color = if (preview != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.titleMedium,
+            fontFamily = if (preview != null) LocalLyricsFont.current else null,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
