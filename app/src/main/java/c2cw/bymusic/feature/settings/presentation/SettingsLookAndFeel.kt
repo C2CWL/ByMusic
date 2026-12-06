@@ -32,6 +32,7 @@ import c2cw.bymusic.core.presentation.preferences.rememberOledBlack
 import c2cw.bymusic.core.presentation.preferences.rememberPaletteStyle
 import c2cw.bymusic.core.presentation.preferences.rememberShowShuffleButton
 import c2cw.bymusic.core.presentation.preferences.rememberUseArtTheme
+import c2cw.bymusic.core.presentation.preferences.rememberUseRandomAccent
 import c2cw.bymusic.core.presentation.preferences.rememberUseSystemFont
 import com.sosauce.chocola.feature.settings.presentation.components.PaletteTile
 import com.sosauce.nekobites.components.settings.SelectableTile
@@ -51,6 +52,7 @@ fun ColumnScope.SettingsLookAndFeel(
     var useSystemFont by rememberUseSystemFont()
     var showShuffleButton by rememberShowShuffleButton()
     var useMaterialArt by rememberUseArtTheme()
+    var useRandomAccent by rememberUseRandomAccent()
     var paletteStyle by rememberPaletteStyle()
     val anyDark = anyDarkColorScheme()
     val anyLight = anyLightColorScheme()
@@ -153,9 +155,16 @@ fun ColumnScope.SettingsLookAndFeel(
             }
         }
         SettingsSwitch(
+            title = stringResource(R.string.random_accent),
+            description = stringResource(R.string.random_accent_description),
+            checked = useRandomAccent,
+            onCheckedChange = { useRandomAccent = it },
+        )
+        SettingsSwitch(
             title = stringResource(R.string.use_art),
             checked = useMaterialArt,
-            onCheckedChange = { useMaterialArt = !useMaterialArt }
+            enabled = !useRandomAccent,
+            onCheckedChange = { useMaterialArt = it },
         )
         SettingsSwitch(
             title = stringResource(R.string.show_shuffle_btn),
