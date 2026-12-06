@@ -127,7 +127,8 @@ fun MusicListItem(
     ) {
         Text(
             text = track.title,
-            maxLines = 1,
+            // Keep the whole name in Songs; only the row grows, not the action columns.
+            maxLines = if (songsRow) Int.MAX_VALUE else 1,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = LocalImportedAppFont.current ?: FontFamily.Default,
                 fontWeight = if (songsRow) FontWeight.Medium else FontWeight.Normal
