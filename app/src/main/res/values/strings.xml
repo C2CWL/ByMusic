@@ -213,7 +213,7 @@
     <string name="lyrics_phonetic_short">音</string>
     <string name="lyrics_phonetic_desc">显示歌词注音</string>
     <string name="shape_morph">形状变换</string>
-    <string name="shape_morph_desc">专辑封面会随音乐是否播放而改变形状</string>
+    <string name="shape_morph_desc">播放时使用所选封面形状，暂停时变成圆形。黑胶样式仅改变唱片中央的封面。</string>
     <string name="dynamic_duration">动态时长</string>
     <string name="dynamic_duration_desc">根据播放速度调整曲目时长，以显示实际听歌时间</string>
     <string name="enter_value_between_range">输入 %1$d 和 %2$d 之间的值</string>
