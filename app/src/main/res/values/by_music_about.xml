@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_back">返回</string>
+    <string name="about_bymusic_tagline">把喜欢的音乐留在身边</string>
+    <string name="about_build_number">构建编号</string>
+    <string name="about_system">运行环境</string>
+    <string name="about_system_value">%1$s · Android %2$s（API %3$d）</string>
+    <string name="about_license">开源许可证</string>
+    <string name="about_gpl_v3" translatable="false">GNU GPL v3</string>
+    <string name="about_upstream">上游项目与贡献者</string>
+    <string name="about_upstream_value" translatable="false">sosauce/Chocola</string>
+    <string name="about_link_unavailable">没有可用的应用打开此链接</string>
+    <string name="about_vinyl_a">A 面</string>
+    <string name="about_vinyl_hint">轻触唱片，翻到 B 面</string>
+    <string name="about_vinyl_b">B 面 · 隐藏曲目</string>
+    <string name="about_vinyl_note">献给那些值得按下单曲循环的夜晚。</string>
+    <color name="about_hero_start">#13172A</color>
+    <color name="about_hero_mid">#273253</color>
+    <color name="about_hero_end">#513548</color>
+    <color name="about_hero_text">#F9F5FF</color>
+</resources>
