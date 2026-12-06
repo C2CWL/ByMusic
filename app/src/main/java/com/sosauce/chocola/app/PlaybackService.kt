@@ -61,6 +61,7 @@ import c2cw.bymusic.core.data.datastore.PreferencesKeys.KEEP_ALIVE
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.AUDIO_OUTPUT_MODE
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.EQUALIZER_ENABLED
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.LOCAL_CROSSFADE
+import c2cw.bymusic.core.data.datastore.PreferencesKeys.LOCAL_GAPLESS_PRELOAD
 import c2cw.bymusic.core.data.online.OnlineLinkRetryPolicy
 import c2cw.bymusic.core.data.datastore.dataStore
 import c2cw.bymusic.core.data.playback.LocalCrossfade
@@ -571,12 +572,14 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
                 // Stop any concurrent decoder before allowing a non-system output.
                 val crossfadeEnabled = routeMode == AudioOutputMode.SYSTEM &&
                     preferences[LOCAL_CROSSFADE] == true
-                if (!crossfadeEnabled) localCrossfade?.setEnabled(false)
+                val gaplessEnabled = routeMode == AudioOutputMode.SYSTEM &&
+                    preferences[LOCAL_GAPLESS_PRELOAD] == true
+                if (routeMode != AudioOutputMode.SYSTEM) localCrossfade?.setOptions(false, false)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     usbOutput?.updatePreference(routeMode == AudioOutputMode.USB_MIXER, effectsEnabled)
                 }
                 nativeOutput?.updatePreference(routeMode, effectsEnabled)
-                if (crossfadeEnabled) localCrossfade?.setEnabled(true)
+                if (routeMode == AudioOutputMode.SYSTEM) localCrossfade?.setOptions(crossfadeEnabled, gaplessEnabled)
             }
         }
 
