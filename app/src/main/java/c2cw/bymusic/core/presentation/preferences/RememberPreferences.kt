@@ -363,6 +363,18 @@ fun rememberLibraryBackground() = rememberPreference(
 )
 
 @Composable
+fun rememberLibraryBackgroundEnabled() = rememberPreference(
+    key = c2cw.bymusic.core.data.datastore.PreferencesKeys.LIBRARY_BACKGROUND_ENABLED,
+    defaultValue = false,
+)
+
+@Composable
+fun rememberLibraryWallpaperOpacity() = rememberPreference(
+    key = c2cw.bymusic.core.data.datastore.PreferencesKeys.LIBRARY_WALLPAPER_OPACITY,
+    defaultValue = 22, // Matches the previous 78% solid overlay.
+)
+
+@Composable
 fun rememberLightweightGlass() = rememberPreference(
     key = c2cw.bymusic.core.data.datastore.PreferencesKeys.LIGHTWEIGHT_GLASS,
     defaultValue = true

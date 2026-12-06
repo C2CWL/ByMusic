@@ -7,14 +7,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -27,14 +28,15 @@ import coil3.request.ImageRequest
 @Composable
 internal fun SongsHeaderSurface(
     wallpaper: String,
+    wallpaperAlpha: Float,
+    background: Color,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glassEnabled by rememberLightweightGlass()
-    val background = MaterialTheme.colorScheme.background
     val windowSize = LocalWindowInfo.current.containerSize
     val frosted = glassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-        wallpaper.startsWith("content://") && windowSize.width > 0 && windowSize.height > 0
+        wallpaper.isNotEmpty() && windowSize.width > 0 && windowSize.height > 0
 
     Box(modifier.fillMaxWidth().background(background)) {
         if (frosted) {
@@ -49,7 +51,11 @@ internal fun SongsHeaderSurface(
             }
             val painter = rememberAsyncImagePainter(artwork)
             val targetHeight = windowSize.height.toFloat()
-            Canvas(Modifier.matchParentSize().blur(14.dp, BlurredEdgeTreatment.Rectangle)) {
+            Canvas(
+                Modifier.matchParentSize()
+                    .alpha(wallpaperAlpha)
+                    .blur(14.dp, BlurredEdgeTreatment.Rectangle)
+            ) {
                 val intrinsic = painter.intrinsicSize
                 if (intrinsic == Size.Unspecified || !intrinsic.width.isFinite() || !intrinsic.height.isFinite() ||
                     intrinsic.width <= 0f || intrinsic.height <= 0f
@@ -61,7 +67,6 @@ internal fun SongsHeaderSurface(
                     with(painter) { draw(size = sampled) }
                 }
             }
-            Box(Modifier.matchParentSize().background(background.copy(alpha = 0.56f)))
         }
         Column(content = content)
     }

@@ -40,7 +40,7 @@ fun CuteListItem(
     content: @Composable ColumnScope.() -> Unit
 ) {
 
-    val container = modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+    val container = modifier.padding(horizontal = if (pinTrailingActions) 4.dp else 8.dp, vertical = 2.dp)
         .clip(shape)
         .background(backgroundColor)
     if (pinTrailingActions) {
@@ -57,7 +57,7 @@ fun CuteListItem(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box { leadingContent() }
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(2.dp))
             Column(Modifier.weight(1f).padding(horizontal = textInset), content = content)
             if (trailingContent != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) { trailingContent() }

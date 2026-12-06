@@ -30,6 +30,8 @@ data object PreferencesKeys {
     val THEME = stringPreferencesKey("theme")
     val BLOCK_APP_NETWORK = booleanPreferencesKey("block_app_network")
     val LIBRARY_BACKGROUND = stringPreferencesKey("library_background")
+    val LIBRARY_BACKGROUND_ENABLED = booleanPreferencesKey("library_background_enabled")
+    val LIBRARY_WALLPAPER_OPACITY = intPreferencesKey("library_wallpaper_opacity")
     val LIGHTWEIGHT_GLASS = booleanPreferencesKey("lightweight_glass")
     val SPLASH_STYLE = stringPreferencesKey("splash_style")
     val SPLASH_PACE = stringPreferencesKey("splash_pace")

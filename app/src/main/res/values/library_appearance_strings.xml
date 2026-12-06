@@ -1,0 +1,5 @@
+<resources>
+    <string name="library_background_enabled">Use a picture for the songs background</string>
+    <string name="library_wallpaper_opacity">Background image opacity</string>
+    <string name="library_wallpaper_opacity_percent">%1$d%%</string>
+</resources>

@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.theme.isEffectiveDark
 import com.sosauce.chocola.core.presentation.navigation.Screen
@@ -101,7 +102,7 @@ fun LibraryTopBar(
                     text = stringResource(R.string.tracks),
                     modifier = Modifier.weight(1f),
                     color = colors.onSurface.copy(alpha = searchState.toolbarTitleAlpha),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium),
                     maxLines = 1,
                 )
                 MaterialIconButton(
