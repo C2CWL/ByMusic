@@ -1,16 +1,15 @@
 package com.sosauce.chocola.feature.settings.presentation.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.theme.COUITheme
 
 /** Scope the settings surface to settings, leaving player surfaces and insets untouched. */
@@ -20,10 +19,14 @@ internal fun SettingsSubpage(
     contentPadding: PaddingValues,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(contentPadding)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+    val colors = COUITheme.colorScheme
+    Column(Modifier.fillMaxSize().padding(contentPadding).background(colors.backgroundWithCard)) {
+        Text(
+            text = title,
+            style = COUITheme.textStyles.headlineM,
+            color = colors.labelPrimary,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
+        )
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -38,24 +41,27 @@ internal fun SettingsSection(
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val colors = COUITheme.colorScheme
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         if (title != null) {
-            Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = 4.dp))
+            Text(
+                text = title,
+                color = colors.labelSecondary,
+                style = COUITheme.textStyles.caption,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
         }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = COUITheme.colorScheme.cardBackground,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            shape = RoundedCornerShape(20.dp),
-        ) {
-            Column(content = content)
-        }
+        Column(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(colors.cardBackground),
+            content = content,
+        )
     }
 }
 
 @Composable
 internal fun SettingsRowDivider() {
-    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            .height(1.dp).background(COUITheme.colorScheme.press)
+    )
 }

@@ -21,8 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.MaterialShapes
+import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import androidx.compose.material3.Text
@@ -129,7 +128,7 @@ fun SettingsScreen(
                 }
 
                 entry<SettingsScreen.LookAndFeel> {
-                    ScrollPage(paddingValues) {
+                    SettingsSubpage(stringResource(R.string.appearance), paddingValues) {
                         SettingsLookAndFeel(
                             onNavigateToNowPlayingButtons = {
                                 backstack.navigate(SettingsScreen.NowPlayingButtons)
@@ -139,13 +138,13 @@ fun SettingsScreen(
                 }
 
                 entry<SettingsScreen.Navigation> {
-                    ScrollPage(paddingValues) {
+                    SettingsSubpage(stringResource(R.string.navigation), paddingValues) {
                         SettingsNavigation()
                     }
                 }
 
                 entry<SettingsScreen.NowPlaying> {
-                    ScrollPage(paddingValues) {
+                    SettingsSubpage(stringResource(R.string.now_playing), paddingValues) {
                         SettingsNowPlaying()
                     }
                 }
@@ -222,7 +221,7 @@ fun SettingsScreen(
                                     text = stringResource(R.string.importing_in_progress),
                                     style = MaterialTheme.typography.bodyLargeEmphasized
                                 )
-                                LinearWavyProgressIndicator()
+                                LinearProgressIndicator(modifier = Modifier.padding(top = 8.dp))
                             }
                         }
                     } else {
@@ -260,7 +259,7 @@ fun SettingsScreen(
                 }
 
                 entry<SettingsScreen.Diagnostics> {
-                    ScrollPage(paddingValues) {
+                    SettingsSubpage(stringResource(R.string.diag_logs), paddingValues) {
                         SettingsDiagnostics()
                     }
                 }

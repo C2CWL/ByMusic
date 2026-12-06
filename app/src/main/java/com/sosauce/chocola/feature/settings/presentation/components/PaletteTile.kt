@@ -24,7 +24,6 @@ import c2cw.bymusic.core.designsystem.theme.shouldApplyOledBlack
 import c2cw.bymusic.core.presentation.preferences.rememberAppTheme
 import c2cw.bymusic.core.presentation.preferences.rememberOledBlack
 import c2cw.bymusic.core.presentation.util.toPaletteStyle
-import com.sosauce.nekobites.components.settings.SelectableTile
 
 @Composable
 fun PaletteTile(

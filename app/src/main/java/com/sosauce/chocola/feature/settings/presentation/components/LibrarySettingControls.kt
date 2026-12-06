@@ -19,14 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSliderState
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,7 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.NewFolderPolicy
-import c2cw.bymusic.core.designsystem.components.WavySlider
+import io.github.suqi8.coui.kmp.basic.Slider
 
 /** Preserve separated first/last corners for library rows backed by a lazy collection. */
 internal fun libraryItemShape(isFirst: Boolean, isLast: Boolean) = RoundedCornerShape(
@@ -83,7 +79,7 @@ internal fun LibraryEmptyState(
         ) {
             Box(
                 modifier = Modifier.size(64.dp)
-                    .background(colors.surfaceContainerHighest, MaterialShapes.Cookie12Sided.toShape()),
+                    .background(colors.surfaceContainerHighest, RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(painterResource(icon), null, tint = colors.onSurfaceVariant)
@@ -101,10 +97,6 @@ internal fun LibraryEmptyState(
 @Composable
 internal fun LibraryDurationFilter(value: Int, onValueChange: (Int) -> Unit) {
     val title = stringResource(R.string.min_track_length_text)
-    val sliderState = rememberSliderState(value = value.toFloat(), trackRange = 0f..60f)
-    LaunchedEffect(value) {
-        if (!sliderState.isDragging) sliderState.value = value.toFloat()
-    }
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -125,7 +117,14 @@ internal fun LibraryDurationFilter(value: Int, onValueChange: (Int) -> Unit) {
             }
         }
         Box(Modifier.semantics { contentDescription = title }) {
-            WavySlider(sliderState, { onValueChange(it.toInt()) })
+            Slider(
+                value = value.toFloat(),
+                onValueChange = { onValueChange(it.toInt()) },
+                modifier = Modifier.fillMaxWidth(),
+                valueRange = 0f..60f,
+                showKeyPoints = false,
+                material = false,
+            )
         }
     }
 }

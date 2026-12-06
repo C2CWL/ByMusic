@@ -34,7 +34,6 @@ import c2cw.bymusic.core.designsystem.NowPlayingButton
 import c2cw.bymusic.core.designsystem.theme.ChocolaTheme
 import c2cw.bymusic.core.presentation.preferences.rememberIsLandscape
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSwitch
-import com.sosauce.nekobites.components.settings.settingsItemShape
 import com.sosauce.nekobites.helpers.ObserveAsEvents
 import c2cw.bymusic.feature.playing.presentation.VinylLayout
 import c2cw.bymusic.feature.playing.presentation.components.rememberTurntableEnabled
@@ -183,9 +182,11 @@ private fun ButtonToggles(
                 onCheckedChange = {
                     onAction(NowPlayingButtonsAction.SetButtonVisible(button, !isVisible))
                 },
-                baseShape = settingsItemShape(
-                    isFirst = index == 0,
-                    isLast = index == buttons.lastIndex
+                baseShape = RoundedCornerShape(
+                    topStart = if (index == 0) 20.dp else 0.dp,
+                    topEnd = if (index == 0) 20.dp else 0.dp,
+                    bottomStart = if (index == buttons.lastIndex) 20.dp else 0.dp,
+                    bottomEnd = if (index == buttons.lastIndex) 20.dp else 0.dp,
                 ),
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp)
             )

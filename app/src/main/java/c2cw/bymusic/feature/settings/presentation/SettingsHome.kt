@@ -12,16 +12,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import io.github.suqi8.coui.kmp.basic.Icon
+import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,7 +119,7 @@ internal fun SettingsHome(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        modifier = Modifier.fillMaxSize().background(COUITheme.colorScheme.backgroundWithCard).statusBarsPadding(),
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
@@ -131,8 +131,8 @@ internal fun SettingsHome(
         item(key = "title") {
             Text(
                 text = stringResource(R.string.settings),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = COUITheme.textStyles.headlineM,
+                color = COUITheme.colorScheme.labelPrimary,
                 modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
             )
         }
@@ -170,9 +170,9 @@ private fun TileGroup(
     SettingsSection(title?.let { stringResource(it) }) {
         tiles.forEachIndexed { index, tile ->
             if (index != 0) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 62.dp, end = 14.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant,
+                Box(
+                    Modifier.fillMaxWidth().padding(start = 62.dp, end = 14.dp)
+                        .height(1.dp).background(COUITheme.colorScheme.press)
                 )
             }
             SettingsHomeRow(tile, onClick = { onOpen(tile) })
@@ -182,8 +182,8 @@ private fun TileGroup(
 
 @Composable
 private fun SettingsHomeRow(tile: SettingsTile, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val darkPage = colors.surface.luminance() < 0.35f
+    val colors = COUITheme.colorScheme
+    val darkPage = colors.backgroundWithCard.luminance() < 0.35f
     val iconTint = colorResource(if (darkPage) tile.accent.dark else tile.accent.light)
     val arrowScaleX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     Row(
@@ -207,18 +207,18 @@ private fun SettingsHomeRow(tile: SettingsTile, onClick: () -> Unit) {
             )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(tile.title), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+            Text(stringResource(tile.title), style = COUITheme.textStyles.bodyM, color = colors.labelPrimary)
             Text(
                 stringResource(tile.description),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
+                style = COUITheme.textStyles.caption,
+                color = colors.labelSecondary,
             )
         }
         Icon(
             painter = painterResource(R.drawable.arrow_right),
             contentDescription = null,
             modifier = Modifier.size(18.dp).scale(scaleX = arrowScaleX, scaleY = 1f),
-            tint = colors.onSurfaceVariant,
+            tint = colors.labelSecondary,
         )
     }
 }
