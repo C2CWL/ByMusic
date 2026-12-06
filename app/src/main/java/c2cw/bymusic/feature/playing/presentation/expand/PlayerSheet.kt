@@ -92,6 +92,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.size.Precision
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.components.liquidGlass
 import c2cw.bymusic.core.domain.player.MusicState
@@ -125,6 +126,8 @@ import c2cw.bymusic.feature.playing.presentation.components.TurntableDisc
 import c2cw.bymusic.feature.playing.presentation.components.TurntableSharedState
 import c2cw.bymusic.feature.playing.presentation.components.containsCoverPoint
 import c2cw.bymusic.feature.playing.presentation.components.playerTurntableThemeState
+import c2cw.bymusic.feature.playing.presentation.components.playbackCoverDecodeSidePx
+import c2cw.bymusic.feature.playing.presentation.components.rememberEmbeddedPlaybackCover
 import c2cw.bymusic.feature.playing.presentation.components.rememberPlaybackArtworkShape
 import c2cw.bymusic.feature.playing.presentation.components.revealPlaybackArtworkShape
 import c2cw.bymusic.feature.playing.presentation.components.visiblePlaybackArtworkShape
@@ -855,9 +858,23 @@ private fun SheetArtwork(
     val colors = MaterialTheme.colorScheme
     val lyricsLabel = stringResource(R.string.lyrics)
     val context = LocalContext.current
-    val artUri = musicState.track.artUri
-    val request = remember(artUri, context) {
-        ImageRequest.Builder(context).data(artUri).crossfade(TURNTABLE_COVER_SWAP_MS).build()
+    val track = musicState.track
+    val artUri = track.artUri
+    val decodeSide = playbackCoverDecodeSidePx(baseSide)
+    val embedded = rememberEmbeddedPlaybackCover(track, fullCover = decodeSide != null && !vinyl)
+    var embeddedFailed by remember(track.mediaId, embedded) { mutableStateOf(false) }
+    val original = embedded?.takeUnless { embeddedFailed }
+    val request = remember(artUri, context, original, decodeSide) {
+        ImageRequest.Builder(context)
+            .data(original ?: artUri)
+            .apply {
+                if (decodeSide != null) {
+                    size(decodeSide, decodeSide)
+                    precision(Precision.EXACT)
+                }
+            }
+            .crossfade(TURNTABLE_COVER_SWAP_MS)
+            .build()
     }
     // Mini and full use the same painter. Retain this track’s successful
     // frame if resizing briefly causes an image request to fail.
@@ -940,8 +957,9 @@ private fun SheetArtwork(
             contentDescription = stringResource(R.string.artwork),
             placeholder = lastCover,
             onSuccess = { lastCover = it.painter },
+            onError = { if (original != null) embeddedFailed = true },
             error = lastCover,
-            contentScale = ContentScale.Crop,
+            contentScale = if (vinyl) ContentScale.Crop else ContentScale.Fit,
             modifier = Modifier.fillMaxSize().then(
                 if (immersive && rotateCover && !reduceMotion) Modifier.drawWithContent {
                     // Draw the rotated bitmap inside the existing fixed mask without an

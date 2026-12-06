@@ -202,7 +202,7 @@ fun Artwork(
                     AsyncImage(
                         model = musicState.loadedMedias[page].artUri,
                         contentDescription = stringResource(R.string.artwork),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
                     )
@@ -229,7 +229,7 @@ fun Artwork(
                 AsyncImage(
                     model = musicState.track.artUri,
                     contentDescription = stringResource(R.string.artwork),
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxSize()
                 )
