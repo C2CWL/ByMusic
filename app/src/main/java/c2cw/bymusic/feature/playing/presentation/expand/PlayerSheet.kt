@@ -104,8 +104,11 @@ import c2cw.bymusic.core.presentation.components.MiniPlayerFace
 import c2cw.bymusic.core.presentation.components.drawMusicPosition
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.presentation.preferences.rememberArtLyrics
+import c2cw.bymusic.core.presentation.preferences.rememberArtworkShape
+import c2cw.bymusic.core.presentation.preferences.rememberNowPlayingShapeMorph
 import c2cw.bymusic.core.presentation.preferences.rememberPlaybackSwipeMode
 import c2cw.bymusic.core.presentation.preferences.rememberIsLandscape
+import c2cw.bymusic.core.designsystem.ArtworkShape
 import c2cw.bymusic.core.designsystem.PlaybackPageStyle
 import c2cw.bymusic.core.presentation.preferences.rememberPlaybackPageStyle
 import c2cw.bymusic.feature.lyrics.presentation.LyricsList
@@ -123,7 +126,10 @@ import c2cw.bymusic.feature.playing.presentation.components.TURNTABLE_COVER_SWAP
 import c2cw.bymusic.feature.playing.presentation.components.TurntableColors
 import c2cw.bymusic.feature.playing.presentation.components.TurntableDisc
 import c2cw.bymusic.feature.playing.presentation.components.TurntableSharedState
+import c2cw.bymusic.feature.playing.presentation.components.containsCoverPoint
 import c2cw.bymusic.feature.playing.presentation.components.playerTurntableThemeState
+import c2cw.bymusic.feature.playing.presentation.components.rememberPlaybackArtworkShape
+import c2cw.bymusic.feature.playing.presentation.components.revealPlaybackArtworkShape
 import c2cw.bymusic.feature.playing.presentation.components.portraitLabelColor
 import c2cw.bymusic.feature.playing.presentation.components.portraitLabelIcon
 import c2cw.bymusic.feature.playing.presentation.components.portraitVinylBackdrop
@@ -149,6 +155,9 @@ internal fun PlayerSheet(
     val (pageStyle) = rememberPlaybackPageStyle()
     val vinyl = pageStyle == PlaybackPageStyle.VINYL
     val immersive = pageStyle == PlaybackPageStyle.IMMERSIVE
+    val artworkShape by rememberArtworkShape()
+    val shapeMorph by rememberNowPlayingShapeMorph()
+    val coverMask = rememberPlaybackArtworkShape(artworkShape, shapeMorph, musicState.isPlaying, systemAnimationsDisabled())
     val (swipeMode) = rememberPlaybackSwipeMode()
     val landscape = rememberIsLandscape()
     val portraitVinyl = vinyl && !landscape
@@ -365,12 +374,17 @@ internal fun PlayerSheet(
                         rtl = rtl,
                         targetAt = { down ->
                             swipeMode.target(
-                                startsOnCover = swipeMode == PlaybackSwipeMode.SPLIT && playbackCoverHit(
-                                    x = down.x,
-                                    y = down.y,
-                                    bounds = if (vinyl) record else cover,
-                                    round = vinyl || immersive,
-                                ),
+                                startsOnCover = if (swipeMode != PlaybackSwipeMode.SPLIT) false else if (vinyl) {
+                                    playbackCoverHit(down.x, down.y, record, round = true)
+                                } else {
+                                    val rect = cover
+                                    rect.width > 0f && rect.height > 0f &&
+                                        coverMask.createOutline(
+                                            Size(rect.width, rect.height),
+                                            if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                                            density
+                                        ).containsCoverPoint(down - Offset(rect.left, rect.top))
+                                },
                             )
                         },
                         onSwipe = { target, forward ->
@@ -470,7 +484,8 @@ internal fun PlayerSheet(
                                 recordAlpha = { VinylExpandMath.discAlpha(state.progress) },
                                 armAlpha = { VinylExpandMath.armAlpha(state.progress) },
                                 armOffset = { VinylExpandMath.armOffset(state.progress) },
-                                rotationDegrees = recordDegrees
+                                rotationDegrees = recordDegrees,
+                                coverShape = coverMask
                             )
                         }
                     }
@@ -569,6 +584,8 @@ internal fun PlayerSheet(
                 vinyl = vinyl,
                 portraitVinyl = portraitVinyl,
                 immersive = immersive,
+                coverMask = coverMask,
+                immersiveNeedsRotationBleed = artworkShape != ArtworkShape.CIRCLE,
                 rotation = { turntable.rotation.value },
                 lyricsVisible = lyricsVisible,
                 interactive = fullInteractive,
@@ -816,6 +833,8 @@ private fun SheetArtwork(
     vinyl: Boolean,
     portraitVinyl: Boolean,
     immersive: Boolean,
+    coverMask: Shape,
+    immersiveNeedsRotationBleed: Boolean,
     rotation: () -> Float,
     lyricsVisible: Boolean,
     interactive: Boolean,
@@ -861,13 +880,16 @@ private fun SheetArtwork(
                 transformOrigin = TransformOrigin.Center
                 translationX += (cover.width - size.width) / 2f
                 translationY += (cover.height - size.height) / 2f
-                val end = if (vinyl || immersive) cover.width / 2f else 14.dp.toPx()
                 val radius = PlayerExpandMath.lerp(
                     MiniPlayerDefaults.ART_CORNER_DP.dp.toPx(),
-                    end,
-                    smoothstep(0f, .6f, g)
+                    0f,
+                    smoothstep(0f, .9f, g)
                 )
-                shape = RoundedCornerShape(radius / scaleX.coerceAtLeast(.001f))
+                shape = revealPlaybackArtworkShape(
+                    start = RoundedCornerShape(radius / scaleX.coerceAtLeast(.001f)),
+                    target = coverMask,
+                    progress = smoothstep(.4f, if (portraitVinyl) .85f else 1f, g),
+                )
                 clip = true
                 rotationZ = if (vinyl) VinylExpandMath.normalizeDegrees(rotation()) * VinylExpandMath.discAlpha(g) else 0f
                 alpha = when {
@@ -909,7 +931,13 @@ private fun SheetArtwork(
                 if (immersive && !reduceMotion) Modifier.graphicsLayer {
                     // Rotate the picture inside its fixed mask, not the tap area or backdrop.
                     val angle = VinylExpandMath.normalizeDegrees(immersiveSpin.value)
-                    rotationZ = angle * smoothstep(.72f, 1f, state.progress)
+                    val expanded = smoothstep(.72f, 1f, state.progress)
+                    rotationZ = angle * expanded
+                    // A rotating square needs enough image beyond the mask to cover its corners.
+                    if (immersiveNeedsRotationBleed) {
+                        scaleX = PlayerExpandMath.lerp(1f, 1.415f, expanded)
+                        scaleY = scaleX
+                    }
                 } else Modifier
             )
         )
