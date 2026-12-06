@@ -30,7 +30,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton as MaterialIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,10 +42,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +55,7 @@ import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.theme.isEffectiveDark
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.presentation.preferences.rememberAppTheme
+import c2cw.bymusic.core.presentation.preferences.rememberOledBlack
 import c2cw.bymusic.feature.library.presentation.main.LibrarySection
 import c2cw.bymusic.feature.settings.presentation.SettingsAboutCard
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
@@ -151,17 +152,17 @@ private fun DrawerRow(
     label: Int,
     icon: Int,
     accent: Color,
+    selectionColor: Color = Color.Transparent,
     selected: Boolean? = null,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(12.dp)
-    val background = if (selected == true) colors.secondaryContainer else Color.Transparent
-    val textColor = if (selected == true) colors.onSecondaryContainer else colors.onSurface
+    val background = if (selected == true) selectionColor else Color.Transparent
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(background)
             .clickable(role = Role.Button, onClick = onClick)
@@ -170,42 +171,31 @@ private fun DrawerRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .background(
-                    color = accent.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(9.dp),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = accent,
-            )
-        }
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = accent,
+        )
         Text(
             text = stringResource(label),
-            color = textColor,
+            color = colors.onSurface,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = null,
+            fontWeight = if (selected == true) FontWeight.SemiBold else FontWeight.Normal,
         )
     }
 }
 
 @Composable
-private fun DrawerCard(
-    color: Color,
-    content: @Composable () -> Unit,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = color,
-    ) {
-        Column(Modifier.padding(5.dp)) { content() }
+private fun DrawerGroup(label: Int, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(label),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(start = 10.dp, top = 4.dp, bottom = 4.dp).semantics { heading() },
+        )
+        content()
     }
 }
 
@@ -223,12 +213,13 @@ fun LibraryDrawerSheet(
     val activity = LocalActivity.current
     val dark = isEffectiveDark(theme, isSystemInDarkTheme())
     val colors = MaterialTheme.colorScheme
-    val drawerColor = if (dark) colors.surface else colors.surfaceContainer
-    val cardColor = when {
-        !dark -> colors.surfaceBright
-        colors.surfaceContainerHigh != drawerColor -> colors.surfaceContainerHigh
-        else -> colors.onSurface.copy(alpha = 0.08f).compositeOver(drawerColor)
+    val oledBlack by rememberOledBlack()
+    val drawerColor = when {
+        dark && oledBlack -> Color.Black
+        dark -> colorResource(R.color.drawer_neutral_dark)
+        else -> colorResource(R.color.drawer_neutral_light)
     }
+    val selectionColor = colorResource(if (dark) R.color.drawer_selection_dark else R.color.drawer_selection_light)
     var showAbout by rememberSaveable { mutableStateOf(false) }
     fun closeThen(action: () -> Unit) {
         onClose()
@@ -251,28 +242,27 @@ fun LibraryDrawerSheet(
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            DrawerCard(cardColor) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    DrawerShortcut(R.string.drawer_exit_app, R.drawable.drawer_exit, colors.error) {
-                        closeThen { activity?.finishAndRemoveTask() }
-                    }
-                    DrawerShortcut(R.string.queue, R.drawable.queue, colors.tertiary) {
-                        open(Screen.Queue)
-                    }
-                    DrawerShortcut(R.string.equalizer, R.drawable.eq, colors.primary) {
-                        open(Screen.Settings(SettingsScreen.Playback))
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DrawerShortcut(R.string.drawer_exit_app, R.drawable.drawer_exit, colors.error) {
+                    closeThen { activity?.finishAndRemoveTask() }
+                }
+                DrawerShortcut(R.string.queue, R.drawable.queue, colors.tertiary) {
+                    open(Screen.Queue)
+                }
+                DrawerShortcut(R.string.equalizer, R.drawable.eq, colors.primary) {
+                    open(Screen.Settings(SettingsScreen.Playback))
                 }
             }
-            DrawerCard(cardColor) {
+            DrawerGroup(R.string.library) {
                 DrawerRow(
                     label = R.string.tracks,
                     icon = R.drawable.music_note,
                     accent = colors.primary,
+                    selectionColor = selectionColor,
                     selected = selectedSection == LibrarySection.Tracks && !groupByFolders,
                 ) {
                     select(LibrarySection.Tracks)
@@ -282,18 +272,21 @@ fun LibraryDrawerSheet(
                     label = R.string.albums,
                     icon = R.drawable.album_filled,
                     accent = colors.error,
+                    selectionColor = selectionColor,
                     selected = selectedSection == LibrarySection.Albums,
                 ) { select(LibrarySection.Albums) }
                 DrawerRow(
                     label = R.string.artists,
                     icon = R.drawable.artists_filled,
                     accent = colors.tertiary,
+                    selectionColor = selectionColor,
                     selected = selectedSection == LibrarySection.Artists,
                 ) { select(LibrarySection.Artists) }
                 DrawerRow(
                     label = R.string.drawer_folders,
                     icon = R.drawable.folder_rounded,
                     accent = colors.secondary,
+                    selectionColor = selectionColor,
                     selected = selectedSection == LibrarySection.Tracks && groupByFolders,
                 ) {
                     select(LibrarySection.Tracks)
@@ -303,20 +296,23 @@ fun LibraryDrawerSheet(
                     label = R.string.playlists,
                     icon = R.drawable.queue_music_rounded,
                     accent = colors.primary,
+                    selectionColor = selectionColor,
                     selected = selectedSection == LibrarySection.Playlists,
                 ) { select(LibrarySection.Playlists) }
                 DrawerRow(
                     label = R.string.favorite,
                     icon = R.drawable.favorite,
                     accent = colors.error,
+                    selectionColor = selectionColor,
                     selected = selectedSection == LibrarySection.Favorites,
                 ) { select(LibrarySection.Favorites) }
             }
-            DrawerCard(cardColor) {
+            DrawerGroup(R.string.drawer_tools_heading) {
                 DrawerRow(
                     label = R.string.online_music,
                     icon = R.drawable.cloud,
                     accent = colors.primary,
+                    selectionColor = selectionColor,
                     selected = selectedSection == LibrarySection.Online,
                 ) { select(LibrarySection.Online) }
                 DrawerRow(R.string.drawer_scan_music, R.drawable.library, colors.secondary) {
@@ -357,7 +353,7 @@ private fun DrawerShortcut(label: Int, icon: Int, tint: Color, onClick: () -> Un
         Icon(
             painter = painterResource(icon),
             contentDescription = stringResource(label),
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(20.dp),
             tint = tint,
         )
     }

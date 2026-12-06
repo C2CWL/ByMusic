@@ -201,6 +201,7 @@
     <string name="drawer_folders">文件夹</string>
     <string name="drawer_scan_music">扫描音乐</string>
     <string name="drawer_statistics">统计</string>
+    <string name="drawer_tools_heading">工具与设置</string>
     <string name="library_setup">音乐库设置</string>
     <string name="allow_perform_changes">请允许应用修改文件</string>
     <string name="library_setup_desc">选择要扫描的文件夹并设置歌曲最短持续时间</string>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="drawer_neutral_light">#F6F5F2</color>
+    <color name="drawer_neutral_dark">#1A1918</color>
+    <color name="drawer_selection_light">#E7E5DF</color>
+    <color name="drawer_selection_dark">#30302E</color>
+</resources>
