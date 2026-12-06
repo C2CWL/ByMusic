@@ -93,7 +93,7 @@
           with:
             tag_name: ${{ env.TAG }}
             name: ${{ env.TAG }}
-            files: app/build/outputs/apk/release/Chocola_${{ env.VERSION }}.apk
+            files: app/build/outputs/apk/release/ByMusic_${{ env.VERSION }}.apk
             body: ${{ env.SUMMARY }}
             generate_release_notes: true
           env:
