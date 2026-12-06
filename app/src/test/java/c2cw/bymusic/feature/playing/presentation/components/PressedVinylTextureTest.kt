@@ -13,20 +13,22 @@ class PressedVinylTextureTest {
         assertTrue(grooves.zipWithNext().all { (inner, outer) -> inner.radius < outer.radius })
         assertTrue(grooves.first().radius > VinylLayout.PORTRAIT_COVER_FRACTION + .02f)
         assertTrue(grooves.last().radius < .99f)
-        assertTrue(grooves.count { it.seam } in 4..10)
-        assertTrue(grooves.all { it.alpha in .01f..0.12f })
+        assertTrue(grooves.count { it.seam } in 8..12)
+        assertTrue(grooves.filter { it.seam }.all { it.alpha in .22f..0.32f })
+        assertTrue(grooves.filterNot { it.seam }.all { it.alpha in .045f..0.13f })
     }
 
     @Test
     fun grainIsFineAndNeverTouchesTheLabelOrRim() {
         val grain = PressedVinylTexture.grain
-        assertTrue(grain.isNotEmpty())
-        assertTrue(grain.count { it.alpha > .13f } < grain.size / 15)
+        assertTrue(grain.size in 500..650)
+        assertTrue(grain.count { it.alpha >= .24f && it.size >= .0026f } >= 30)
+        assertTrue(grain.count { it.alpha > .34f } < grain.size / 7)
         assertTrue(
             grain.all {
                 val radius = hypot(it.x, it.y)
                 radius - it.size > VinylLayout.PORTRAIT_COVER_FRACTION && radius + it.size < .98f &&
-                    it.size in .0005f..0.003f && it.alpha in .02f..0.24f
+                    it.size in .0012f..0.0041f && it.alpha in .05f..0.46f
             },
         )
     }

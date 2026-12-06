@@ -47,6 +47,24 @@ class PortraitVinylColorsTest {
     }
 
     @Test
+    fun recordSpindleButtonAndFooterKeepTheArtworkHueRatherThanDefaultingToBlue() {
+        val copperSeed = Color(0xFFC07645)
+        val coolSeed = Color(0xFF2356A1)
+        val renderers = listOf(
+            { seed: Color -> portraitVinylTint(seed) },
+            { seed: Color -> portraitPlayButtonColor(portraitVinylAccent(seed)) },
+            { seed: Color -> portraitVinylMetalColor(portraitVinylAccent(seed)) },
+            { seed: Color -> portraitVinylFooterColor(portraitVinylAccent(seed)) },
+        )
+        for (render in renderers) {
+            val warm = render(copperSeed)
+            val cool = render(coolSeed)
+            assertTrue("copper: $warm", warm.red > warm.green && warm.green > warm.blue)
+            assertTrue("blue: $cool", cool.blue > cool.green && cool.green > cool.red)
+        }
+    }
+
+    @Test
     fun darkPlayGlyphHasAtLeastThreeToOneContrastAcrossCoverHues() {
         val glyphLuminance = Color(0xFF151515).luminance()
         for (hue in 0 until 360 step 5) {

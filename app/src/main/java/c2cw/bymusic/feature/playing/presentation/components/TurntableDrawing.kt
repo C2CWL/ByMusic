@@ -277,7 +277,7 @@ internal fun Modifier.portraitTonearm(accent: Color, angle: () -> Float): Modifi
             head.x, head.y,
         )
     }
-    val metal = lerp(lerp(midnightVinylWax, turntableSteelLight, .40f), accent, .18f)
+    val metal = portraitVinylMetalColor(accent)
     val bright = lerp(metal, turntableSteelLight, .28f)
     val dark = lerp(metal, Color.Black, .47f)
     val plateWidth = unit * .142f

@@ -2,6 +2,7 @@ package c2cw.bymusic.feature.playing.presentation.components
 
 import c2cw.bymusic.feature.playing.presentation.VinylLayout
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -25,14 +26,14 @@ internal object PressedVinylTexture {
     val grooves =
         Random(719).let { random ->
             val inner = VinylLayout.PORTRAIT_COVER_FRACTION + .028f
-            val count = 122
-            val seams = setOf(2, 11, 29, 54, 81, 103, 115)
+            val count = 103
+            val seams = setOf(2, 10, 18, 30, 42, 58, 66, 81, 91, 99)
             List(count) { index ->
                 val fraction = (index + random.nextFloat() * .42f) / count
                 val seam = index in seams
                 Groove(
                     radius = inner + fraction * (.978f - inner),
-                    alpha = if (seam) .085f + random.nextFloat() * .035f else .025f + random.nextFloat() * .057f,
+                    alpha = if (seam) .22f + random.nextFloat() * .10f else .045f + random.nextFloat() * .085f,
                     seam = seam,
                 )
             }
@@ -42,15 +43,17 @@ internal object PressedVinylTexture {
         Random(7193).let { random ->
             val inner = VinylLayout.PORTRAIT_COVER_FRACTION + .050f
             val outer = .959f
-            List(270) { index ->
+            List(560) { index ->
                 val angle = random.nextDouble() * 2 * PI
                 val distance = sqrt(inner * inner + random.nextFloat() * (outer * outer - inner * inner))
-                val coarse = index % 18 == 0
+                val coarse = index % 8 == 0
+                // Upper-left / lower-right glancing light catches the static surface dust.
+                val light = (.60 + .40 * abs(cos(angle - PI / 4))).toFloat()
                 Speck(
                     x = cos(angle).toFloat() * distance,
                     y = sin(angle).toFloat() * distance,
-                    size = if (coarse) .0018f + random.nextFloat() * .0012f else .00065f + random.nextFloat() * .0012f,
-                    alpha = if (coarse) .12f + random.nextFloat() * .12f else .034f + random.nextFloat() * .078f,
+                    size = if (coarse) .0026f + random.nextFloat() * .0015f else .0012f + random.nextFloat() * .0018f,
+                    alpha = light * (if (coarse) .23f + random.nextFloat() * .23f else .09f + random.nextFloat() * .19f),
                 )
             }
         }

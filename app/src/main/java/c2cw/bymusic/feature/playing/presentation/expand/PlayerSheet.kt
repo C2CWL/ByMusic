@@ -161,7 +161,9 @@ internal fun PlayerSheet(
     val landscape = rememberIsLandscape()
     val portraitVinyl = vinyl && !landscape
     val coverSelection = if (portraitVinyl) portraitVinylCoverSelection(artworkShape) else artworkShape
-    val selectedMask = rememberPlaybackArtworkShape(coverSelection, shapeMorph, musicState.isPlaying, systemAnimationsDisabled())
+    val selectedMask = rememberPlaybackArtworkShape(
+        coverSelection, shapeMorph, musicState.isPlaying, systemAnimationsDisabled(), portraitVinyl = portraitVinyl,
+    )
     val coverMask = remember(selectedMask, portraitVinyl) {
         visiblePlaybackArtworkShape(selectedMask, if (portraitVinyl) CircleShape else RoundedCornerShape(12.dp))
     }
