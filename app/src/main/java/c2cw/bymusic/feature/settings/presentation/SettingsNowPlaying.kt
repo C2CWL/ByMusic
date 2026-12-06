@@ -3,21 +3,12 @@
 package c2cw.bymusic.feature.settings.presentation
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
@@ -26,9 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import c2cw.bymusic.R
@@ -45,13 +34,15 @@ import c2cw.bymusic.core.presentation.preferences.rememberThumbStyle
 import c2cw.bymusic.core.presentation.preferences.rememberTrackStyle
 import c2cw.bymusic.core.presentation.preferences.rememberUseArtAsBackground
 import c2cw.bymusic.core.presentation.preferences.rememberPlaybackPageStyle
-import c2cw.bymusic.feature.playing.presentation.components.PlaybackPagePicker
+import c2cw.bymusic.core.designsystem.PlaybackPageStyle
 import c2cw.bymusic.feature.playing.presentation.components.label
 import c2cw.bymusic.feature.playing.presentation.expand.PlaybackSwipeMode
-import com.sosauce.nekobites.components.settings.SelectableTile
-import com.sosauce.nekobites.components.settings.SettingsGroup
-import com.sosauce.nekobites.components.settings.SettingsPicker
+import com.sosauce.chocola.feature.settings.presentation.components.SelectableTile
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsGroup
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsPicker
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsClickable
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsChoicePanel
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsChoiceRow
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSwitch
 
 /** Now playing settings, as two groups (style pickers + behaviour switches). */
@@ -68,7 +59,24 @@ fun ColumnScope.SettingsNowPlaying() {
     var useArtBackground by rememberUseArtAsBackground()
     val (pageStyle, setPageStyle) = rememberPlaybackPageStyle()
     var showPagePicker by remember { mutableStateOf(false) }
-    if (showPagePicker) PlaybackPagePicker(pageStyle, setPageStyle) { showPagePicker = false }
+    if (showPagePicker) SettingsChoicePanel(
+        title = stringResource(R.string.playback_page_style),
+        onDismiss = { showPagePicker = false },
+    ) {
+        PlaybackPageStyle.entries.forEach { style ->
+            val description = when (style) {
+                PlaybackPageStyle.CLASSIC -> R.string.playback_page_classic_desc
+                PlaybackPageStyle.VINYL -> R.string.playback_page_vinyl_desc
+                PlaybackPageStyle.IMMERSIVE -> R.string.playback_page_immersive_desc
+            }
+            SettingsChoiceRow(
+                title = stringResource(style.label),
+                description = stringResource(description),
+                selected = pageStyle == style,
+                onClick = { setPageStyle(style); showPagePicker = false },
+            )
+        }
+    }
     var dynamicDuration by rememberDynamicDuration()
     var shapeMorph by rememberNowPlayingShapeMorph()
 
@@ -191,27 +199,13 @@ private fun PlaybackSwipePicker(
     onSelect: (PlaybackSwipeMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.playback_swipe_title)) },
-        text = {
-            Column(Modifier.selectableGroup()) {
-                PlaybackSwipeMode.entries.forEach { mode ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().selectable(
-                            selected = mode == selectedMode,
-                            role = Role.RadioButton,
-                            onClick = { onSelect(mode); onDismiss() },
-                        ).padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        RadioButton(selected = mode == selectedMode, onClick = null)
-                        Text(stringResource(mode.label))
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
-    )
+    SettingsChoicePanel(stringResource(R.string.playback_swipe_title), onDismiss) {
+        PlaybackSwipeMode.entries.forEach { mode ->
+            SettingsChoiceRow(
+                title = stringResource(mode.label),
+                selected = mode == selectedMode,
+                onClick = { onSelect(mode); onDismiss() },
+            )
+        }
+    }
 }

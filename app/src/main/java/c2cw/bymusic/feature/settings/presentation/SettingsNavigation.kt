@@ -18,9 +18,9 @@ import c2cw.bymusic.R
 import c2cw.bymusic.core.domain.player.LaunchPlayback
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.presentation.preferences.rememberInitialScreen
-import com.sosauce.nekobites.components.settings.SelectableTile
-import com.sosauce.nekobites.components.settings.SettingsGroup
-import com.sosauce.nekobites.components.settings.SettingsPicker
+import com.sosauce.chocola.feature.settings.presentation.components.SelectableTile
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsGroup
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsPicker
 
 @Composable
 fun ColumnScope.SettingsNavigation() {

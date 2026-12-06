@@ -1,0 +1,13 @@
+<resources>
+    <string name="diag_status_off">未記錄</string>
+    <string name="diag_status_recording">正在記錄</string>
+    <string name="diag_logging">記錄診斷日誌</string>
+    <string name="diag_logging_desc">記錄異常、啟動和播放問題。關閉後保留現有日誌。</string>
+    <string name="diag_clear_logs">清除診斷日誌</string>
+    <string name="diag_clear_logs_desc">將刪除手機裡已儲存的日誌，不影響已匯出的檔案。</string>
+    <string name="diag_clear_action">清除</string>
+    <string name="diag_logs_cleared">已清除診斷日誌</string>
+    <string name="export_diag_logs">匯出診斷日誌</string>
+    <string name="diag_local_privacy">日誌只儲存在本機，不會自動上傳。</string>
+    <string name="local_crossfade_description">僅在使用系統音訊輸出、本機歌曲自然播完時，提前約 4 秒淡入下一首。手動切歌、同專輯、隨機播放、單曲循環或變速時不啟用。</string>
+</resources>

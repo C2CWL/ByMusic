@@ -18,8 +18,8 @@ import c2cw.bymusic.feature.splash.presentation.accentResource
 import c2cw.bymusic.feature.splash.presentation.darkResource
 import c2cw.bymusic.feature.splash.presentation.drawBrandDisc
 import c2cw.bymusic.feature.splash.presentation.drawSplashArtwork
-import com.sosauce.nekobites.components.settings.SelectableTile
-import com.sosauce.nekobites.components.settings.SettingsPicker
+import com.sosauce.chocola.feature.settings.presentation.components.SelectableTile
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsPicker
 
 @Composable
 internal fun BrandSplashStyleSetting() {

@@ -41,10 +41,10 @@ import c2cw.bymusic.core.presentation.preferences.rememberUseArtTheme
 import c2cw.bymusic.core.presentation.preferences.rememberUseRandomAccent
 import c2cw.bymusic.core.presentation.preferences.rememberUseSystemFont
 import com.sosauce.chocola.feature.settings.presentation.components.PaletteTile
-import com.sosauce.nekobites.components.settings.SelectableTile
+import com.sosauce.chocola.feature.settings.presentation.components.SelectableTile
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsClickable
-import com.sosauce.nekobites.components.settings.SettingsGroup
-import com.sosauce.nekobites.components.settings.SettingsPicker
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsGroup
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsPicker
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSwitch
 import kotlinx.coroutines.launch
 

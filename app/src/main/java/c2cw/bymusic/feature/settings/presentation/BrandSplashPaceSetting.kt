@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import io.github.suqi8.coui.kmp.basic.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,8 +22,8 @@ import c2cw.bymusic.R
 import c2cw.bymusic.core.presentation.preferences.rememberBrandSplashCustomMs
 import c2cw.bymusic.core.presentation.preferences.rememberBrandSplashPace
 import c2cw.bymusic.feature.splash.BrandSplashPace
-import com.sosauce.nekobites.components.settings.SelectableTile
-import com.sosauce.nekobites.components.settings.SettingsPicker
+import com.sosauce.chocola.feature.settings.presentation.components.SelectableTile
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsPicker
 import kotlin.math.roundToInt
 
 @Composable
@@ -71,6 +71,8 @@ internal fun BrandSplashPaceSetting() {
                 onValueChangeFinished = { storedMs = draft * BrandSplashPace.STEP_MS },
                 valueRange = min.toFloat()..max.toFloat(),
                 steps = max - min - 1,
+                showKeyPoints = false,
+                material = false,
                 modifier = Modifier.semantics {
                     contentDescription = title
                     stateDescription = value

@@ -4,36 +4,35 @@ package c2cw.bymusic.feature.settings.presentation
 
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalSlider
 import androidx.compose.material3.rememberSliderState
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.dp
@@ -47,7 +46,6 @@ import com.sosauce.chocola.core.data.audio.playbackOutputObservations
 import com.sosauce.chocola.core.data.audio.UsbAudioStatus
 import c2cw.bymusic.core.presentation.preferences.rememberAudioOutputMode
 import com.sosauce.chocola.core.data.audio.OptionalFfmpegDecoder
-import c2cw.bymusic.core.designsystem.components.WavySlider
 import c2cw.bymusic.core.presentation.preferences.rememberEnableEqualizer
 import c2cw.bymusic.core.presentation.preferences.rememberFfmpegDecoderFallback
 import c2cw.bymusic.core.domain.player.ReplayGainMode
@@ -57,13 +55,11 @@ import c2cw.bymusic.core.presentation.preferences.rememberReplayGainMode
 import c2cw.bymusic.core.presentation.preferences.rememberLocalCrossfade
 import c2cw.bymusic.core.presentation.preferences.rememberPauseOnMute
 import c2cw.bymusic.core.presentation.preferences.rememberSeekButtonsDuration
-import com.sosauce.nekobites.animations.bouncySpec
-import com.sosauce.nekobites.components.settings.SelectableTile
+import com.sosauce.chocola.feature.settings.presentation.components.SelectableTile
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsRowDivider
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSection
-import com.sosauce.nekobites.components.settings.SettingsItem
-import com.sosauce.nekobites.components.settings.SettingsPicker
-import com.sosauce.nekobites.components.settings.SettingsSlider
+import com.sosauce.chocola.feature.settings.presentation.components.SettingsPicker
+import io.github.suqi8.coui.kmp.basic.Slider as CouiSlider
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSwitch
 
 @Composable
@@ -80,13 +76,20 @@ fun ColumnScope.SettingsPlayback(
     val hasFfmpeg = remember { OptionalFfmpegDecoder.available }
 
     SettingsSection(title = stringResource(R.string.playback)) {
-        SettingsSlider(
-            title = stringResource(R.string.seek_buttons_duration),
-            value = seekButtonsDuration,
-            onValueChange = { seekButtonsDuration = it },
-            unit = "s",
-            slider = { state, onChange -> WavySlider(state, onChange) }
-        )
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(stringResource(R.string.seek_buttons_duration))
+                Text("${seekButtonsDuration}s", color = MaterialTheme.colorScheme.primary)
+            }
+            CouiSlider(
+                value = seekButtonsDuration.toFloat(),
+                onValueChange = { seekButtonsDuration = it.toInt() },
+                modifier = Modifier.fillMaxWidth(),
+                valueRange = 0f..60f,
+                showKeyPoints = false,
+                material = false,
+            )
+        }
         SettingsRowDivider()
         SettingsSwitch(
             title = stringResource(R.string.pause_on_mute),
@@ -163,7 +166,7 @@ fun ColumnScope.SettingsPlayback(
                         }
                     }
                 }
-                SettingsItem {
+                Box(Modifier.fillMaxWidth()) {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -251,17 +254,10 @@ private fun EqualizerBand(
             modifier = Modifier
                 .padding(vertical = 10.dp)
                 .height(260.dp),
-            thumb = { state ->
-                val rotation by animateFloatAsState(
-                    targetValue = state.value * 24f,
-                    animationSpec = bouncySpec(),
-                    label = "bandThumb"
-                )
+            thumb = {
                 Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .graphicsLayer { rotationZ = rotation }
-                        .background(colors.primary, MaterialShapes.Cookie9Sided.toShape())
+                    modifier = Modifier.size(width = 26.dp, height = 16.dp)
+                        .background(colors.primary, RoundedCornerShape(8.dp))
                 )
             },
             track = { state ->
@@ -322,7 +318,7 @@ private fun AudioOutputSettings() {
             }
         }
         if (available.size > 1) SettingsRowDivider()
-        SettingsItem {
+        Box(Modifier.fillMaxWidth()) {
             val value = actual
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(stringResource(R.string.audio_output_current), style = MaterialTheme.typography.bodyMedium)
@@ -357,7 +353,7 @@ private fun AudioOutputSettings() {
 
         if (mode != AudioOutputMode.SYSTEM) {
             SettingsRowDivider()
-            SettingsItem {
+            Box(Modifier.fillMaxWidth()) {
                 val summary = when (val value = status) {
                     UsbAudioStatus.Idle -> stringResource(R.string.audio_output_pending)
                     UsbAudioStatus.NoUsbRoute -> stringResource(R.string.audio_output_no_usb)
