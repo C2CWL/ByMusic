@@ -9,6 +9,7 @@ import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import io.github.suqi8.coui.kmp.basic.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.basic.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ fun LibraryListToolbar(
     selecting: Boolean = false,
     onToggleSelection: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     var sortExpanded by remember { mutableStateOf(false) }
 
@@ -43,7 +45,7 @@ fun LibraryListToolbar(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 2.dp),
+                .padding(horizontal = 10.dp, vertical = if (compact) 0.dp else 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onShuffle, enabled = trackCount > 0 && !selecting) {
@@ -56,7 +58,8 @@ fun LibraryListToolbar(
         Text(
             text = pluralStringResource(R.plurals.tracks_plural, trackCount, trackCount),
             style = COUITheme.textStyles.bodyM,
-            color = COUITheme.colorScheme.labelPrimary,
+            color = if (compact) MaterialTheme.colorScheme.onSurfaceVariant
+                else COUITheme.colorScheme.labelPrimary,
         )
         Spacer(modifier = Modifier.weight(1f))
         Box {

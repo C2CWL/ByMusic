@@ -12,13 +12,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
@@ -52,29 +55,24 @@ import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.theme.isEffectiveDark
 import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.presentation.preferences.rememberAppTheme
-import c2cw.bymusic.core.presentation.preferences.rememberLibraryBackground
 import c2cw.bymusic.feature.library.presentation.main.LibrarySection
 import c2cw.bymusic.feature.settings.presentation.SettingsAboutCard
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
 import io.github.suqi8.coui.kmp.basic.CancelButton
 import io.github.suqi8.coui.kmp.basic.Icon
-import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.InputField
 import io.github.suqi8.coui.kmp.basic.SearchBar
-import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
 import io.github.suqi8.coui.kmp.basic.ToolbarFloatingSearchBar
 import io.github.suqi8.coui.kmp.basic.ToolbarSearchAnchor
 import io.github.suqi8.coui.kmp.basic.rememberToolbarSearchState
 import io.github.suqi8.coui.kmp.basic.toolbarSearchEntry
 import io.github.suqi8.coui.kmp.basic.toolbarSearchItem
-import io.github.suqi8.coui.kmp.theme.COUITheme
 
 @Composable
 fun LibraryTopBar(
     handleBack: Boolean,
     textFieldState: TextFieldState,
     onOpenDrawer: () -> Unit,
-    transparentSurface: Boolean = false,
 ) {
     val searchState = rememberToolbarSearchState(initiallyExpanded = textFieldState.text.isNotEmpty())
     fun closeSearch() {
@@ -82,36 +80,42 @@ fun LibraryTopBar(
         searchState.collapse()
     }
     BackHandler(enabled = handleBack && searchState.expanded) { closeSearch() }
-    // Let the parent glass surface (or a custom list background) show behind the title.
-    val libraryBackground by rememberLibraryBackground()
-    val showThrough = transparentSurface || libraryBackground.startsWith("content://")
-    val searchTitleColor = COUITheme.colorScheme.labelPrimary
+    val colors = MaterialTheme.colorScheme
     Box(Modifier.fillMaxWidth()) {
         ToolbarSearchAnchor(state = searchState) {
-            SmallTopAppBar(
-                title = stringResource(R.string.tracks),
-                titleColor = searchTitleColor.copy(
-                    alpha = searchTitleColor.alpha * searchState.toolbarTitleAlpha,
-                ),
-                color = if (showThrough) Color.Transparent else MaterialTheme.colorScheme.background,
-                showDivider = !showThrough && !searchState.expanded,
-                navigationIcon = {
-                    IconButton(
-                        modifier = Modifier.toolbarSearchItem(searchState),
-                        onClick = { if (searchState.expanded) closeSearch() else onOpenDrawer() },
-                    ) {
-                        Icon(painterResource(R.drawable.menu), stringResource(R.string.navigation))
-                    }
-                },
-                actions = {
-                    IconButton(
-                        modifier = Modifier.toolbarSearchEntry(searchState),
-                        onClick = { searchState.expand() },
-                    ) {
-                        Icon(painterResource(R.drawable.search), stringResource(R.string.search_here))
-                    }
-                },
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MaterialIconButton(
+                    modifier = Modifier.size(48.dp).toolbarSearchItem(searchState),
+                    onClick = { if (searchState.expanded) closeSearch() else onOpenDrawer() },
+                ) {
+                    Icon(
+                        painterResource(R.drawable.menu), stringResource(R.string.navigation),
+                        modifier = Modifier.size(22.dp), tint = colors.onSurface,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.tracks),
+                    modifier = Modifier.weight(1f),
+                    color = colors.onSurface.copy(alpha = searchState.toolbarTitleAlpha),
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                )
+                MaterialIconButton(
+                    modifier = Modifier.size(48.dp).toolbarSearchEntry(searchState),
+                    onClick = { searchState.expand() },
+                ) {
+                    Icon(
+                        painterResource(R.drawable.search), stringResource(R.string.search_here),
+                        modifier = Modifier.size(22.dp), tint = colors.onSurface,
+                    )
+                }
+            }
         }
         ToolbarFloatingSearchBar(
             state = searchState,

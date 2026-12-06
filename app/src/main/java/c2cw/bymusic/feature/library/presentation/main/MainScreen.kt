@@ -12,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
@@ -44,12 +43,12 @@ import c2cw.bymusic.feature.library.presentation.main.components.LibraryListTool
 import c2cw.bymusic.feature.library.presentation.main.components.LocalSongQualityBadge
 import c2cw.bymusic.feature.library.presentation.main.components.LibraryDrawerSheet
 import c2cw.bymusic.feature.library.presentation.main.components.LibraryTopBar
+import c2cw.bymusic.feature.library.presentation.main.components.SongsHeaderSurface
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.components.NoResult
-import c2cw.bymusic.core.designsystem.components.libraryGlass
 import c2cw.bymusic.core.domain.model.CuteTrack
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.domain.player.PlaySource
@@ -192,18 +191,18 @@ fun SharedTransitionScope.MainScreen(
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            Column(drawerPushModifier.libraryGlass(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))) {
+            SongsHeaderSurface(wallpaper = background, modifier = drawerPushModifier) {
                 LibraryTopBar(
                     handleBack = !fullPlayerVisible && !drawerState.backEnabled,
                     textFieldState = textFieldState,
                     onOpenDrawer = drawerCommands::open,
-                    transparentSurface = true,
                 )
                 LibraryListToolbar(
                     trackCount = state.tracks.size,
                     onShuffle = { onHandlePlayerAction(PlayerActions.PlayFromSource(null, PlaySource.All)) },
                     onQueue = { onNavigate(Screen.Queue) },
                     selecting = selecting,
+                    compact = true,
                     onToggleSelection = {
                         if (selecting) {
                             selectionArmed = false

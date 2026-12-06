@@ -22,6 +22,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
@@ -79,8 +80,11 @@ fun MusicListItem(
         targetValue = if (isSelected) 0.95f else 1f
     )
 
-    val subtitle = remember(track.artist, track.album) {
-        listOf(track.artist, track.album).filter { it.isNotBlank() }.joinToString(" · ")
+    val songsRow = subtitleBadge != null
+    val subtitle = remember(track.artist, track.album, songsRow) {
+        listOf(track.artist, track.album).filter {
+            it.isNotBlank() && !(songsRow && it.trim().equals("<unknown>", ignoreCase = true))
+        }.joinToString(" · ")
     }
 
     CuteListItem(
@@ -91,6 +95,7 @@ fun MusicListItem(
             },
         verticalPadding = 3.dp,
         horizontalPadding = 10.dp,
+        textInset = if (songsRow) 8.dp else 12.dp,
         onClick = onShortClick,
         shape = shape,
         onLongClick = onLongClick,
@@ -123,7 +128,7 @@ fun MusicListItem(
             maxLines = 1,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = FontFamily.Default,
-                fontWeight = FontWeight.Normal
+                fontWeight = if (songsRow) FontWeight.Medium else FontWeight.Normal
             ),
             color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             overflow = TextOverflow.Ellipsis
@@ -140,7 +145,7 @@ fun MusicListItem(
                     fontFamily = FontFamily.Default,
                     fontWeight = FontWeight.Normal
                 ),
-                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (isActive && !songsRow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -179,6 +184,9 @@ fun DefaultMusicListItemTrailingContent(
             Icon(
                 painter = painterResource(if (useCompactPlusIcon) R.drawable.add else R.drawable.add_to_queue),
                 contentDescription = stringResource(R.string.add_queue),
+                modifier = if (useCompactPlusIcon) Modifier.size(20.dp) else Modifier,
+                tint = if (useCompactPlusIcon) MaterialTheme.colorScheme.onSurfaceVariant
+                    else LocalContentColor.current,
             )
         }
     }
@@ -188,7 +196,10 @@ fun DefaultMusicListItemTrailingContent(
     ) {
         Icon(
             painterResource(R.drawable.more_vert),
-            stringResource(R.string.more_options)
+            stringResource(R.string.more_options),
+            modifier = if (useCompactPlusIcon) Modifier.size(20.dp) else Modifier,
+            tint = if (useCompactPlusIcon) MaterialTheme.colorScheme.onSurfaceVariant
+                else LocalContentColor.current,
         )
     }
 
