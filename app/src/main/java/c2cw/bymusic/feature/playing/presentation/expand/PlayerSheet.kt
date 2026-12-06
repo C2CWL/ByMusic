@@ -4,6 +4,8 @@ package c2cw.bymusic.feature.playing.presentation.expand
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -85,6 +87,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -826,6 +831,21 @@ private fun SheetArtwork(
         ImageRequest.Builder(context).data(artUri).crossfade(TURNTABLE_COVER_SWAP_MS).build()
     }
     var lastCover by remember { mutableStateOf<Painter?>(null) }
+    val immersiveSpin = remember(musicState.track.mediaId) { Animatable(0f) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val reduceMotion = systemAnimationsDisabled()
+    val spinEnabled = immersive && interactive && state.canStartDockGesture() &&
+        !showLyrics && !artUri.isNullOrBlank() && !reduceMotion && musicState.isPlaying
+    LaunchedEffect(spinEnabled, immersiveSpin, lifecycle) {
+        if (!spinEnabled) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val angle = immersiveSpin.value % 360f
+                immersiveSpin.snapTo(angle)
+                immersiveSpin.animateTo(angle + 360f, tween(16_000, easing = LinearEasing))
+            }
+        }
+    }
     val background = colors.surfaceContainerHigh
     val coverTint = {
         if (portraitVinyl) smoothstep(.6f, .85f, state.progress) else 0f
@@ -883,7 +903,13 @@ private fun SheetArtwork(
             onSuccess = { lastCover = it.painter },
             onError = { lastCover = null },
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().then(
+                if (immersive && !reduceMotion) Modifier.graphicsLayer {
+                    // Rotate the picture inside its fixed mask, not the tap area or backdrop.
+                    val angle = VinylExpandMath.normalizeDegrees(immersiveSpin.value)
+                    rotationZ = angle * smoothstep(.72f, 1f, state.progress)
+                } else Modifier
+            )
         )
     }
     if (showLyrics && fullArt != null) {

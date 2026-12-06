@@ -39,6 +39,7 @@ import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.NowPlayingButton
 import c2cw.bymusic.core.designsystem.components.ActionButtonsRow
 import c2cw.bymusic.core.designsystem.components.CuteSlider
+import c2cw.bymusic.core.designsystem.components.SeekStepIcon
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.domain.player.PlayerActions
 import c2cw.bymusic.core.presentation.components.SpeedCard
@@ -204,12 +205,21 @@ internal fun VinylControlBar(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        painter = painterResource(icon),
-                        contentDescription = stringResource(button.label),
-                        tint = if (active) accent else normal,
-                        modifier = Modifier.size(VinylLayout.BAR_ICON_DP.dp)
-                    )
+                    if (button == NowPlayingButton.REWIND || button == NowPlayingButton.FORWARD) {
+                        SeekStepIcon(
+                            seconds = seekDuration,
+                            forward = button == NowPlayingButton.FORWARD,
+                            tint = normal,
+                            iconSize = VinylLayout.BAR_ICON_DP.dp,
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(icon),
+                            contentDescription = stringResource(button.label),
+                            tint = if (active) accent else normal,
+                            modifier = Modifier.size(VinylLayout.BAR_ICON_DP.dp)
+                        )
+                    }
                     if (button == NowPlayingButton.MORE_OPTIONS) {
                         NowPlayingTrackDropdownMenu(
                             track = musicState.track,

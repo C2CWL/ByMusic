@@ -81,7 +81,7 @@ fun ActionButtonsRow(
 
     val interactionSources = List(5) { rememberInteractionSource() }
     val seekButtonsDuration by rememberSeekButtonsDuration()
-    val seekDurationInSeconds = seekButtonsDuration * 1000L
+    val seekStepMs = seekButtonsDuration * 1000L
     val items = rememberAnimatedGroupItems(keys = actionButtonsGroup, hidden = hiddenButtons)
 
     AnimatedButtonGroup(
@@ -116,7 +116,7 @@ fun ActionButtonsRow(
             }
 
             NowPlayingButton.REWIND -> IconButton(
-                onClick = { onHandlePlayerActions(PlayerActions.RewindTo(seekDurationInSeconds)) },
+                onClick = { onHandlePlayerActions(PlayerActions.RewindTo(seekStepMs)) },
                 shapes = IconButtonDefaults.shapes(),
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = buttonColor(colors.surfaceContainer),
@@ -125,10 +125,7 @@ fun ActionButtonsRow(
                 interactionSource = interactionSources[index],
                 modifier = buttonModifier
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.fast_rewind),
-                    contentDescription = stringResource(androidx.media3.session.R.string.media3_controls_seek_back_description)
-                )
+                SeekStepIcon(seconds = seekButtonsDuration, forward = false)
             }
 
             NowPlayingButton.PLAY_PAUSE -> {
@@ -151,7 +148,7 @@ fun ActionButtonsRow(
             }
 
             NowPlayingButton.FORWARD -> IconButton(
-                onClick = { onHandlePlayerActions(PlayerActions.SeekTo(seekDurationInSeconds)) },
+                onClick = { onHandlePlayerActions(PlayerActions.SeekTo(seekStepMs)) },
                 shapes = IconButtonDefaults.shapes(),
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = buttonColor(colors.surfaceContainer),
@@ -160,10 +157,7 @@ fun ActionButtonsRow(
                 interactionSource = interactionSources[index],
                 modifier = buttonModifier
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.fast_forward),
-                    contentDescription = stringResource(androidx.media3.session.R.string.media3_controls_seek_forward_description)
-                )
+                SeekStepIcon(seconds = seekButtonsDuration, forward = true)
             }
 
             else -> FilledIconButton(

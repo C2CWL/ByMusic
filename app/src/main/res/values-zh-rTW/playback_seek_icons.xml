@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="seek_step_back">
+        <item quantity="other">快退 %1$d 秒</item>
+    </plurals>
+    <plurals name="seek_step_forward">
+        <item quantity="other">快轉 %1$d 秒</item>
+    </plurals>
+</resources>

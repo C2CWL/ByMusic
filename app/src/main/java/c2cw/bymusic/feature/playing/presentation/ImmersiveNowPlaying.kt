@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,9 +43,11 @@ import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.NowPlayingButton
 import c2cw.bymusic.core.designsystem.components.ActionButtonsRow
 import c2cw.bymusic.core.designsystem.components.CuteSlider
+import c2cw.bymusic.core.designsystem.components.SeekStepIcon
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.domain.player.PlayerActions
 import c2cw.bymusic.core.presentation.preferences.rememberCenterTitle
+import c2cw.bymusic.core.presentation.preferences.rememberSeekButtonsDuration
 import c2cw.bymusic.core.presentation.preferences.rememberShowAlbumName
 import c2cw.bymusic.feature.playing.presentation.components.QuickActionsRow
 import c2cw.bymusic.feature.playing.presentation.components.hasVisibleQuickActions
@@ -84,6 +88,25 @@ internal fun ImmersiveNowPlayingBody(
     onOpenLyrics: () -> Unit,
     artwork: @Composable (Modifier) -> Unit,
 ) {
+    val rewind = NowPlayingButton.REWIND !in hiddenButtons
+    val forward = NowPlayingButton.FORWARD !in hiddenButtons
+    val seekSeconds by rememberSeekButtonsDuration()
+    val seekControls: (@Composable () -> Unit)? = if (rewind || forward) {
+        {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (rewind) {
+                    IconButton(onClick = { onHandlePlayerActions(PlayerActions.RewindTo(seekSeconds * 1000L)) }) {
+                        SeekStepIcon(seconds = seekSeconds, forward = false)
+                    }
+                }
+                if (forward) {
+                    IconButton(onClick = { onHandlePlayerActions(PlayerActions.SeekTo(seekSeconds * 1000L)) }) {
+                        SeekStepIcon(seconds = seekSeconds, forward = true)
+                    }
+                }
+            }
+        }
+    } else null
     BoxWithConstraints(
         Modifier.fillMaxSize().padding(paddingValues)
             .padding(start = 26.dp, end = 26.dp, bottom = 12.dp),
@@ -120,11 +143,12 @@ internal fun ImmersiveNowPlayingBody(
                     musicState = musicState,
                     onHandlePlayerActions = onHandlePlayerActions,
                     timesBelow = true,
+                    timeRowContent = seekControls,
                 )
                 ActionButtonsRow(
                     musicState = musicState,
                     onHandlePlayerActions = onHandlePlayerActions,
-                    hiddenButtons = hiddenButtons,
+                    hiddenButtons = hiddenButtons + setOf(NowPlayingButton.REWIND, NowPlayingButton.FORWARD),
                     quietChrome = true,
                 )
             }
