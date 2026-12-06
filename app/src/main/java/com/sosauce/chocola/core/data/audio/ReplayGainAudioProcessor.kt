@@ -30,6 +30,9 @@ internal class ReplayGainAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
+        // Media3 can poll with the same shared EMPTY_BUFFER used by BaseAudioProcessor.
+        // An empty poll must not replace pending output or try to copy the buffer to itself.
+        if (!inputBuffer.hasRemaining()) return
         val output = replaceOutputBuffer(inputBuffer.remaining())
         val next = multiplier
         if (next != target) {
