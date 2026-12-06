@@ -7,13 +7,21 @@ import org.junit.Test
 
 class LocalCrossfadePolicyTest {
     @Test fun onlyExplicitlyLocalProvidersCanPrefetch() {
-        assertTrue(LocalCrossfadePolicy.isLocal("file", null, "app.files"))
-        assertTrue(LocalCrossfadePolicy.isLocal("content", "media", "app.files"))
-        assertTrue(LocalCrossfadePolicy.isLocal("content", "com.android.externalstorage.documents", "app.files"))
-        assertTrue(LocalCrossfadePolicy.isLocal("content", "app.files", "app.files"))
-        assertFalse(LocalCrossfadePolicy.isLocal("content", "cloud.provider", "app.files"))
-        assertFalse(LocalCrossfadePolicy.isLocal("https", "media", "app.files"))
-        assertFalse(LocalCrossfadePolicy.isLocal("file", "remote", "app.files"))
+        fun local(scheme: String?, authority: String?, path: String?) =
+            LocalCrossfadePolicy.isLocal(scheme, authority, path, "app.files")
+
+        assertTrue(local("file", null, "/storage/music.mp3"))
+        assertTrue(local("content", "media", "/external/audio/media/42"))
+        assertTrue(local("content", "com.android.externalstorage.documents", "/document/primary%3AMusic%2Ffile.flac"))
+        assertTrue(local("content", "app.files", "/cache/song.flac"))
+        assertTrue(local("content", "com.android.providers.media.documents", "/document/audio%3A42"))
+        assertTrue(local("content", "com.android.providers.downloads.documents", "/document/raw%3A%2Fstorage%2Fsong.flac"))
+        assertFalse(local("content", "com.android.providers.downloads.documents", "/document/msf%3A42"))
+        assertFalse(local("content", "com.android.providers.media.documents", "/document/video%3A42"))
+        assertFalse(local("content", "cloud.provider", "/document/audio%3A42"))
+        assertFalse(local("content", "media", "/picker/0/cloud.provider/media/42"))
+        assertFalse(local("https", "media", "/external/audio/media/42"))
+        assertFalse(local("file", "remote", "/music/song.mp3"))
     }
 
     @Test fun overlapSkipsSameTrackAlbumShuffleRepeatOneAndVariableSpeed() {
@@ -25,9 +33,20 @@ class LocalCrossfadePolicyTest {
         assertTrue(eligible(sourceAlbum = "", targetAlbum = ""))
         assertFalse(eligible(target = "one"))
         assertFalse(eligible(targetAlbum = "a"))
+        assertFalse(eligible(sourceAlbum = " A ", targetAlbum = "a"))
+        assertTrue(eligible(sourceAlbum = "<unknown>", targetAlbum = "<unknown>"))
+        assertTrue(eligible(sourceAlbum = " <UNKNOWN> ", targetAlbum = "<unknown>"))
         assertFalse(eligible(shuffle = true))
         assertFalse(eligible(repeatOne = true))
         assertFalse(eligible(speed = 1.2f))
+    }
+
+    @Test fun repeatAllCanWrapButAOneTrackQueueCannotFadeIntoItself() {
+        assertTrue(LocalCrossfadePolicy.hasNextItem(0, 1, 2))
+        assertTrue(LocalCrossfadePolicy.hasNextItem(1, 0, 2))
+        assertFalse(LocalCrossfadePolicy.hasNextItem(0, 0, 1))
+        assertFalse(LocalCrossfadePolicy.hasNextItem(0, -1, 2))
+        assertFalse(LocalCrossfadePolicy.hasNextItem(0, 2, 2))
     }
 
     @Test fun gainProgressTracksOutgoingTimeAndStaysBounded() {
