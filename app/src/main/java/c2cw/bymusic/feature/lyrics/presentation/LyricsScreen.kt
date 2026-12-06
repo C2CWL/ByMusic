@@ -36,16 +36,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import kotlin.math.roundToInt
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -120,7 +117,8 @@ internal fun LyricsPage(
 ) {
     val isLandscape = rememberIsLandscape()
     val artworkSize = if (isLandscape) LyricsLayout.CompactHeaderArtworkDp.dp else LyricsLayout.HeaderArtworkDp.dp
-    val fadeHeight = LyricsLayout.FadeHeightDp.dp
+    var pageCenterY by remember { mutableStateOf<Float?>(null) }
+    var lyricsTopY by remember { mutableStateOf<Float?>(null) }
     val theme by rememberAppTheme()
     val oledBlack by rememberOledBlack()
     val applyOled = shouldApplyOledBlack(theme, oledBlack, isSystemInDarkTheme())
@@ -159,6 +157,9 @@ internal fun LyricsPage(
                         Modifier
                     }
                 )
+                .onGloballyPositioned { coordinates ->
+                    pageCenterY = coordinates.positionInRoot().y + coordinates.size.height / 2f
+                }
                 .statusBarsPadding()
         ) {
             Row(
@@ -244,32 +245,20 @@ internal fun LyricsPage(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .onGloballyPositioned { lyricsTopY = it.positionInRoot().y }
                     .graphicsLayer {
                         alpha = reveal.lyrics
                         translationY = reveal.lyricsOffsetDp.dp.toPx()
                     }
             ) {
                 LyricsList(
-                    modifier = Modifier
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            // Soft top/bottom edges that work on any background, including OLED black.
-                            val fade = (fadeHeight.toPx() / size.height).coerceIn(0f, 0.5f)
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    0f to Color.Transparent,
-                                    fade to Color.Black,
-                                    1f - fade to Color.Black,
-                                    1f to Color.Transparent
-                                ),
-                                blendMode = BlendMode.DstIn
-                            )
-                        },
                     musicState = musicState,
                     onHandlePlayerActions = onHandlePlayerActions,
                     horizontalPadding = LyricsLayout.HorizontalPaddingDp.dp,
                     focusCurrentLine = true,
+                    focusTargetInViewportPx = pageCenterY?.let { center ->
+                        lyricsTopY?.let { top -> (center - top).roundToInt() }
+                    },
                     emptyLyrics = {
                         DefaultEmptyLyricsScreen(
                             onNavigate = onNavigate,

@@ -28,32 +28,23 @@ class LyricsLayoutTest {
     }
 
     @Test
-    fun firstAndLastLinesCanReachTheSameFocusPoint() {
-        val viewport = 1200
-        val line = 80
-        val lead = LyricsLayout.leadContentPaddingPx(viewport, line)
-        val trail = LyricsLayout.trailContentPaddingPx(viewport, line)
-        val focusOffset = LyricsLayout.focusScrollOffsetPx(viewport, line)
-        assertEquals(lead, -focusOffset)
-        assertEquals(viewport, lead + line + trail)
-        // First line at offset 0 with lead padding sits on the focus line.
-        assertEquals(lead, lead)
-        // Last line can scroll until its top is at the same focus Y.
-        assertTrue(trail >= 0)
-        assertTrue(lead + line <= viewport)
+    fun pageCenterWinsOverViewportCenterWhenHeaderAndFooterDiffer() {
+        assertEquals(450, LyricsLayout.focusY(800, pageCenter = 450))
+        assertEquals(400, LyricsLayout.focusY(800))
+        assertEquals(800, LyricsLayout.focusY(800, pageCenter = 900))
+        assertEquals(0, LyricsLayout.focusY(0, pageCenter = 900))
     }
 
     @Test
-    fun largeFontLineStillStaysInsideTheViewport() {
-        val viewport = 800
-        val largeLine = 420
-        val offset = LyricsLayout.focusScrollOffsetPx(viewport, largeLine)
-        val lead = LyricsLayout.leadContentPaddingPx(viewport, largeLine)
-        val trail = LyricsLayout.trailContentPaddingPx(viewport, largeLine)
-        assertTrue(-offset + largeLine <= viewport)
-        assertTrue(lead + largeLine + trail == viewport || lead + largeLine <= viewport)
-        assertTrue(trail >= 0)
-        assertTrue(lead >= 0)
+    fun eachMeasuredLineCentersOnTheSameAnchorDespiteWrapping() {
+        val center = 470
+        val beforePadding = 500
+        for (height in listOf(42, 81, 156, 301)) {
+            val delta = LyricsLayout.centerDelta(200, height, beforePadding, center)
+            assertEquals(delta, 200 + beforePadding + height / 2f - center, 0.01f)
+            val offset = LyricsLayout.estimatedScrollOffset(height, beforePadding, center)
+            assertTrue(kotlin.math.abs(LyricsLayout.centerDelta(-offset, height, beforePadding, center)) <= .5f)
+        }
     }
 
     @Test

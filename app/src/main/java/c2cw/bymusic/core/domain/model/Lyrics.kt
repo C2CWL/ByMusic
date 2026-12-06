@@ -30,7 +30,8 @@ data class Lyrics(
     val words: List<LyricWord> = emptyList(),
     val translation: String? = null,
     val phonetic: String? = null,
-    val isAccompaniment: Boolean = false
+    val isAccompaniment: Boolean = false,
+    val isTranslationOnly: Boolean = false
 ) {
     val hasWordTiming: Boolean get() = words.isNotEmpty()
 
