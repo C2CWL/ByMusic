@@ -2,7 +2,7 @@ package c2cw.bymusic.feature.lyrics.presentation
 
 /**
  * Pure layout math for the lyrics page. These values keep the current line in the
- * upper-middle of the lyrics viewport, reserve space for system insets and the
+ * center of the page, reserve space for system insets and the
  * control bar, and let the first and last lines reach that same focus point.
  */
 object LyricsLayout {
@@ -16,8 +16,7 @@ object LyricsLayout {
     const val FadeHeightDp = 32
     const val AutoScrollResumeMs = 4_000L
 
-    /** Current line sits in the upper-middle, not against the top edge. */
-    const val FocusFraction = 0.38f
+    const val FocusFraction = 0.5f
 
     fun headerHeightDp(isLandscape: Boolean): Int {
         val artwork = if (isLandscape) CompactHeaderArtworkDp else HeaderArtworkDp
@@ -35,45 +34,19 @@ object LyricsLayout {
     ): Int = (totalHeight - topInset.coerceAtLeast(0) - headerHeight.coerceAtLeast(0) - reservedBottom.coerceAtLeast(0))
         .coerceAtLeast(0)
 
+    /** Translate a fixed page-center coordinate to the lyric viewport. */
+    fun focusY(viewportHeight: Int, pageCenter: Int? = null): Int =
+        (pageCenter ?: viewportHeight / 2).coerceIn(0, viewportHeight.coerceAtLeast(0))
+
     /**
-     * [androidx.compose.foundation.lazy.LazyListState.animateScrollToItem] offset.
-     * A negative value places the item lower than the top of the viewport.
+     * A lazy item's offset is relative to the start of content (after top padding).
+     * Scroll by the distance between that item's measured center and the fixed anchor.
      */
-    fun focusScrollOffsetPx(
-        viewportHeightPx: Int,
-        lineHeightPx: Int,
-        focusFraction: Float = FocusFraction
-    ): Int {
-        if (viewportHeightPx <= 0) return 0
-        val safeLine = lineHeightPx.coerceAtLeast(1)
-        val maxOffset = (viewportHeightPx - safeLine).coerceAtLeast(0)
-        val target = (viewportHeightPx * focusFraction).toInt().coerceIn(0, maxOffset)
-        return -target
-    }
+    fun centerDelta(itemOffset: Int, itemHeight: Int, beforePadding: Int, focusY: Int): Float =
+        itemOffset + beforePadding + itemHeight / 2f - focusY
 
-    /** Top content padding so the first line can sit on the focus line. */
-    fun leadContentPaddingPx(
-        viewportHeightPx: Int,
-        lineHeightPx: Int,
-        focusFraction: Float = FocusFraction
-    ): Int {
-        if (viewportHeightPx <= 0) return 0
-        val safeLine = lineHeightPx.coerceAtLeast(1)
-        val maxOffset = (viewportHeightPx - safeLine).coerceAtLeast(0)
-        return (viewportHeightPx * focusFraction).toInt().coerceIn(0, maxOffset)
-    }
-
-    /** Bottom content padding so the last line can sit on the focus line. */
-    fun trailContentPaddingPx(
-        viewportHeightPx: Int,
-        lineHeightPx: Int,
-        focusFraction: Float = FocusFraction
-    ): Int {
-        if (viewportHeightPx <= 0) return 0
-        val safeLine = lineHeightPx.coerceAtLeast(1)
-        val focusY = leadContentPaddingPx(viewportHeightPx, safeLine, focusFraction)
-        return (viewportHeightPx - focusY - safeLine).coerceAtLeast(0)
-    }
+    fun estimatedScrollOffset(lineHeight: Int, beforePadding: Int, focusY: Int): Int =
+        beforePadding - focusY + lineHeight.coerceAtLeast(0) / 2
 
     fun currentLineIndex(positionMs: Long, timestampsMs: List<Int>): Int {
         if (timestampsMs.isEmpty()) return -1

@@ -7,9 +7,9 @@ import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,37 +43,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -82,7 +80,6 @@ import androidx.compose.ui.unit.sp
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.theme.LocalLyricsFont
 import c2cw.bymusic.core.data.lyrics.LyricsSidecar
-import c2cw.bymusic.core.domain.model.LyricWord
 import c2cw.bymusic.core.domain.model.Lyrics
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.domain.player.PlayerActions
@@ -115,6 +112,7 @@ fun LyricsList(
     textShadow: Boolean = false,
     horizontalPadding: Dp = LyricsLayout.HorizontalPaddingDp.dp,
     focusCurrentLine: Boolean = true,
+    focusTargetInViewportPx: Int? = null,
     emptyLyrics: @Composable () -> Unit
 ) {
     val positionMs = rememberFramePositionMs(
@@ -137,6 +135,7 @@ fun LyricsList(
         textShadow = textShadow,
         horizontalPadding = horizontalPadding,
         focusCurrentLine = focusCurrentLine,
+        focusTargetInViewportPx = focusTargetInViewportPx,
         emptyLyrics = stableEmpty
     )
 }
@@ -151,6 +150,7 @@ private fun LyricsListContent(
     textShadow: Boolean,
     horizontalPadding: Dp,
     focusCurrentLine: Boolean,
+    focusTargetInViewportPx: Int?,
     emptyLyrics: @Composable () -> Unit
 ) {
     val clipboardManager = LocalClipboard.current
@@ -174,36 +174,48 @@ private fun LyricsListContent(
     var suppressAutoScroll by remember { mutableStateOf(false) }
     var programmaticScroll by remember { mutableStateOf(false) }
 
-    val viewportHeightPx = lazyListState.layoutInfo.viewportSize.height
-    val measuredLineHeightPx = lazyListState.layoutInfo.visibleItemsInfo
-        .firstOrNull { it.size > 0 }
-        ?.size
-    val fallbackLineHeightPx = with(density) { (lyricsFontSize.sp * 2.2f).roundToPx() }
-    val lineHeightPx = measuredLineHeightPx ?: fallbackLineHeightPx
-    val extraTopPx = if (focusCurrentLine) {
-        LyricsLayout.leadContentPaddingPx(viewportHeightPx, lineHeightPx)
-    } else 0
-    val extraBottomPx = if (focusCurrentLine) {
-        LyricsLayout.trailContentPaddingPx(viewportHeightPx, lineHeightPx)
-    } else 0
+    var viewportHeightPx by remember { mutableIntStateOf(0) }
+    val focusY = LyricsLayout.focusY(viewportHeightPx, focusTargetInViewportPx)
+    val extraTopPx = if (focusCurrentLine) focusY else 0
+    val extraBottomPx = if (focusCurrentLine) viewportHeightPx - focusY else 0
     val mergedPadding = PaddingValues(
         start = horizontalPadding,
         end = horizontalPadding,
         top = contentPadding.calculateTopPadding() + with(density) { extraTopPx.toDp() },
         bottom = contentPadding.calculateBottomPadding() + with(density) { extraBottomPx.toDp() }
     )
-    val scrollOffset = if (focusCurrentLine) {
-        LyricsLayout.focusScrollOffsetPx(viewportHeightPx, lineHeightPx)
-    } else 0
+    val estimatedLineHeightPx = with(density) { (lyricsFontSize.sp * 2.2f).roundToPx() }
 
-    LaunchedEffect(currentLyricIndex, scrollOffset, viewportHeightPx, suppressAutoScroll) {
-        if (currentLyricIndex != -1 && !suppressAutoScroll && viewportHeightPx > 0) {
-            programmaticScroll = true
-            try {
-                lazyListState.animateScrollToItem(currentLyricIndex, scrollOffset)
-            } finally {
-                programmaticScroll = false
+    // Only read LazyList layout info in the scroll effect, not as Compose inputs.
+    LaunchedEffect(
+        currentLyricIndex, focusY, viewportHeightPx, suppressAutoScroll, focusCurrentLine,
+        lyrics, lyricsFontSize, showTranslation, showPhonetic, contentPadding,
+    ) {
+        if (currentLyricIndex < 0 || suppressAutoScroll || viewportHeightPx <= 0) return@LaunchedEffect
+        programmaticScroll = true
+        try {
+            if (!focusCurrentLine) {
+                lazyListState.animateScrollToItem(currentLyricIndex)
+                return@LaunchedEffect
             }
+            fun currentLayoutItem() =
+                lazyListState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == currentLyricIndex }
+
+            // Normal playback already has the next line visible. Move it with its actual
+            // height so two-line lyrics and translations stop at exactly the same anchor.
+            if (currentLayoutItem() == null) {
+                val before = lazyListState.layoutInfo.beforeContentPadding
+                lazyListState.animateScrollToItem(
+                    currentLyricIndex,
+                    LyricsLayout.estimatedScrollOffset(estimatedLineHeightPx, before, focusY),
+                )
+            }
+            currentLayoutItem()?.let { item ->
+                val delta = LyricsLayout.centerDelta(item.offset, item.size, lazyListState.layoutInfo.beforeContentPadding, focusY)
+                if (abs(delta) >= 1f) lazyListState.animateScrollBy(delta, tween(270))
+            }
+        } finally {
+            programmaticScroll = false
         }
     }
 
@@ -230,7 +242,7 @@ private fun LyricsListContent(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().onSizeChanged { viewportHeightPx = it.height },
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally,
         state = lazyListState,
@@ -277,7 +289,7 @@ private fun LyricsListContent(
                             )
                         }
                     },
-                    modifier = Modifier.animateItem()
+                    modifier = Modifier
                 )
             }
         }
@@ -316,11 +328,6 @@ private fun LyricLine(
         animationSpec = transition,
         label = "lyricScale"
     )
-    val blurRadius by animateDpAsState(
-        targetValue = LyricsLineStyle.blurFor(distance, onArtwork).dp,
-        animationSpec = tween(LyricsLineStyle.TransitionMs),
-        label = "lyricBlur"
-    )
     val pivotX = when (textAlign) {
         TextAlign.Center -> 0.5f
         TextAlign.End, TextAlign.Right -> 1f
@@ -341,7 +348,7 @@ private fun LyricLine(
         blurRadius = 10f
     ) else null
     val ranges = remember(lyric) { LyricsKaraoke.wordCharRanges(lyric.lineLyrics, lyric.words) }
-    val wordFill = isCurrent && lyric.hasWordTiming && LyricsKaraoke.canFill(ranges)
+    val wordFill = isCurrent && !lyric.isTranslationOnly && lyric.hasWordTiming && LyricsKaraoke.canFill(ranges)
     val extraStyle = MaterialTheme.typography.bodyLarge.copy(
         fontFamily = lyricsFont,
         fontSize = (fontSizeSp * LyricsLineStyle.ExtraSizeFactor).sp,
@@ -354,7 +361,7 @@ private fun LyricLine(
     )
     val phonetic = lyric.phonetic?.takeIf { showPhonetic }
     val translation = lyric.translation?.takeIf { showTranslation }
-    val wordTap = lyric.hasWordTiming && LyricsKaraoke.canFill(ranges)
+    val wordTap = !lyric.isTranslationOnly && lyric.hasWordTiming && LyricsKaraoke.canFill(ranges)
     val geometry = remember { TapGeometry() }
     var pressed by remember { mutableStateOf(false) }
     var pressedChar by remember { mutableIntStateOf(-1) }
@@ -415,10 +422,7 @@ private fun LyricLine(
                 scaleY = scale
                 transformOrigin = TransformOrigin(pivotX, 0.5f)
             }
-            .then(
-                if (blurRadius > 0.dp) Modifier.blur(blurRadius, BlurredEdgeTreatment.Unbounded)
-                else Modifier
-            )
+
     ) {
         Box(
             modifier = Modifier
@@ -440,7 +444,8 @@ private fun LyricLine(
                 }
         ) {
             Text(
-                text = lyric.lineLyrics,
+                text = if (lyric.isTranslationOnly) stringResource(R.string.lyrics_labeled_translation, lyric.lineLyrics)
+                    else lyric.lineLyrics,
                 softWrap = true,
                 maxLines = Int.MAX_VALUE,
                 overflow = TextOverflow.Clip,
@@ -449,23 +454,43 @@ private fun LyricLine(
                     shadow = shadow
                 ),
                 onTextLayout = { geometry.layout = it },
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (wordFill) {
-                WordFillOverlay(
-                    text = lyric.lineLyrics,
-                    style = mainStyle.copy(color = contentColor),
-                    words = lyric.words,
-                    ranges = ranges,
-                    positionMs = positionMs
+                modifier = Modifier.fillMaxWidth().then(
+                    if (wordFill) Modifier.drawWithContent {
+                        drawContent()
+                        val layout = geometry.layout ?: return@drawWithContent
+                        val length = lyric.lineLyrics.length
+                        if (length == 0) return@drawWithContent
+                        val filled = LyricsKaraoke.filledChars(length, lyric.words, ranges, positionMs.longValue)
+                        if (filled <= 0f) return@drawWithContent
+                        if (filled >= length) {
+                            drawText(layout, color = contentColor)
+                            return@drawWithContent
+                        }
+                        val charIndex = filled.toInt().coerceIn(0, length - 1)
+                        val fillLine = layout.getLineForOffset(charIndex)
+                        val lineTop = layout.getLineTop(fillLine)
+                        val lineBottom = layout.getLineBottom(fillLine)
+                        if (lineTop > 0f) clipRect(bottom = lineTop) { drawText(layout, color = contentColor) }
+                        val box = layout.getBoundingBox(charIndex)
+                        val fraction = filled - charIndex
+                        if (layout.getBidiRunDirection(charIndex) == ResolvedTextDirection.Rtl) {
+                            clipRect(left = box.right - box.width * fraction, top = lineTop, bottom = lineBottom) {
+                                drawText(layout, color = contentColor)
+                            }
+                        } else {
+                            clipRect(right = box.left + box.width * fraction, top = lineTop, bottom = lineBottom) {
+                                drawText(layout, color = contentColor)
+                            }
+                        }
+                    } else Modifier
                 )
-            }
+            )
         }
         if (phonetic != null) {
-            Text(text = phonetic, style = extraStyle, modifier = Modifier.fillMaxWidth())
+            Text(text = stringResource(R.string.lyrics_labeled_phonetic, phonetic), style = extraStyle, modifier = Modifier.fillMaxWidth())
         }
         if (translation != null) {
-            Text(text = translation, style = extraStyle, modifier = Modifier.fillMaxWidth())
+            Text(text = stringResource(R.string.lyrics_labeled_translation, translation), style = extraStyle, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -509,73 +534,6 @@ private class TapGeometry {
         return if (nearest < 0) null else start + nearest
     }
 }
-
-/**
- * The sung part of the current line: the same text drawn bright and masked from the
- * left up to the fill position, with a short soft edge. Only the draw phase reads
- * the frame clock, so this redraws every frame without recomposing.
- */
-@Composable
-private fun WordFillOverlay(
-    text: String,
-    style: TextStyle,
-    words: List<LyricWord>,
-    ranges: List<IntRange?>,
-    positionMs: LongState
-) {
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val edgePx = with(LocalDensity.current) { LyricsLineStyle.FillEdgeDp.dp.toPx() }
-    Text(
-        text = text,
-        softWrap = true,
-        maxLines = Int.MAX_VALUE,
-        overflow = TextOverflow.Clip,
-        style = style,
-        onTextLayout = { layout = it },
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                val result = layout ?: return@drawWithContent
-                val filled = LyricsKaraoke.filledChars(text.length, words, ranges, positionMs.longValue)
-                if (filled <= 0f) return@drawWithContent
-                drawContent()
-                if (filled >= text.length) return@drawWithContent
-                val charIndex = filled.toInt().coerceIn(0, text.length - 1)
-                val box = result.getBoundingBox(charIndex)
-                val fillX = box.left + box.width * (filled - charIndex)
-                val fillLine = result.getLineForOffset(charIndex)
-                val lastLine = result.lineCount - 1
-                for (line in 0..lastLine) {
-                    if (line < fillLine) continue
-                    val top = if (line == 0) 0f else result.getLineTop(line)
-                    val bottom = if (line == lastLine) size.height else result.getLineBottom(line)
-                    val bandTopLeft = Offset(0f, top)
-                    val bandSize = Size(size.width, (bottom - top).coerceAtLeast(0f))
-                    if (line > fillLine) {
-                        drawRect(
-                            color = Color.Black,
-                            topLeft = bandTopLeft,
-                            size = bandSize,
-                            blendMode = BlendMode.Clear
-                        )
-                    } else {
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(Color.Black, Color.Transparent),
-                                startX = fillX - edgePx / 2f,
-                                endX = fillX + edgePx / 2f
-                            ),
-                            topLeft = bandTopLeft,
-                            size = bandSize,
-                            blendMode = BlendMode.DstIn
-                        )
-                    }
-                }
-            }
-    )
-}
-
 
 @Composable
 fun DefaultEmptyLyricsScreen(

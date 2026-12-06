@@ -1,0 +1,4 @@
+<resources>
+    <string name="lyrics_labeled_translation">Translation: %1$s</string>
+    <string name="lyrics_labeled_phonetic">Pronunciation: %1$s</string>
+</resources>

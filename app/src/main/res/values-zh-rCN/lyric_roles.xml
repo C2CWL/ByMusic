@@ -1,0 +1,4 @@
+<resources>
+    <string name="lyrics_labeled_translation">翻译 · %1$s</string>
+    <string name="lyrics_labeled_phonetic">注音 · %1$s</string>
+</resources>

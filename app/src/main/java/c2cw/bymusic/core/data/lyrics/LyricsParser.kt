@@ -25,7 +25,7 @@ class LyricsParser(private val context: Context) {
             ensureActive()
             val sidecar = LyricsSidecar.find(path) { File(it).exists() }
 
-            when (sidecar?.kind) {
+            val lines = when (sidecar?.kind) {
                 LyricsSidecar.Kind.LRC -> {
                     val raw = LyricsTextParser.decodeLyricBytes(File(sidecar.path).readBytes())
                     LyricsTextParser.parseLyricText(raw, LyricSource.SIDECAR)
@@ -39,6 +39,7 @@ class LyricsParser(private val context: Context) {
                     LyricsTextParser.parseLyricText(embeddedLyrics, LyricSource.EMBEDDED)
                 }
             }
+            LyricsBilingualSeparator.separate(lines)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -62,11 +63,12 @@ class LyricsParser(private val context: Context) {
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                 ?: return@withContext emptyList()
             val raw = LyricsTextParser.decodeLyricBytes(bytes)
-            if (LyricsTextParser.looksLikeTtml(raw)) {
+            val lines = if (LyricsTextParser.looksLikeTtml(raw)) {
                 LyricsTextParser.parseTtmlText(raw)
             } else {
                 LyricsTextParser.parseLyricText(raw, LyricSource.SIDECAR)
             }
+            LyricsBilingualSeparator.separate(lines)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -88,21 +90,31 @@ class LyricsParser(private val context: Context) {
         withContext(Dispatchers.Default) {
             try {
                 ensureActive()
-                if (raw.isBlank()) return@withContext emptyList()
-                val original = if (LyricsTextParser.looksLikeTtml(raw)) {
+                val original = if (raw.isBlank()) emptyList() else if (LyricsTextParser.looksLikeTtml(raw)) {
                     LyricsTextParser.parseTtmlText(raw)
                 } else {
                     LyricsTextParser.parseLyricText(raw, LyricSource.SIDECAR)
                 }
-                if (translation.isNullOrBlank()) return@withContext original
+                if (translation.isNullOrBlank()) return@withContext LyricsBilingualSeparator.separate(original)
                 val translated = try {
-                    LyricsTextParser.parseLyricText(translation, LyricSource.SIDECAR)
+                    if (LyricsTextParser.looksLikeTtml(translation)) {
+                        LyricsTextParser.parseTtmlText(translation)
+                    } else {
+                        LyricsTextParser.parseLyricText(translation, LyricSource.SIDECAR)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     emptyList()
                 }
-                LyricsTranslationMerger.merge(original, translated)
+                if (original.none { it.lineLyrics.isNotBlank() || !it.translation.isNullOrBlank() }) {
+                    return@withContext translated.filter { it.lineLyrics.isNotBlank() }
+                        .map { it.copy(isTranslationOnly = true) }
+                }
+                LyricsBilingualSeparator.separate(
+                    LyricsTranslationMerger.merge(original, translated),
+                    allowInference = translated.isEmpty(),
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

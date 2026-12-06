@@ -403,14 +403,15 @@ private fun lyricsFromJson(value: JsonElement?): OnlineLyricsText? {
     return when (value) {
         is JsonObject -> {
             (value["data"] as? JsonObject)?.let { lyricsFromJson(it) }?.let { return it }
-            val raw = value.firstNonBlank("rawLrc", "lrc", "lyric", "content") ?: return null
+            val raw = value.firstNonBlank("rawLrc", "lrc", "lyric", "content")
             val translation = value.firstNonBlank(
                 "translation",
                 "translate",
                 "translatedLrc",
                 "translationLrc"
             )
-            OnlineLyricsText(raw, translation)
+            if (raw == null && translation == null) return null
+            OnlineLyricsText(raw.orEmpty(), translation)
         }
         is JsonPrimitive -> value.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let { OnlineLyricsText(it) }
         else -> null
