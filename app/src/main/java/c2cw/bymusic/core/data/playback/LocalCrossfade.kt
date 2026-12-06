@@ -111,17 +111,16 @@ internal class LocalCrossfade(
     private fun MediaItem.isLocal(): Boolean {
         if (OnlineMediaId.isOnline(mediaId)) return false
         val uri = localConfiguration?.uri ?: return false
-        return LocalCrossfadePolicy.isLocal(uri.scheme, uri.authority, ownAuthority)
+        return uri.encodedQuery == null && uri.encodedFragment == null &&
+            LocalCrossfadePolicy.isLocal(uri.scheme, uri.authority, uri.encodedPath, ownAuthority)
     }
 
     private fun pairing(): Pairing? {
         val source = primary.currentMediaItem ?: return null
         val nextIndex = primary.nextMediaItemIndex
-        if (nextIndex !in 0 until primary.mediaItemCount) return null
+        if (!LocalCrossfadePolicy.hasNextItem(primary.currentMediaItemIndex, nextIndex, primary.mediaItemCount)) return null
         val target = primary.getMediaItemAt(nextIndex)
-        if (!source.isLocal() || !target.isLocal() || primary.currentMediaItemIndex >= nextIndex ||
-            primary.playbackParameters.pitch != 1f
-        ) return null
+        if (!source.isLocal() || !target.isLocal() || primary.playbackParameters.pitch != 1f) return null
         if (!LocalCrossfadePolicy.eligible(
                 source.mediaId, target.mediaId,
                 source.mediaMetadata.albumTitle?.toString(), target.mediaMetadata.albumTitle?.toString(),
