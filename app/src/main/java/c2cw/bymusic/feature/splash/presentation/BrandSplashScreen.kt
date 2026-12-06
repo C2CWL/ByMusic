@@ -244,7 +244,7 @@ private fun BrandSplashRing(
 ) {
     val rotation = if (animate) {
         val transition = rememberInfiniteTransition(label = "brand-splash-ring")
-        val angle by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
@@ -255,9 +255,8 @@ private fun BrandSplashRing(
             ),
             label = "brand-splash-ring-angle"
         )
-        angle
     } else {
-        0f
+        null
     }
 
     val diameter = radius * 2
@@ -276,7 +275,7 @@ private fun BrandSplashRing(
         )
         drawArc(
             color = BrandSplashLayout.ringArcColor,
-            startAngle = BrandSplashLayout.RING_ARC_START_DEG + rotation,
+            startAngle = BrandSplashLayout.RING_ARC_START_DEG + (rotation?.value ?: 0f),
             sweepAngle = BrandSplashLayout.RING_ARC_SWEEP_DEG,
             useCenter = false,
             topLeft = topLeft,

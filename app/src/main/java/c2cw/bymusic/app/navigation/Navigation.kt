@@ -55,7 +55,6 @@ import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.domain.player.PlayerActions
 import c2cw.bymusic.core.domain.player.PlaySource
 import c2cw.bymusic.core.presentation.player.MusicViewModel
-import c2cw.bymusic.core.presentation.preferences.rememberStartupDestinationBlocking
 import com.sosauce.chocola.app.PlaybackService
 import c2cw.bymusic.core.domain.player.LaunchPlayback
 import c2cw.bymusic.core.domain.player.LaunchPlaybackAction
@@ -101,12 +100,12 @@ import org.koin.core.parameter.parametersOf
 
 @Composable
 fun Nav(
-    musicViewModel: MusicViewModel
+    musicViewModel: MusicViewModel,
+    launchDestination: String,
 ) {
 
     val resources = LocalResources.current
     val context = LocalContext.current
-    val launchDestination = rememberStartupDestinationBlocking()
     val backStack = rememberNavBackStack(Screen.toScreen(launchDestination))
     val currentScreen by remember {
         derivedStateOf { backStack.lastOrNull() ?: Screen.Main }

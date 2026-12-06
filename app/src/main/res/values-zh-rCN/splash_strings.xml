@@ -5,4 +5,12 @@
     <string name="splash_style_royal">尊贵</string>
     <string name="splash_style_refined">有品位</string>
     <string name="splash_style_obsidian">黑曜石</string>
+    <string name="splash_pace">开屏动画时长</string>
+    <string name="splash_pace_off">关闭</string>
+    <string name="splash_pace_fast">快</string>
+    <string name="splash_pace_standard">标准</string>
+    <string name="splash_pace_slow">慢</string>
+    <string name="splash_pace_custom">自定义</string>
+    <string name="splash_pace_seconds">%1$.1f 秒</string>
+    <string name="splash_pace_no_animation">跳过</string>
 </resources>
