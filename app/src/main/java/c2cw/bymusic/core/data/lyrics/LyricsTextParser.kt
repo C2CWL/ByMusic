@@ -36,6 +36,9 @@ internal object LyricsTextParser {
     private val squareSyllableRegex = Regex("""\[([^\]]+)\]([^\[]*)""")
     private val metadataRegex = Regex("""^\[([a-zA-Z]+):\s*(.*)]\s*$""")
     private val metadataTags = setOf("ar", "ti", "al", "offset", "length")
+    private val translationCredit = Regex(
+        """(?:以下|本首|本曲)?(?:歌词|歌詞)(?:翻译|翻譯)\s*(?:由|来自|來自)\s*[^<>\[\]]{1,80}(?:提供|生成)[。.!！]?$"""
+    )
 
     fun decodeLyricBytes(bytes: ByteArray): String {
         if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) {
@@ -61,7 +64,12 @@ internal object LyricsTextParser {
         source: LyricSource,
         officialParse: (List<String>) -> List<Lyrics> = { officialParseOrThrow(source, it) }
     ): List<Lyrics> {
-        val originalLines = splitLines(raw).map(::preserveUntimedPrefix)
+        // Some providers put the translator credit in a timestamped LRC row. Remove it
+        // before parsing: the enhanced parser otherwise pairs it with the first sung line
+        // and can shift every subsequent original/translation pair by one row.
+        val originalLines = splitLines(raw)
+            .filterNot(::isTimedTranslationCredit)
+            .map(::preserveUntimedPrefix)
         val officialFirst = runOfficial(originalLines, officialParse)
         if (officialFirst is OfficialResult.Success && officialFirst.lyrics.isNotEmpty()) {
             return officialFirst.lyrics
@@ -274,6 +282,13 @@ internal object LyricsTextParser {
                 "invertedSyllableTimes=${hasInvertedSyllableTimes(lines)} " +
                 "cause=${cause?.let { "${it::class.java.simpleName}: ${it.message ?: ""}" } ?: "empty-official"}"
         )
+    }
+
+    private fun isTimedTranslationCredit(line: String): Boolean {
+        // Do not reinterpret unmarked mixed-language lyrics or strip an actual karaoke row.
+        if (!line.contains("翻译") && !line.contains("翻譯")) return false
+        if (firstLineTimestamp(line) == null) return false
+        return translationCredit.matches(contentAfterLeadingTags(line).second.trim())
     }
 
     private fun isMetadataLine(line: String): Boolean {

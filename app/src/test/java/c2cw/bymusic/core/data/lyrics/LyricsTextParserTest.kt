@@ -26,6 +26,40 @@ class LyricsTextParserTest {
     private val invertedSyllableLrc = "[00:10.00]<00:10.00>Hel<00:09.00>lo"
 
     @Test
+    fun translationProviderCreditDoesNotShiftWhoIsSinging() {
+        val timed = """
+            [00:00.00]Synthetic example
+            [00:09.90]以下歌词翻译由测试大模型提供
+            [00:10.00]The station is quiet
+            [00:10.12]车站一片寂静
+            [00:10.26]Our shadows cross
+            [00:10.38]我们的影子交错
+            [00:10.52]A lantern swings
+            [00:10.64]一盏灯来回摇晃
+        """.trimIndent()
+        val lyrics = LyricsTextParser.parseLyricText(timed, LyricSource.SIDECAR)
+        assertEquals(listOf("Synthetic example", "The station is quiet", "Our shadows cross", "A lantern swings"),
+            lyrics.map { it.lineLyrics })
+        assertEquals(listOf(null, "车站一片寂静", "我们的影子交错", "一盏灯来回摇晃"), lyrics.map { it.translation })
+        assertEquals(listOf(0, 10_000, 10_260, 10_520), lyrics.map { it.timestamp })
+    }
+
+    @Test
+    fun creditDoesNotChangeTheLanguageOrWordTimesOfAChineseOriginal() {
+        val timed = """
+            [00:09.95]以下歌詞翻譯由測試服務提供。
+            [00:10.00]<00:10.00>晚風<00:10.20>吹過<00:10.50>
+            [00:10.02]The evening breeze passes
+            [00:20.00]我把回憶翻譯成一首歌
+            [00:20.00]I put my memories into a song
+        """.trimIndent()
+        val lyrics = LyricsTextParser.parseLyricText(timed, LyricSource.SIDECAR)
+        assertEquals(listOf("晚風吹過", "我把回憶翻譯成一首歌"), lyrics.map { it.lineLyrics })
+        assertEquals(listOf("The evening breeze passes", "I put my memories into a song"), lyrics.map { it.translation })
+        assertEquals(listOf(10_000, 10_200), lyrics.first().words.map { it.start })
+    }
+
+    @Test
     fun officialParserThrowsFailedRequirementOnOutOfOrderLineTimes() {
         val error = assertThrows(IllegalArgumentException::class.java) {
             EnhancedLrcParser.parse(LyricsTextParser.splitLines(outOfOrderLrc))
