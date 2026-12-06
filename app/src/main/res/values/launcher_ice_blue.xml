@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bymusic_ice_blue_background">#AED5F4</color>
+    <string name="launcher_ice_blue_default">冰蓝 · 默认</string>
+</resources>

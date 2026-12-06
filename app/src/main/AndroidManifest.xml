@@ -27,11 +27,11 @@
         android:name="com.sosauce.chocola.app.App"
         android:appCategory="audio"
         android:enableOnBackInvokedCallback="true"
-        android:icon="@mipmap/bymusic_app_badge"
+        android:icon="@mipmap/bymusic_ice_blue"
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network_security_config"
         android:resizeableActivity="true"
-        android:roundIcon="@mipmap/bymusic_app_badge"
+        android:roundIcon="@mipmap/bymusic_ice_blue"
         android:supportsRtl="true"
         android:theme="@style/Theme.ByMusic.Splash"
         tools:targetApi="tiramisu">
@@ -93,7 +93,10 @@
         <activity-alias android:name="com.sosauce.chocola.Icon04GeometricDark" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_04_geometric_dark" android:roundIcon="@mipmap/bymusic_04_geometric_dark" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name="com.sosauce.chocola.Icon04GeometricLight" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="true" android:exported="true" android:icon="@mipmap/bymusic_04_geometric_light" android:roundIcon="@mipmap/bymusic_04_geometric_light" android:label="@string/app_name">
+        <activity-alias android:name="com.sosauce.chocola.Icon04GeometricLight" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="true" android:exported="true" android:icon="@mipmap/bymusic_ice_blue" android:roundIcon="@mipmap/bymusic_ice_blue" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.sosauce.chocola.Icon04GeometricLightLegacy" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_04_geometric_light" android:roundIcon="@mipmap/bymusic_04_geometric_light" android:label="@string/app_name">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
         <activity-alias android:name="com.sosauce.chocola.Icon05WarmDark" android:targetActivity="com.sosauce.chocola.app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/bymusic_05_warm_dark" android:roundIcon="@mipmap/bymusic_05_warm_dark" android:label="@string/app_name">

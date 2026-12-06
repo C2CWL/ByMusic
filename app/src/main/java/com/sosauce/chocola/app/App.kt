@@ -34,6 +34,7 @@ class App : Application(), KoinStartup, SingletonImageLoader.Factory {
         // Re-check the switch after the app context is fully ready, and open log
         // storage if the user already enabled recording in a previous session.
         DiagBootstrap.ensureReady(this)
+        migrateExplicitGeometricLightSelection(this)
     }
 
     override fun onKoinStartup() = koinConfiguration {
