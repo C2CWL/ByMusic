@@ -23,11 +23,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -114,10 +116,11 @@ internal fun SettingsChoicePanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = COUITheme.colorScheme
+    val panelColor = settingsChoicePanelColor(colors.cardBackground, MaterialTheme.colorScheme.surface)
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .background(colors.cardBackground)
+                .background(panelColor)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Text(
@@ -143,6 +146,11 @@ internal fun SettingsChoicePanel(
         }
     }
 }
+
+// COUI's card tint blends with a page inside settings. The same tint on a
+// separate dialog window needs its own opaque theme surface beneath it.
+internal fun settingsChoicePanelColor(cardTint: Color, themeSurface: Color): Color =
+    cardTint.compositeOver(themeSurface.copy(alpha = 1f))
 
 @Composable
 internal fun SettingsChoiceRow(
