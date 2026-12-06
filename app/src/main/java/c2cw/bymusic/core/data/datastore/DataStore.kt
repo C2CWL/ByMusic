@@ -100,8 +100,7 @@ data object PreferencesKeys {
     val FFMPEG_DECODER_FALLBACK = booleanPreferencesKey("FFMPEG_DECODER_FALLBACK")
     val REPLAY_GAIN_MODE = stringPreferencesKey("replay_gain_mode")
     val LOCAL_CROSSFADE = booleanPreferencesKey("LOCAL_CROSSFADE")
-    val AOD_ENABLE_GESTURES = booleanPreferencesKey("AOD_ENABLE_GESTURES")
-    val AOD_SHOW_CONTROLS = booleanPreferencesKey("AOD_SHOW_CONTROLS")
+    val KEEP_PLAYBACK_SCREEN_ON = booleanPreferencesKey("KEEP_PLAYBACK_SCREEN_ON")
     val AUTO_ADD_SUBFOLDERS = booleanPreferencesKey("AUTO_ADD_SUBFOLDERS")
     val NEW_FOLDER_POLICY = stringPreferencesKey("NEW_FOLDER_POLICY")
 
