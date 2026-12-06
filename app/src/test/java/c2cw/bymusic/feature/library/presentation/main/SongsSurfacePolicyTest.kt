@@ -8,9 +8,17 @@ class SongsSurfacePolicyTest {
     @Test
     fun storedPicturesAreOptIn() {
         val uri = "content://photos/example"
-        assertEquals("", activeSongsWallpaper(uri, enabled = false))
-        assertEquals(uri, activeSongsWallpaper(uri, enabled = true))
-        assertEquals("", activeSongsWallpaper("file:///photo.jpg", enabled = true))
+        assertEquals("", activeSongsWallpaper(uri, enabled = false, alpha = 1f))
+        assertEquals(uri, activeSongsWallpaper(uri, enabled = true, alpha = 1f))
+        assertEquals("", activeSongsWallpaper("file:///photo.jpg", enabled = true, alpha = 1f))
+    }
+
+    @Test
+    fun zeroHidesTheWallpaperAndOpacityIsClamped() {
+        assertEquals("", activeSongsWallpaper("content://photos/example", enabled = true, alpha = 0f))
+        assertEquals(0f, songsWallpaperAlpha(-1), 0f)
+        assertEquals(0.22f, songsWallpaperAlpha(22), 0.0001f)
+        assertEquals(1f, songsWallpaperAlpha(105), 0f)
     }
 
     @Test

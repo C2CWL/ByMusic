@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.DropdownMenuGroup
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEachIndexed
 import androidx.core.app.ShareCompat
 import androidx.core.net.toUri
@@ -85,9 +87,11 @@ fun MusicListItem(
     val subtitle = remember(track.artist, track.album, songsRow) {
         listOf(track.artist, track.album).filter {
             it.isNotBlank() && !(songsRow && it.trim().equals("<unknown>", ignoreCase = true))
-        }.joinToString(" · ")
+        }.joinToString(if (songsRow) " - " else " · ")
     }
 
+    val colors = MaterialTheme.colorScheme
+    val coverSize = if (songsRow) 48.dp else 50.dp
     CuteListItem(
         modifier = modifier
             .graphicsLayer {
@@ -108,17 +112,18 @@ fun MusicListItem(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(50.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        .size(coverSize)
+                        .clip(RoundedCornerShape(if (songsRow) 5.dp else 9.dp))
+                        .background(if (songsRow) colors.onSurface.copy(alpha = .08f) else colors.surfaceContainerHigh),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.music_note),
-                        contentDescription = null
+                        contentDescription = null,
+                        tint = if (songsRow) colors.onSurface.copy(alpha = .42f) else LocalContentColor.current,
                     )
                     if (track.artUri != null) {
-                        ListArtwork(track.artUri, stringResource(R.string.artwork), Modifier.size(50.dp), 50.dp)
+                        ListArtwork(track.artUri, stringResource(R.string.artwork), Modifier.size(coverSize), coverSize)
                     }
                 }
             }
@@ -131,7 +136,8 @@ fun MusicListItem(
             maxLines = if (songsRow) Int.MAX_VALUE else 1,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = LocalImportedAppFont.current ?: FontFamily.Default,
-                fontWeight = if (songsRow) FontWeight.Medium else FontWeight.Normal
+                fontWeight = if (songsRow && isActive) FontWeight.Medium else FontWeight.Normal,
+                lineHeight = if (songsRow) 20.sp else MaterialTheme.typography.titleMedium.lineHeight
             ),
             color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             overflow = TextOverflow.Ellipsis
@@ -148,7 +154,7 @@ fun MusicListItem(
                     fontFamily = LocalImportedAppFont.current ?: FontFamily.Default,
                     fontWeight = FontWeight.Normal
                 ),
-                color = if (isActive && !songsRow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (isActive && !songsRow) MaterialTheme.colorScheme.primary else if (songsRow) colors.onSurface.copy(alpha = .64f) else colors.onSurfaceVariant,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -187,13 +193,20 @@ fun DefaultMusicListItemTrailingContent(
             onClick = { onHandlePlayerActions(PlayerActions.AddToQueue(listOf(track))) },
             modifier = if (useCompactPlusIcon) Modifier.size(48.dp) else Modifier,
         ) {
-            Icon(
-                painter = painterResource(if (useCompactPlusIcon) R.drawable.add else R.drawable.add_to_queue),
-                contentDescription = stringResource(R.string.add_queue),
-                modifier = if (useCompactPlusIcon) Modifier.size(20.dp) else Modifier,
-                tint = if (useCompactPlusIcon) MaterialTheme.colorScheme.onSurfaceVariant
-                    else LocalContentColor.current,
-            )
+            if (useCompactPlusIcon) {
+                val ink = MaterialTheme.colorScheme.onSurface
+                Box(
+                    Modifier.size(18.dp).background(ink.copy(alpha = .06f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.add), stringResource(R.string.add_queue),
+                        modifier = Modifier.size(12.dp), tint = ink.copy(alpha = .65f),
+                    )
+                }
+            } else {
+                Icon(painterResource(R.drawable.add_to_queue), stringResource(R.string.add_queue))
+            }
         }
     }
     IconButton(
@@ -204,8 +217,8 @@ fun DefaultMusicListItemTrailingContent(
         Icon(
             painterResource(R.drawable.more_vert),
             stringResource(R.string.more_options),
-            modifier = if (useCompactPlusIcon) Modifier.size(20.dp) else Modifier,
-            tint = if (useCompactPlusIcon) MaterialTheme.colorScheme.onSurfaceVariant
+            modifier = if (useCompactPlusIcon) Modifier.size(18.dp) else Modifier,
+            tint = if (useCompactPlusIcon) MaterialTheme.colorScheme.onSurface.copy(alpha = .62f)
                 else LocalContentColor.current,
         )
     }

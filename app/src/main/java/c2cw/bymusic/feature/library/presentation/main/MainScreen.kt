@@ -33,11 +33,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import c2cw.bymusic.feature.library.presentation.main.components.LibraryListToolbar
 import c2cw.bymusic.feature.library.presentation.main.components.LocalSongQualityBadge
@@ -61,6 +64,7 @@ import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.presentation.preferences.rememberGroupByFolders
 import c2cw.bymusic.core.presentation.preferences.rememberLibraryBackground
 import c2cw.bymusic.core.presentation.preferences.rememberLibraryBackgroundEnabled
+import c2cw.bymusic.core.presentation.preferences.rememberLibraryWallpaperOpacity
 import c2cw.bymusic.core.presentation.util.barsContentTransform
 import c2cw.bymusic.core.presentation.util.selfAlignHorizontally
 import c2cw.bymusic.feature.library.presentation.main.components.FolderHeader
@@ -115,7 +119,9 @@ fun SharedTransitionScope.MainScreen(
     val groupByFolders = state.groupByFolders
     val savedWallpaper by rememberLibraryBackground()
     val wallpaperEnabled by rememberLibraryBackgroundEnabled()
-    val wallpaper = activeSongsWallpaper(savedWallpaper, wallpaperEnabled)
+    val wallpaperOpacity by rememberLibraryWallpaperOpacity()
+    val wallpaperAlpha = songsWallpaperAlpha(wallpaperOpacity)
+    val wallpaper = activeSongsWallpaper(savedWallpaper, wallpaperEnabled, wallpaperAlpha)
     val songsSurface = songsSurfaceColor(MaterialTheme.colorScheme.background, wallpaper)
     var locateTrackId by remember { mutableStateOf<String?>(null) }
     var section by rememberSaveable { mutableStateOf(LibrarySection.Tracks) }
@@ -196,7 +202,12 @@ fun SharedTransitionScope.MainScreen(
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            SongsHeaderSurface(wallpaper = wallpaper, background = songsSurface, modifier = drawerPushModifier) {
+            SongsHeaderSurface(
+                wallpaper = wallpaper,
+                wallpaperAlpha = wallpaperAlpha,
+                background = songsSurface,
+                modifier = drawerPushModifier,
+            ) {
                 LibraryTopBar(
                     handleBack = !fullPlayerVisible && !drawerState.backEnabled,
                     textFieldState = textFieldState,
@@ -221,11 +232,19 @@ fun SharedTransitionScope.MainScreen(
         },
         floatingActionButton = {
             if (musicState.isPlayerReady && !selecting && activeTrackId.isNotEmpty()) {
-                SmallFloatingActionButton(onClick = {
-                    textFieldState.edit { replace(0, length, "") }
-                    locateTrackId = activeTrackId
-                }, modifier = drawerPushModifier, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Icon(painterResource(R.drawable.locate_track), stringResource(R.string.locate_current_track))
+                IconButton(
+                    onClick = {
+                        textFieldState.edit { replace(0, length, "") }
+                        locateTrackId = activeTrackId
+                    },
+                    modifier = drawerPushModifier.size(48.dp)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = .92f), CircleShape),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.locate_track),
+                        stringResource(R.string.locate_current_track),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f),
+                    )
                 }
             }
         },
@@ -269,9 +288,8 @@ fun SharedTransitionScope.MainScreen(
                     model = wallpaper,
                     contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize().alpha(wallpaperAlpha)
                 )
-                Box(Modifier.fillMaxSize().background(songsSurface.copy(alpha = 0.78f)))
             }
             LoadingBox(isLoading = state.isLoading) {
                 LibraryTrackList(

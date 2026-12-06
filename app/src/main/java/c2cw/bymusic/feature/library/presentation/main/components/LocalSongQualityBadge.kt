@@ -3,7 +3,7 @@ package c2cw.bymusic.feature.library.presentation.main.components
 import android.content.Context
 import android.util.LruCache
 import androidx.annotation.StringRes
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -35,11 +35,13 @@ private enum class SongBadge(
     @StringRes val description: Int,
     val lightInk: Color,
     val darkInk: Color,
+    val lightFill: Color,
+    val darkFill: Color,
 ) {
-    HiRes(R.string.local_badge_hi_res, R.string.quality_hi_res, Color(0xFF715000), Color(0xFFECC775)),
-    Lossless(R.string.local_badge_sq, R.string.quality_lossless, Color(0xFF24547B), Color(0xFFA8CEF1)),
-    HighQuality(R.string.local_badge_hq, R.string.local_song_high_quality, Color(0xFF76506D), Color(0xFFD5B5CF)),
-    None(0, 0, Color.Unspecified, Color.Unspecified),
+    HiRes(R.string.local_badge_hi_res, R.string.quality_hi_res, Color(0xFF483400), Color(0xFFFFD977), Color(0xFFFFE49A), Color(0xFF473513)),
+    Lossless(R.string.local_badge_sq, R.string.quality_lossless, Color(0xFF285671), Color(0xFFA7D9F3), Color(0xFFDCECF4), Color(0xFF233B49)),
+    HighQuality(R.string.local_badge_hq, R.string.local_song_high_quality, Color(0xFF77482C), Color(0xFFF0BC90), Color(0xFFF1E3D7), Color(0xFF473427)),
+    None(0, 0, Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified),
 }
 
 private object SongBadgeCache {
@@ -89,12 +91,14 @@ internal fun LocalSongQualityBadge(track: CuteTrack) {
     Text(
         text = stringResource(badge.label),
         modifier = Modifier
-            .border(.5.dp, ink.copy(alpha = if (dark) .40f else .35f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 4.dp, vertical = 1.dp)
+            .background(if (dark) badge.darkFill else badge.lightFill, RoundedCornerShape(3.dp))
+            .padding(horizontal = 4.dp)
             .clearAndSetSemantics { contentDescription = qualityDescription },
         color = ink,
         style = MaterialTheme.typography.labelSmall.copy(
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 9.sp,
+            lineHeight = 12.sp,
             letterSpacing = .15.sp,
         ),
         maxLines = 1,

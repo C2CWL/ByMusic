@@ -21,6 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import java.text.NumberFormat
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -56,16 +60,19 @@ fun LibraryListToolbar(
             )
         }
         Text(
-            text = pluralStringResource(R.plurals.tracks_plural, trackCount, trackCount),
-            style = COUITheme.textStyles.bodyM,
-            color = if (compact) MaterialTheme.colorScheme.onSurfaceVariant
+            text = if (compact) NumberFormat.getIntegerInstance().format(trackCount)
+                else pluralStringResource(R.plurals.tracks_plural, trackCount, trackCount),
+            style = if (compact) MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                else COUITheme.textStyles.bodyM,
+            color = if (compact) MaterialTheme.colorScheme.onSurface
                 else COUITheme.colorScheme.labelPrimary,
         )
         Spacer(modifier = Modifier.weight(1f))
         Box {
             IconButton(onClick = { sortExpanded = true }) {
                 Icon(
-                    painter = painterResource(R.drawable.shapes),
+                    painter = painterResource(if (compact) R.drawable.songs_sort_az else R.drawable.shapes),
+                    modifier = Modifier.size(22.dp),
                     contentDescription = stringResource(R.string.library_sort),
                     tint = COUITheme.colorScheme.labelPrimary,
                 )
@@ -79,7 +86,8 @@ fun LibraryListToolbar(
         }
         IconButton(onClick = onQueue) {
             Icon(
-                painter = painterResource(R.drawable.queue),
+                painter = painterResource(if (compact) R.drawable.songs_queue else R.drawable.queue),
+                modifier = Modifier.size(22.dp),
                 contentDescription = stringResource(R.string.queue),
                 tint = COUITheme.colorScheme.labelPrimary,
             )

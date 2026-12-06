@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -27,6 +28,7 @@ import coil3.request.ImageRequest
 @Composable
 internal fun SongsHeaderSurface(
     wallpaper: String,
+    wallpaperAlpha: Float,
     background: Color,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
@@ -49,7 +51,11 @@ internal fun SongsHeaderSurface(
             }
             val painter = rememberAsyncImagePainter(artwork)
             val targetHeight = windowSize.height.toFloat()
-            Canvas(Modifier.matchParentSize().blur(14.dp, BlurredEdgeTreatment.Rectangle)) {
+            Canvas(
+                Modifier.matchParentSize()
+                    .alpha(wallpaperAlpha)
+                    .blur(14.dp, BlurredEdgeTreatment.Rectangle)
+            ) {
                 val intrinsic = painter.intrinsicSize
                 if (intrinsic == Size.Unspecified || !intrinsic.width.isFinite() || !intrinsic.height.isFinite() ||
                     intrinsic.width <= 0f || intrinsic.height <= 0f
@@ -61,7 +67,6 @@ internal fun SongsHeaderSurface(
                     with(painter) { draw(size = sampled) }
                 }
             }
-            Box(Modifier.matchParentSize().background(background.copy(alpha = 0.56f)))
         }
         Column(content = content)
     }
