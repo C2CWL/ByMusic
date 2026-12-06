@@ -97,6 +97,7 @@ fun MusicListItem(
         verticalPadding = 3.dp,
         horizontalPadding = 10.dp,
         textInset = if (songsRow) 8.dp else 12.dp,
+        pinTrailingActions = songsRow,
         onClick = onShortClick,
         shape = shape,
         onLongClick = onLongClick,
@@ -126,7 +127,8 @@ fun MusicListItem(
     ) {
         Text(
             text = track.title,
-            maxLines = 1,
+            // Keep the whole name in Songs; only the row grows, not the action columns.
+            maxLines = if (songsRow) Int.MAX_VALUE else 1,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = LocalImportedAppFont.current ?: FontFamily.Default,
                 fontWeight = if (songsRow) FontWeight.Medium else FontWeight.Normal
@@ -181,7 +183,10 @@ fun DefaultMusicListItemTrailingContent(
 
 
     if (showAddToQueueButton) {
-        IconButton(onClick = { onHandlePlayerActions(PlayerActions.AddToQueue(listOf(track))) }) {
+        IconButton(
+            onClick = { onHandlePlayerActions(PlayerActions.AddToQueue(listOf(track))) },
+            modifier = if (useCompactPlusIcon) Modifier.size(48.dp) else Modifier,
+        ) {
             Icon(
                 painter = painterResource(if (useCompactPlusIcon) R.drawable.add else R.drawable.add_to_queue),
                 contentDescription = stringResource(R.string.add_queue),
@@ -193,6 +198,7 @@ fun DefaultMusicListItemTrailingContent(
     }
     IconButton(
         onClick = { isDropDownExpanded = true },
+        modifier = if (useCompactPlusIcon) Modifier.size(48.dp) else Modifier,
         shapes = IconButtonDefaults.shapes()
     ) {
         Icon(

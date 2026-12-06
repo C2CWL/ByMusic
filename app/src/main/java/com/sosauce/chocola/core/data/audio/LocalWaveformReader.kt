@@ -9,9 +9,9 @@ import android.net.Uri
 import android.os.SystemClock
 import java.nio.ByteOrder
 import kotlin.coroutines.coroutineContext
-import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -21,15 +21,20 @@ import kotlinx.coroutines.withContext
 internal object LocalWaveformReader {
     private data class Source(val mediaId: String, val uri: String, val durationMs: Long)
 
+    private data class CachedWaveform(val bars: FloatArray?, val retryAfter: Long)
+
     private val mutex = Mutex()
-    private val cache = LinkedHashMap<Source, FloatArray?>(CACHE_ENTRIES, 0.75f, true)
+    private val cache = LinkedHashMap<Source, CachedWaveform>(CACHE_ENTRIES, 0.75f, true)
 
     suspend fun read(context: Context, mediaId: String, uri: String, durationMs: Long): FloatArray? {
         if (mediaId.isEmpty() || !isLocalWaveformUri(uri) || durationMs !in 1..WAVEFORM_MAX_DURATION_MS) return null
         val key = Source(mediaId, uri, durationMs)
         return withContext(Dispatchers.IO) {
             mutex.withLock {
-                if (cache.containsKey(key)) return@withLock cache[key]
+                val now = SystemClock.elapsedRealtime()
+                cache[key]?.let {
+                    if (it.bars != null || now < it.retryAfter) return@withLock it.bars
+                }
                 val result = try {
                     decode(context, Uri.parse(uri), durationMs)
                 } catch (cancelled: CancellationException) {
@@ -39,7 +44,8 @@ internal object LocalWaveformReader {
                     null
                 }
                 coroutineContext.ensureActive()
-                cache[key] = result
+                // Transient codec contention and missing permissions can change while the app stays open.
+                cache[key] = CachedWaveform(result, SystemClock.elapsedRealtime() + RETRY_COOLDOWN_MS)
                 if (cache.size > CACHE_ENTRIES) cache.remove(cache.keys.first())
                 result
             }
@@ -72,7 +78,10 @@ internal object LocalWaveformReader {
             try {
                 codec.configure(format, null, null, 0)
                 codec.start()
-                return collect(codec, extractor, durationMs * 1_000L, deadline)
+                val sourceDurationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) {
+                    format.getLong(MediaFormat.KEY_DURATION).takeIf { it in 1..WAVEFORM_MAX_DURATION_MS * 1_000L }
+                } else null
+                return collect(codec, extractor, sourceDurationUs ?: durationMs * 1_000L, deadline)
             } finally {
                 codec.release()
             }
@@ -94,15 +103,17 @@ internal object LocalWaveformReader {
         var channels = 0
         var sampleRate = 0
         var frameSize = 0
-        var floatingPoint = false
+        var pcm: WaveformPcm? = null
         var firstPtsUs: Long? = null
         var decodedBytes = 0L
         val scope = coroutineContext
         while (!outputDone && SystemClock.elapsedRealtime() < deadline) {
             scope.ensureActive()
+            var progressed = false
             if (!inputDone) {
-                val inputIndex = codec.dequeueInputBuffer(DEQUEUE_US)
+                val inputIndex = codec.dequeueInputBuffer(0)
                 if (inputIndex >= 0) {
+                    progressed = true
                     val input = codec.getInputBuffer(inputIndex) ?: return null
                     val pts = extractor.sampleTime
                     val sampleSize = extractor.sampleSize
@@ -120,24 +131,31 @@ internal object LocalWaveformReader {
                     }
                 }
             }
-            when (val index = codec.dequeueOutputBuffer(info, DEQUEUE_US)) {
+            when (val index = codec.dequeueOutputBuffer(info, 0)) {
                 MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                    progressed = true
                     val format = codec.outputFormat
                     channels = format.readInt(MediaFormat.KEY_CHANNEL_COUNT, 0)
                     sampleRate = format.readInt(MediaFormat.KEY_SAMPLE_RATE, 0)
+                    if (channels !in 1..MAX_CHANNELS || sampleRate !in 1..MAX_RATE) return null
                     val encoding = format.readInt(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
-                    if (channels !in 1..MAX_CHANNELS || sampleRate !in 1..MAX_RATE ||
-                        encoding !in setOf(AudioFormat.ENCODING_PCM_16BIT, AudioFormat.ENCODING_PCM_FLOAT)
-                    ) return null
-                    floatingPoint = encoding == AudioFormat.ENCODING_PCM_FLOAT
-                    frameSize = channels * if (floatingPoint) Float.SIZE_BYTES else Short.SIZE_BYTES
+                    pcm = when (encoding) {
+                        AudioFormat.ENCODING_PCM_16BIT -> WaveformPcm.SIGNED_16
+                        AudioFormat.ENCODING_PCM_24BIT_PACKED -> WaveformPcm.SIGNED_24_PACKED
+                        AudioFormat.ENCODING_PCM_32BIT -> WaveformPcm.SIGNED_32
+                        AudioFormat.ENCODING_PCM_FLOAT -> WaveformPcm.FLOAT
+                        else -> return null
+                    }
+                    frameSize = channels * pcm.bytesPerSample
                 }
                 in 0..Int.MAX_VALUE -> {
+                    progressed = true
                     try {
                         if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
                             val output = codec.getOutputBuffer(index)?.order(ByteOrder.nativeOrder()) ?: return null
-                            if (frameSize == 0 || info.size > MAX_CODEC_BUFFER_BYTES ||
-                                info.offset < 0 || info.offset > output.capacity() - info.size
+                            val encoding = pcm ?: return null
+                            if (info.size > MAX_CODEC_BUFFER_BYTES || info.size % frameSize != 0 ||
+                                info.offset < 0 || info.offset > output.limit() - info.size
                             ) return null
                             decodedBytes += info.size
                             if (decodedBytes > MAX_DECODED_BYTES) return null
@@ -150,12 +168,8 @@ internal object LocalWaveformReader {
                                 val frameOffset = info.offset + frame * frameSize
                                 var peak = 0f
                                 for (channel in 0 until channels) {
-                                    val value = if (floatingPoint) {
-                                        output.getFloat(frameOffset + channel * Float.SIZE_BYTES)
-                                    } else {
-                                        output.getShort(frameOffset + channel * Short.SIZE_BYTES) / 32768f
-                                    }
-                                    if (value.isFinite()) peak = maxOf(peak, abs(value))
+                                    val sampleOffset = frameOffset + channel * encoding.bytesPerSample
+                                    peak = maxOf(peak, encoding.amplitude(output, sampleOffset))
                                 }
                                 envelope.add(baseTime + frame * 1_000_000L / sampleRate, peak)
                             }
@@ -166,6 +180,8 @@ internal object LocalWaveformReader {
                     outputDone = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                 }
             }
+            // Do not wait on every compressed frame or spin when both queues are idle.
+            if (!progressed) delay(1)
         }
         return if (outputDone) envelope.finish() else null
     }
@@ -174,11 +190,11 @@ internal object LocalWaveformReader {
         if (containsKey(key)) getInteger(key) else default
 
     private const val CACHE_ENTRIES = 24
-    private const val MAX_SOURCE_BYTES = 128L * 1024 * 1024
-    private const val MAX_DECODED_BYTES = 160L * 1024 * 1024
+    private const val MAX_SOURCE_BYTES = 256L * 1024 * 1024
+    private const val MAX_DECODED_BYTES = 384L * 1024 * 1024
     private const val MAX_CODEC_BUFFER_BYTES = 2 * 1024 * 1024
-    private const val MAX_ANALYSIS_MS = 5_000L
-    private const val DEQUEUE_US = 4_000L
+    private const val MAX_ANALYSIS_MS = 12_000L
+    private const val RETRY_COOLDOWN_MS = 30_000L
     private const val MAX_CHANNELS = 8
     private const val MAX_RATE = 192_000
     private const val PROBES_PER_SECOND = 4_000
