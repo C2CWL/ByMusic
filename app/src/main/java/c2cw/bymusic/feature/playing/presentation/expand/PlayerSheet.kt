@@ -94,7 +94,6 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import c2cw.bymusic.R
-import c2cw.bymusic.core.designsystem.components.LocalWaveformAnalysisEnabled
 import c2cw.bymusic.core.designsystem.components.liquidGlass
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.domain.player.PlayerActions
@@ -452,8 +451,7 @@ internal fun PlayerSheet(
                     CompositionLocalProvider(
                         LocalArtworkSlot provides artSlot,
                         LocalPlaybackPageOverride provides pageStyle,
-                        LocalOpenVinylLyrics provides state::openLyrics,
-                        LocalWaveformAnalysisEnabled provides fullInteractive
+                        LocalOpenVinylLyrics provides state::openLyrics
                     ) {
                         NowPlaying(
                             modifier = Modifier.fillMaxSize(),

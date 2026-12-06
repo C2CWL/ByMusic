@@ -152,8 +152,8 @@ object ThumbStyle {
 object TrackStyle {
     const val WAVY = "Wavy"
     const val STRAIGHT = "Straight"
-    const val WAVEFORM = "Waveform"
-
+    // The retired local-waveform choice must display the same straight track as playback.
+    internal fun fromStored(value: String): String = if (value == WAVY) WAVY else STRAIGHT
 
     @Composable
     fun toTrack(
@@ -161,10 +161,8 @@ object TrackStyle {
         isPlaying: Boolean,
         sliderState: SliderState
     ) {
-        when (style) {
-            WAVY -> WavyTrack(isPlaying, sliderState)
-            STRAIGHT, WAVEFORM -> StraightTrack(sliderState)
-        }
+        if (fromStored(style) == WAVY) WavyTrack(isPlaying, sliderState)
+        else StraightTrack(sliderState)
     }
 
 }

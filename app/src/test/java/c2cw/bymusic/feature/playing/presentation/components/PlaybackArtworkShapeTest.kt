@@ -2,9 +2,15 @@ package c2cw.bymusic.feature.playing.presentation.components
 
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import c2cw.bymusic.core.designsystem.ArtworkShape
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlaybackArtworkShapeTest {
@@ -22,5 +28,26 @@ class PlaybackArtworkShapeTest {
         val dock = RoundedCornerShape(10)
         assertSame(dock, revealPlaybackArtworkShape(dock, CircleShape, 0f))
         assertSame(CircleShape, revealPlaybackArtworkShape(dock, CircleShape, 1f))
+    }
+
+    @Test
+    fun invalidProgressOrGeometryDoesNotBuildAPath() {
+        val dock = RoundedCornerShape(10)
+        val reveal = revealPlaybackArtworkShape(dock, CircleShape, .5f)
+        assertSame(dock, revealPlaybackArtworkShape(dock, CircleShape, Float.NaN))
+        for (size in listOf(Size.Zero, Size.Unspecified, Size(Float.POSITIVE_INFINITY, 50f))) {
+            assertEquals(Outline.Rectangle(Rect.Zero), reveal.createOutline(size, LayoutDirection.Ltr, Density(1f)))
+        }
+        assertNull(expandedArtworkRevealSize(Size(Float.MAX_VALUE, 50f), .5f))
+        assertEquals(Size(250f, 200f), expandedArtworkRevealSize(Size(100f, 80f), .5f))
+    }
+
+    @Test
+    fun rejectedPathKeepsAWorkingOutlineInsteadOfThrowing() {
+        val dock = Outline.Rectangle(Rect(0f, 0f, 64f, 64f))
+        val revealed = Outline.Rectangle(Rect(4f, 4f, 60f, 60f))
+        assertSame(dock, artworkOutlineOrFallback(dock) { null })
+        assertSame(dock, artworkOutlineOrFallback(dock) { throw IllegalArgumentException("Path.combine() failed.") })
+        assertSame(revealed, artworkOutlineOrFallback(dock) { revealed })
     }
 }
