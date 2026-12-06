@@ -80,8 +80,6 @@ private val appearanceTiles = listOf(
         TileAccent.PINK, SettingsScreen.LookAndFeel),
     SettingsTile(R.drawable.navigation, R.string.navigation, R.string.navigation_desc,
         TileAccent.BLUE, SettingsScreen.Navigation),
-    SettingsTile(R.drawable.brightness_medium, R.string.aod, R.string.aod_desc,
-        TileAccent.AMBER, SettingsScreen.AlwaysOnDisplay),
 )
 
 private val playbackTiles = listOf(

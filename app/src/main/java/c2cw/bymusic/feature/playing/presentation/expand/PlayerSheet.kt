@@ -182,6 +182,7 @@ internal fun PlayerSheet(
         measuredArt.right <= viewport.right + 1f && measuredArt.bottom <= viewport.bottom + 1f
 
     val hostedEntry = entry.takeIf { dock != null && musicState.isPlayerReady }
+    KeepPlaybackScreenOn(isFullPlayer = hostedEntry != null && state.settled == 1f)
     LaunchedEffect(ready, hostedEntry, routeIdentity, musicState.isPlayerReady) {
         state.updateHost(hostedEntry, ready)
         if (hadReadyPlayer && !musicState.isPlayerReady) {
