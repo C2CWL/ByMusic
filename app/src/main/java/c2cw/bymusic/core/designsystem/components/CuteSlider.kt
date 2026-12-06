@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import c2cw.bymusic.R
 import com.sosauce.chocola.core.data.audio.LocalWaveformReader
@@ -67,6 +68,7 @@ fun CuteSlider(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     timesBelow: Boolean = false,
+    timeRowContent: (@Composable () -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val thumbStyle by rememberThumbStyle()
@@ -112,62 +114,86 @@ fun CuteSlider(
     val timeColor = if (compact || timesBelow) colors.onSurfaceVariant else colors.primary
     val timeStyle = if (compact || timesBelow) MaterialTheme.typography.labelMedium else LocalTextStyle.current
     val times: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = DateUtils.formatElapsedTime(((musicState.position / multiplier) / 1000).toLong()),
-                color = timeColor,
-                style = timeStyle
-            )
-
-            Spacer(Modifier.width(6.dp))
-
-            AnimatedVisibility(
-                visible = tempSliderValue != null
+        if (timeRowContent != null) {
+            // Give both timestamps equal room so playback controls stay centered.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = DateUtils.formatElapsedTime(
+                        (((tempSliderValue ?: currentPosition) / multiplier) / 1000).toLong()
+                    ),
+                    color = timeColor,
+                    style = timeStyle,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                timeRowContent()
+                Text(
+                    text = DateUtils.formatElapsedTime(((musicState.duration / multiplier) / 1000).toLong()),
+                    color = timeColor,
+                    style = timeStyle,
+                    maxLines = 1,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val draggingPos = tempSliderValue?.toLong() ?: 0L
-                val isForward = draggingPos > musicState.position
-                val iconRes = if (isForward) R.drawable.fast_forward else R.drawable.fast_rewind
-
-                val infiniteTransition = rememberInfiniteTransition(label = "SeekIconFlash")
-                val iconAlpha by infiniteTransition.animateFloat(
-                    initialValue = 1f,
-                    targetValue = 0.2f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(600),
-                        repeatMode = RepeatMode.Reverse
-                    )
+                Text(
+                    text = DateUtils.formatElapsedTime(((musicState.position / multiplier) / 1000).toLong()),
+                    color = timeColor,
+                    style = timeStyle
                 )
 
+                Spacer(Modifier.width(6.dp))
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painter = painterResource(iconRes),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.graphicsLayer { alpha = iconAlpha }
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = DateUtils.formatElapsedTime(((draggingPos / multiplier) / 1000).toLong()),
-                        style = MaterialTheme.typography.bodyMediumEmphasized.copy(
-                            color = MaterialTheme.colorScheme.primaryContainer
+                AnimatedVisibility(
+                    visible = tempSliderValue != null
+                ) {
+                    val draggingPos = tempSliderValue?.toLong() ?: 0L
+                    val isForward = draggingPos > musicState.position
+                    val iconRes = if (isForward) R.drawable.fast_forward else R.drawable.fast_rewind
+
+                    val infiniteTransition = rememberInfiniteTransition(label = "SeekIconFlash")
+                    val iconAlpha by infiniteTransition.animateFloat(
+                        initialValue = 1f,
+                        targetValue = 0.2f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(600),
+                            repeatMode = RepeatMode.Reverse
                         )
                     )
+
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            painter = painterResource(iconRes),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.graphicsLayer { alpha = iconAlpha }
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = DateUtils.formatElapsedTime(((draggingPos / multiplier) / 1000).toLong()),
+                            style = MaterialTheme.typography.bodyMediumEmphasized.copy(
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            )
+                        )
+                    }
                 }
+
+                Spacer(Modifier.weight(1f))
+
+                Text(
+                    text = DateUtils.formatElapsedTime(((musicState.duration / multiplier) / 1000).toLong()),
+                    color = timeColor,
+                    style = timeStyle
+                )
             }
-
-            Spacer(Modifier.weight(1f))
-
-            Text(
-                text = DateUtils.formatElapsedTime(((musicState.duration / multiplier) / 1000).toLong()),
-                color = timeColor,
-                style = timeStyle
-            )
         }
     }
     Column(modifier = modifier) {
