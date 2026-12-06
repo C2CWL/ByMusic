@@ -31,7 +31,7 @@ class VinylExpandMathTest {
         for (rtl in listOf(false, true)) {
             val cover = VinylExpandMath.labelSlot(art, rtl, portrait = true)
             val diameter = art.width * VinylExpandMath.discFraction(portrait = true)
-            assertEquals(diameter * .54f, cover.width, .001f)
+            assertEquals(diameter * .505f, cover.width, .001f)
             assertEquals(if (rtl) art.right - diameter / 2f else art.left + diameter / 2f, cover.centerX, .001f)
             assertEquals(art.centerY, cover.centerY, .001f)
             val restored = VinylExpandMath.artAroundLabel(cover, rtl, portrait = true)
