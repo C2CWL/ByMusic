@@ -36,9 +36,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -46,17 +44,12 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import c2cw.bymusic.R
-import com.sosauce.chocola.core.data.audio.LocalWaveformReader
 import c2cw.bymusic.core.designsystem.ThumbStyle
 import c2cw.bymusic.core.designsystem.TrackStyle
 import c2cw.bymusic.core.domain.player.MusicState
@@ -64,9 +57,6 @@ import c2cw.bymusic.core.domain.player.PlayerActions
 import c2cw.bymusic.core.presentation.preferences.rememberDynamicDuration
 import c2cw.bymusic.core.presentation.preferences.rememberThumbStyle
 import c2cw.bymusic.core.presentation.preferences.rememberTrackStyle
-
-// The full page is composed behind the mini dock for artwork measurement.
-internal val LocalWaveformAnalysisEnabled = staticCompositionLocalOf { true }
 
 @Composable
 fun CuteSlider(
@@ -81,28 +71,6 @@ fun CuteSlider(
     val thumbStyle by rememberThumbStyle()
     val trackStyle by rememberTrackStyle()
     val dynamicDuration by rememberDynamicDuration()
-    val track = musicState.track
-    val waveform = if (!compact && trackStyle == TrackStyle.WAVEFORM &&
-        musicState.isPlayerReady && !track.isOnline && musicState.duration > 0L
-    ) {
-        val context = LocalContext.current.applicationContext
-        val lifecycle = LocalLifecycleOwner.current.lifecycle
-        val analysisEnabled = LocalWaveformAnalysisEnabled.current
-        // A new source gets a fresh null state immediately; never display the previous envelope.
-        key(track.mediaId, track.uriText, musicState.duration) {
-            val bars by produceState<FloatArray?>(null, analysisEnabled, lifecycle) {
-                if (analysisEnabled && value == null) {
-                    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                        if (value == null) {
-                            value = LocalWaveformReader.read(context, track.mediaId, track.uriText, musicState.duration)
-                        }
-                    }
-                }
-            }
-            bars
-        }
-    } else null
-
     var tempSliderValue by remember(musicState.track.mediaId) { mutableStateOf<Float?>(null) }
     var lastHapticSecond by remember { mutableLongStateOf(-1L) }
 
@@ -255,20 +223,8 @@ fun CuteSlider(
                             drawLine(colors.primary, start, progress, size.height, StrokeCap.Round)
                         }
                     }
-                } else when (trackStyle) {
-                    TrackStyle.WAVY -> WavyTrack(
-                        isPlaying = musicState.isPlaying,
-                        sliderState = trackState
-                    )
-
-                    TrackStyle.WAVEFORM -> {
-                        if (waveform == null) {
-                            StraightTrack(trackState)
-                        } else {
-                            WaveformProgressTrack(waveform, trackState)
-                        }
-                    }
-                    else -> StraightTrack(trackState)
+                } else {
+                    TrackStyle.toTrack(trackStyle, musicState.isPlaying, trackState)
                 }
             }
         )

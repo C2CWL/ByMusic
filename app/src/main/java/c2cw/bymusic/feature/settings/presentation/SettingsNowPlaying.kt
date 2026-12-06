@@ -94,7 +94,7 @@ fun ColumnScope.SettingsNowPlaying() {
         ArtworkShape.HEART
     )
     val thumbs = listOf(ThumbStyle.STRAIGHT, ThumbStyle.BALL, ThumbStyle.MORPHING)
-    val tracks = listOf(TrackStyle.WAVY, TrackStyle.STRAIGHT, TrackStyle.WAVEFORM)
+    val tracks = listOf(TrackStyle.WAVY, TrackStyle.STRAIGHT)
 
     SettingsGroup {
         SettingsClickable(
@@ -133,16 +133,12 @@ fun ColumnScope.SettingsNowPlaying() {
         SettingsPicker(title = stringResource(R.string.slider_track)) {
             items(tracks) { track ->
                 SelectableTile(
-                    selected = trackStyle == track,
+                    selected = TrackStyle.fromStored(trackStyle) == track,
                     onClick = { trackStyle = track },
                     width = 120.dp
                 ) {
                     Box(Modifier.padding(horizontal = 12.dp)) {
-                        if (track == TrackStyle.WAVEFORM) {
-                            Text(stringResource(R.string.slider_track_local_waveform))
-                        } else {
-                            TrackStyle.toTrack(track, true, rememberSliderState(value = 0.5f))
-                        }
+                        TrackStyle.toTrack(track, true, rememberSliderState(value = 0.5f))
                     }
                 }
             }

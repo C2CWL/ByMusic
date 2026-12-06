@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -36,21 +37,47 @@ internal fun playbackArtworkTarget(selection: String, morph: Boolean, playing: B
 
 /** Reveal the selected mask from outside the mini cover, with no hard switch partway through a drag. */
 internal fun revealPlaybackArtworkShape(start: Shape, target: Shape, progress: Float): Shape {
-    if (progress <= 0f) return start
+    if (!progress.isFinite() || progress <= 0f) return start
     if (progress >= 1f) return target
     return object : Shape {
         override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-            val expandedScale = 1f + 3f * (1f - progress)
-            val expandedSize = Size(size.width * expandedScale, size.height * expandedScale)
-            val cutout = Path().apply {
-                addOutline(target.createOutline(expandedSize, layoutDirection, density))
-                translate(Offset((size.width - expandedSize.width) / 2f, (size.height - expandedSize.height) / 2f))
+            if (!size.isUsableArtworkSize()) return Outline.Rectangle(Rect.Zero)
+
+            val startOutline = artworkOutlineOrFallback(Outline.Rectangle(Rect(Offset.Zero, size))) {
+                start.createOutline(size, layoutDirection, density)
             }
-            val bounds = Path().apply { addOutline(start.createOutline(size, layoutDirection, density)) }
-            return Outline.Generic(Path.combine(PathOperation.Intersect, bounds, cutout))
+            val expandedSize = expandedArtworkRevealSize(size, progress) ?: return startOutline
+            return artworkOutlineOrFallback(startOutline) {
+                val cutout = Path().apply {
+                    addOutline(target.createOutline(expandedSize, layoutDirection, density))
+                    translate(Offset((size.width - expandedSize.width) / 2f, (size.height - expandedSize.height) / 2f))
+                }
+                val bounds = Path().apply { addOutline(startOutline) }
+                val intersection = Path()
+                // The platform can reject the intersection of animated outlines. Unlike Path.combine,
+                // op gives us a failure result; keep the dock mask rather than crashing a frame.
+                if (intersection.op(bounds, cutout, PathOperation.Intersect) &&
+                    intersection.getBounds().size.isUsableArtworkSize()
+                ) Outline.Generic(intersection) else null
+            }
         }
     }
 }
+
+internal inline fun artworkOutlineOrFallback(fallback: Outline, create: () -> Outline?): Outline = try {
+    create() ?: fallback
+} catch (_: IllegalArgumentException) {
+    fallback
+}
+
+internal fun expandedArtworkRevealSize(size: Size, progress: Float): Size? {
+    if (!size.isUsableArtworkSize() || !progress.isFinite()) return null
+    val scale = 1f + 3f * (1f - progress.coerceIn(0f, 1f))
+    return Size(size.width * scale, size.height * scale).takeIf { it.isUsableArtworkSize() }
+}
+
+private fun Size.isUsableArtworkSize(): Boolean = this != Size.Unspecified &&
+    width.isFinite() && width > 0f && height.isFinite() && height > 0f
 
 internal fun Outline.containsCoverPoint(point: Offset): Boolean = when (this) {
     is Outline.Rectangle -> rect.contains(point)
