@@ -42,6 +42,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +54,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -72,6 +75,7 @@ import c2cw.bymusic.core.presentation.preferences.rememberOledBlack
 import c2cw.bymusic.feature.library.presentation.main.LibrarySection
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
 import io.github.suqi8.coui.kmp.basic.Icon
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun LibraryTopBar(
@@ -84,6 +88,7 @@ fun LibraryTopBar(
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val windowInfo = LocalWindowInfo.current
     val colors = MaterialTheme.colorScheme
     val searchLabel = stringResource(R.string.search_here)
     val searchStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface)
@@ -105,8 +110,12 @@ fun LibraryTopBar(
             ),
         )
         if (expanded) {
-            // Request the IME once the header settles, not during its animation.
+            // The search field is newly mounted. Wait for a focused window and
+            // a frame to attach it, then let its text input session start before showing IME.
+            snapshotFlow { windowInfo.isWindowFocused }.first { it }
+            withFrameNanos { }
             focusRequester.requestFocus()
+            withFrameNanos { }
             keyboard?.show()
         }
     }
