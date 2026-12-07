@@ -58,6 +58,44 @@ class PluginOnlineServicesTest {
     }
 
     @Test
+    fun legacyPluginSourceContractsResolveWithoutSearchingForAnotherSong() = runBlocking {
+        install("""
+            module.exports = {
+              platform: 'legacy-qq',
+              primaryKey: ['id', 'songmid'],
+              supportedSearchType: ['music'],
+              search() { return { data: [{ id: 7, songmid: 'wanted', title: 'Synthetic song' }] }; },
+              getMediaSource(item, quality) {
+                if (item.songmid !== 'wanted' || quality !== 'standard') return null;
+                return { url: 'http://isure.stream.qqmusic.qq.com/demo.m4a?x=a%2Bb' };
+              }
+            };
+        """.trimIndent())
+        install("""
+            module.exports = {
+              platform: 'legacy-netease',
+              supportedSearchType: ['music'],
+              search() { return { data: [{ id: 9, title: 'Synthetic song' }] }; },
+              getMediaSource(item, quality) {
+                if (item.id !== 9 || quality !== 'standard') return;
+                return { url: 'https://music.163.com/song/media/outer/url?id=9.mp3' };
+              }
+            };
+        """.trimIndent())
+        val request = QualityRequest.autoFromTop()
+        for ((platform, expected) in mapOf(
+            "legacy-qq" to "https://isure.stream.qqmusic.qq.com/demo.m4a?x=a%2Bb",
+            "legacy-netease" to "https://music.163.com/song/media/outer/url?id=9.mp3",
+        )) {
+            val track = service.searchMusic(platform, "Synthetic song", 1).tracks.single()
+            val id = requireNotNull(OnlineMediaId.parse(track.mediaId))
+            val result = resolver().resolve(ResolveRequest(id, request))
+            assertEquals(expected, result.url)
+            assertTrue(result.fromGetMediaSource)
+        }
+    }
+
+    @Test
     fun searchMapsItemsToOnlineTracks() = runBlocking {
         install(fictionalPlugin)
         val page = service.searchMusic("虚构音源", "周", 1)

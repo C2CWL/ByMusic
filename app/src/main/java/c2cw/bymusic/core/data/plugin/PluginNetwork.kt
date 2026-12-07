@@ -23,6 +23,36 @@ object PluginNetwork {
     internal fun parseMediaUrl(raw: String?, fromGetMediaSource: Boolean): HttpUrl? =
         parseUrl(raw, allowCleartext = fromGetMediaSource)
 
+    // Old MusicFree scripts still construct these Tencent URLs with an HTTP scheme.
+    // Upgrade before making any request; never retry over HTTP or broaden the cleartext policy.
+    internal fun upgradeLegacyQqApi(raw: String): String = upgradeLegacyQqUrl(raw) { host, path ->
+        when (host) {
+            "u.y.qq.com" -> path == "/cgi-bin/musicu.fcg"
+            "c.y.qq.com" -> path == "/lyric/fcgi-bin/fcg_query_lyric_new.fcg" ||
+                path == "/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg"
+            else -> false
+        }
+    }
+
+    internal fun upgradeLegacyQqAudio(raw: String): String = upgradeLegacyQqUrl(raw) { host, _ ->
+        host.endsWith(".stream.qqmusic.qq.com")
+    }
+
+    private inline fun upgradeLegacyQqUrl(raw: String, matches: (String, String) -> Boolean): String {
+        if (!raw.startsWith("http://", ignoreCase = true) || raw.length > 8192) return raw
+        val uri = try {
+            URI(raw)
+        } catch (_: URISyntaxException) {
+            return raw
+        }
+        val host = uri.host?.lowercase(java.util.Locale.ROOT) ?: return raw
+        if (uri.rawUserInfo != null || uri.port != -1 || !matches(host, uri.rawPath.orEmpty())) {
+            return raw
+        }
+        // Don't decode or rebuild a possibly signed query.
+        return "https" + raw.substring(4)
+    }
+
     private fun parseUrl(raw: String?, allowCleartext: Boolean): HttpUrl? {
         if (raw == null || raw.length > 8192) return null
         val uri = try {
@@ -98,7 +128,12 @@ object PluginNetwork {
             }
             response.close()
             if (hop == 5) throw IOException("重定向次数过多")
-            val target = request.url.resolve(location) ?: throw IOException("重定向地址无效")
+            val redirect = request.url.resolve(location) ?: throw IOException("重定向地址无效")
+            val target = if (media != null) {
+                upgradeLegacyQqAudio(redirect.toString()).toHttpUrlOrNull() ?: redirect
+            } else {
+                redirect
+            }
             val sameOrigin = target.host == request.url.host && target.port == request.url.port &&
                 target.scheme == request.url.scheme
             val toGet = (response.code == 303 && request.method != "HEAD") ||

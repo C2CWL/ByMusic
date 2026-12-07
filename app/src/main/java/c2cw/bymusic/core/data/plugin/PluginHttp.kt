@@ -74,8 +74,11 @@ object PluginHttpPolicy {
     /** Returns an error message, or null when the request is allowed. */
     fun check(request: PluginHttpRequest): String? {
         if (request.method.uppercase() !in METHODS) return "不支持的请求方法 ${request.method}"
-        return if (PluginNetwork.parseUrl(request.url) == null) "只允许访问公网 HTTPS 链接" else null
+        return if (requestUrl(request) == null) "只允许访问公网 HTTPS 链接" else null
     }
+
+    internal fun requestUrl(request: PluginHttpRequest): okhttp3.HttpUrl? =
+        PluginNetwork.parseUrl(PluginNetwork.upgradeLegacyQqApi(request.url))
 
     fun isBlockedHostName(host: String): Boolean {
         val h = host.lowercase().trimEnd('.')
@@ -214,7 +217,7 @@ class OkHttpPluginHttpClient(base: OkHttpClient) : PluginHttpClient {
         }
         val okRequest = try {
             Request.Builder()
-                .url(checkNotNull(PluginNetwork.parseUrl(request.url)))
+                .url(checkNotNull(PluginHttpPolicy.requestUrl(request)))
                 .headers(headers)
                 .method(method, requestBody)
                 .tag(PluginRedirects::class.java, PluginRedirects(request.followRedirects))

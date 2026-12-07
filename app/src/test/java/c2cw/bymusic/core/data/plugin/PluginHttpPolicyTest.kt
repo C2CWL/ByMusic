@@ -57,6 +57,44 @@ class PluginHttpPolicyTest {
     }
 
     @Test
+    fun legacyQqLyricAndPlaylistRequestsOnlyGoOutOverHttps() = runBlocking {
+        val seen = mutableListOf<Request>()
+        val base = PluginNetwork.client(OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            seen += request
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .message("test").code(200).body("{}".toResponseBody()).build()
+        }.build())
+        val client = OkHttpPluginHttpClient(base)
+        val metadata = listOf(
+            "http://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=x%2By",
+            "http://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg?disstid=1",
+            "http://u.y.qq.com/cgi-bin/musicu.fcg?data=%7B%22x%22%3A1%7D",
+        )
+        for (url in metadata) assertEquals(200, client.execute(PluginHttpRequest(url = url)).status)
+        assertEquals(metadata.map { "https" + it.substring(4) }, seen.map { it.url.toString() })
+
+        listOf(
+            "http://c.y.qq.com/unknown",
+            "http://c.y.qq.com:8080/lyric/fcgi-bin/fcg_query_lyric_new.fcg",
+            "http://c.y.qq.com.evil.example/lyric/fcgi-bin/fcg_query_lyric_new.fcg",
+            "http://c.y.qq.com@127.0.0.1/lyric/fcgi-bin/fcg_query_lyric_new.fcg",
+        ).forEach { assertEquals("ERR_BLOCKED", client.execute(PluginHttpRequest(url = it)).code) }
+        assertEquals(metadata.size, seen.size)
+    }
+
+    @Test
+    fun audioCompatibilityUpgradesQqButDoesNotChangeNeteasePolicy() {
+        val qq = "http://isure.stream.qqmusic.qq.com/track.m4a?k=x%2By%2Fz"
+        assertEquals("https" + qq.substring(4), PluginNetwork.upgradeLegacyQqAudio(qq))
+        val qqImpostor = "http://isure.stream.qqmusic.qq.com.other.example/track.m4a"
+        assertEquals(qqImpostor, PluginNetwork.upgradeLegacyQqAudio(qqImpostor))
+        val netease = "http://m1.music.126.net/track.mp3"
+        assertEquals(netease, PluginNetwork.upgradeLegacyQqAudio(netease))
+        assertNull(PluginNetwork.parseMediaUrl(netease, fromGetMediaSource = false))
+    }
+
+    @Test
     fun cleartextCdnIsReservedForGetMediaSourceAudio() {
         val url = "http://m1.music.126.net/song"
         assertNotNull(check(url))
