@@ -46,15 +46,18 @@ internal fun BrandSplashPaceSetting() {
                 onClick = { storedPace = pace.key },
                 label = stringResource(label),
             ) {
-                val timing = pace.timing(storedMs)
-                if (timing != null) {
-                    Text(stringResource(R.string.splash_pace_seconds, timing.totalMs / 1_000f))
-                } else {
-                    Text(stringResource(R.string.splash_pace_no_animation))
-                }
+                val durationMs = pace.timing(storedMs)?.totalMs ?: 0
+                Text(stringResource(R.string.splash_pace_seconds, durationMs / 1_000f))
             }
         }
     }
+
+    Text(
+        text = stringResource(R.string.splash_pace_duration_note),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 
     if (active == BrandSplashPace.Custom) {
         val min = BrandSplashPace.MIN_MS / BrandSplashPace.STEP_MS

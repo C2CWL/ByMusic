@@ -13,4 +13,5 @@
     <string name="splash_pace_custom">自定义</string>
     <string name="splash_pace_seconds">%1$.1f 秒</string>
     <string name="splash_pace_no_animation">跳过</string>
+    <string name="splash_pace_duration_note">标注的是应用动画时长，不含系统开屏和加载等待。</string>
 </resources>

@@ -13,4 +13,5 @@
     <string name="splash_pace_custom">Custom</string>
     <string name="splash_pace_seconds">%1$.1f s</string>
     <string name="splash_pace_no_animation">Skip</string>
+    <string name="splash_pace_duration_note">Shows the app animation time, not the Android launch screen or loading.</string>
 </resources>
