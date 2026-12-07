@@ -15,6 +15,7 @@ import java.io.IOException
 import java.net.Proxy
 import java.net.URI
 import java.net.URISyntaxException
+import java.util.Locale
 
 /** Shared by every transport that consumes a plugin-controlled URL. */
 object PluginNetwork {
@@ -95,6 +96,27 @@ object PluginNetwork {
         base.newCall(request.newBuilder().tag(MediaRequest::class.java, media).build())
     }
 
+    /**
+     * Old provider gateways can return a web error page with HTTP 200. Reject it before
+     * Media3 sniffs (and the playback/download cache saves) non-audio bytes.
+     */
+    private fun rejectNonAudio(request: Request, response: Response) {
+        if (request.method != "GET" || !response.isSuccessful || response.code == 204) return
+        val type = response.body?.contentType()
+        if (type?.subtype?.lowercase(Locale.ROOT) in setOf("html", "xhtml+xml", "json", "problem+json")) {
+            throw OnlineSourceNotAudioException("non_audio_response")
+        }
+        val range = request.header("Range")
+        if (range != null && !range.startsWith("bytes=0-")) return
+        val prefix = response.peekBody(128).string().trimStart('\uFEFF', ' ', '\t', '\r', '\n')
+            .lowercase(Locale.ROOT)
+        if (prefix.startsWith("<!doctype html") || prefix.startsWith("<html") ||
+            prefix.startsWith("<head") || prefix.startsWith("<body")
+        ) {
+            throw OnlineSourceNotAudioException("html_response")
+        }
+    }
+
     private val redirectCodes = setOf(301, 302, 303, 307, 308)
 
     private fun redirectHeaders(request: Request, media: Boolean): Headers {
@@ -124,11 +146,23 @@ object PluginNetwork {
             val response = chain.proceed(request)
             val location = response.header("Location")
             if (redirects?.follow == false || response.code !in redirectCodes || location == null) {
+                if (media != null) try {
+                    rejectNonAudio(request, response)
+                } catch (e: IOException) {
+                    response.close()
+                    throw e
+                }
                 return response
             }
             response.close()
             if (hop == 5) throw IOException("重定向次数过多")
             val redirect = request.url.resolve(location) ?: throw IOException("重定向地址无效")
+            if (media != null && request.url.host == "music.163.com" &&
+                request.url.encodedPath == "/song/media/outer/url" &&
+                redirect.host == request.url.host && redirect.encodedPath == "/404"
+            ) {
+                throw OnlineSourceNotAudioException("provider_has_no_stream")
+            }
             val target = if (media != null) {
                 upgradeLegacyQqAudio(redirect.toString()).toHttpUrlOrNull() ?: redirect
             } else {
@@ -153,5 +187,7 @@ object PluginNetwork {
         error("unreachable")
     }
 }
+
+internal class OnlineSourceNotAudioException(reason: String) : IOException(reason)
 
 internal data class PluginRedirects(val follow: Boolean)

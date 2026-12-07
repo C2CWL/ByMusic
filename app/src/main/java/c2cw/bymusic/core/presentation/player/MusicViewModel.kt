@@ -32,6 +32,7 @@ import coil3.toBitmap
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.MoreExecutors
 import c2cw.bymusic.R
+import c2cw.bymusic.core.data.plugin.OnlineSourceNotAudioException
 import com.sosauce.chocola.app.PlaybackService
 import c2cw.bymusic.core.data.datastore.UserPreferences
 import c2cw.bymusic.core.data.library.AbstractTracksScanner
@@ -128,7 +129,13 @@ class MusicViewModel(
         object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 if (OnlineMediaId.isOnline(mediaController?.currentMediaItem?.mediaId)) {
-                    Toast.makeText(application, R.string.online_play_failed, Toast.LENGTH_SHORT).show()
+                    val sourceUnavailable = generateSequence<Throwable>(error) { it.cause }
+                        .take(12).any { it is OnlineSourceNotAudioException }
+                    Toast.makeText(
+                        application,
+                        if (sourceUnavailable) R.string.online_play_not_audio else R.string.online_play_failed,
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 }
             }
 

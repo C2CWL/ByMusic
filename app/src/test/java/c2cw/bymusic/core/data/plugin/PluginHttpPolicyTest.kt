@@ -106,6 +106,32 @@ class PluginHttpPolicyTest {
     }
 
     @Test
+    fun playbackRejectsProviderErrorPageWithoutReadingItAsAudio() {
+        val base = PluginNetwork.client(OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val (code, location, content) = when (request.url.encodedPath) {
+                "/song/media/outer/url" -> Triple(302, "http://music.163.com/404", "")
+                "/error.mp3" -> Triple(200, null, " \n<!DOCTYPE html><html>Unavailable</html>")
+                else -> Triple(206, null, "ID3synthetic")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .message("fixture").code(code).apply { if (location != null) header("Location", location) }
+                .body(content.toResponseBody()).build()
+        }.build())
+        val tagged = PluginNetwork.mediaCalls(base, PluginNetwork.MediaRequest.SOURCE)
+        fun call(url: String) = tagged.newCall(Request.Builder().url(url).build()).execute()
+        val unavailable = runCatching { call("https://music.163.com/song/media/outer/url").close() }.exceptionOrNull()
+        assertEquals("provider_has_no_stream", (unavailable as? OnlineSourceNotAudioException)?.message)
+        val error = runCatching { call("https://cdn.example/error.mp3").close() }.exceptionOrNull()
+        assertEquals("html_response", (error as? OnlineSourceNotAudioException)?.message)
+        call("https://cdn.example/track.mp3").use { assertEquals("ID3synthetic", it.body!!.string()) }
+        // The same public web response still works for plugin API/non-media traffic.
+        base.newCall(Request.Builder().url("https://cdn.example/error.mp3").build()).execute().use {
+            assertEquals(200, it.code)
+        }
+    }
+
+    @Test
     fun pluginApiCannotFollowCleartextMediaRedirect() = runBlocking {
         val requests = mutableListOf<Request>()
         val base = PluginNetwork.client(OkHttpClient.Builder().addInterceptor { chain ->
