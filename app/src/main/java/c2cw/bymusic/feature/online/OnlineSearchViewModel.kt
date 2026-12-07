@@ -11,6 +11,7 @@ import c2cw.bymusic.core.data.plugin.PluginManager
 import c2cw.bymusic.core.data.plugin.PluginMusicService
 import c2cw.bymusic.core.data.search.OnlineSearchHistoryStore
 import c2cw.bymusic.core.domain.model.CuteTrack
+import c2cw.bymusic.core.domain.util.musicSearchSpacingAlternative
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -77,6 +78,7 @@ data class OnlineSearchUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
     val submittedQuery: String? = null,
+    internal val pluginQuery: String? = null,
     val searchHistory: List<String> = emptyList(),
 ) {
     val selected: SearchablePlugin?
@@ -497,7 +499,7 @@ class OnlineSearchViewModel(
     }
 
     private fun OnlineSearchUiState.clearSearch() = copy(
-        submittedQuery = null, results = emptyList(), page = 0, isEnd = true, isLoading = false, error = null
+        submittedQuery = null, pluginQuery = null, results = emptyList(), page = 0, isEnd = true, isLoading = false, error = null
     )
 
     /** Reads [ui] directly so a just-made selection is seen before [state] recombines. */
@@ -511,19 +513,31 @@ class OnlineSearchViewModel(
     private fun load(pluginId: String, query: String, page: Int, append: Boolean) {
         job?.cancel()
         val retainedTrackIds = if (append) ui.value.results.mapTo(hashSetOf()) { it.mediaId } else emptySet()
+        val actualQuery = if (append) ui.value.pluginQuery ?: query else query
         ui.update { state ->
             val next = if (append) state else state.clearSearch()
             next.copy(isLoading = true, error = null, selectedId = pluginId, submittedQuery = query)
         }
         job = viewModelScope.launch {
             try {
-                val result = service.searchMusic(pluginId, query, page, retainedTrackIds)
+                var resolvedQuery = actualQuery
+                var result = service.searchMusic(pluginId, actualQuery, page, retainedTrackIds)
+                val alternative = query.musicSearchSpacingAlternative()
+                if (!append && page == 1 && result.tracks.isEmpty() && alternative != null) {
+                    ensureActive()
+                    val alternativeResult = service.searchMusic(pluginId, alternative, page, retainedTrackIds)
+                    if (alternativeResult.tracks.isNotEmpty()) {
+                        result = alternativeResult
+                        resolvedQuery = alternative
+                    }
+                }
                 ensureActive()
                 ui.update { s ->
                     val merged = (if (append) s.results + result.tracks else result.tracks).distinctBy { it.mediaId }
                     s.copy(
                         results = merged,
                         page = page,
+                        pluginQuery = resolvedQuery,
                         isEnd = result.isEnd,
                         isLoading = false
                     )
