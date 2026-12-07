@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -28,7 +29,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton as MaterialIconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -155,7 +155,7 @@ private fun DrawerRow(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(13.dp)
     val background = if (selected == true) selectionColor else Color.Transparent
     Row(
         modifier = Modifier
@@ -178,7 +178,7 @@ private fun DrawerRow(
         Text(
             text = stringResource(label),
             color = colors.onSurface,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
             fontWeight = if (selected == true) FontWeight.SemiBold else FontWeight.Normal,
         )
     }
@@ -217,7 +217,7 @@ fun LibraryDrawerSheet(
         dark -> colorResource(R.color.drawer_neutral_dark)
         else -> colorResource(R.color.drawer_neutral_light)
     }
-    val selectionColor = colorResource(if (dark) R.color.drawer_selection_dark else R.color.drawer_selection_light)
+    val selectionColor = colors.primary.copy(alpha = if (dark) .20f else .12f)
     fun closeThen(action: () -> Unit) {
         onClose()
         action()
@@ -226,11 +226,13 @@ fun LibraryDrawerSheet(
     fun open(screen: Screen) = closeThen { onNavigate(screen) }
     fun select(section: LibrarySection) = closeThen { onSelectSection(section) }
 
-    ModalDrawerSheet(
-        modifier = Modifier.width(212.dp),
-        drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
-        drawerContainerColor = drawerColor,
-        windowInsets = WindowInsets.safeDrawing,
+    Box(
+        modifier = Modifier.width(212.dp).fillMaxHeight()
+            .clip(RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp))
+            .background(drawerColor)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Vertical + WindowInsetsSides.Start
+            )),
     ) {
         Column(
             modifier = Modifier

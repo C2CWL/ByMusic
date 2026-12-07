@@ -4,30 +4,28 @@ package c2cw.bymusic.core.presentation.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastForEachIndexed
 import androidx.core.app.ShareCompat
 import androidx.core.net.toUri
 import c2cw.bymusic.R
@@ -326,118 +323,81 @@ fun TrackDropdownMenu(
     }
 
 
-    DropdownMenuPopup(
+    val colors = MaterialTheme.colorScheme
+    val rule = colors.onSurface.copy(alpha = .10f)
+    DropdownMenu(
         expanded = isExpanded,
-        onDismissRequest = onDismissRequest
+        onDismissRequest = onDismissRequest,
+        modifier = Modifier.widthIn(min = 212.dp, max = 270.dp),
+        shape = RoundedCornerShape(20.dp),
+        containerColor = colors.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 8.dp,
     ) {
-        DropdownMenuGroup(
-            shapes = MenuDefaults.groupShapes()
-        ) {
-            trackOptions.fastForEachIndexed { index, option ->
-                DropdownMenuItem(
-                    onClick = {
+        trackOptions.forEachIndexed { index, option ->
+            if (index > 0) HorizontalDivider(Modifier.padding(start = 44.dp, end = 12.dp), color = rule)
+            val ink = colors.onSurface.copy(alpha = if (option.enabled) 1f else .42f)
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .clickable(enabled = option.enabled, role = Role.Button) {
                         onDismissRequest()
                         option.onClick()
-                    },
-                    enabled = option.enabled,
-                    shape = when (index) {
-                        0 -> MenuDefaults.leadingItemShape
-                        trackOptions.lastIndex -> MenuDefaults.trailingItemShape
-                        else -> MenuDefaults.middleItemShape
-                    },
-                    text = { Text(option.text()) },
-                    leadingIcon = {
-                        Icon(
-                            painter = painterResource(option.icon),
-                            contentDescription = null
-                        )
                     }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(option.icon), contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = if (option.enabled) option.tint ?: ink else ink,
                 )
+                Text(option.text(), color = ink, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+        HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = rule)
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            FilledIconButton(
-                onClick = { showDetailsDialog = true },
-                modifier = Modifier
-                    .weight(1f)
-                    .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
-                shape = IconButtonDefaults.mediumSquareShape,
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
-                )
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.info_rounded),
-                    contentDescription = null,
-                    modifier = Modifier.size(IconButtonDefaults.mediumIconSize)
-                )
+            TrackMenuShortcut(R.drawable.info_rounded, R.string.track_action_details) {
+                onDismissRequest()
+                showDetailsDialog = true
             }
-            FilledIconButton(
-                onClick = {
-                    track.mediaId.toLongOrNull()
-                        ?.let { onHandlePlayerActions(PlayerActions.ToggleFavorite(it)) }
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
-                shape = IconButtonDefaults.mediumSquareShape,
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
-                )
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.favorite),
-                    contentDescription = null,
-                    modifier = Modifier.size(IconButtonDefaults.mediumIconSize)
-                )
+            TrackMenuShortcut(R.drawable.favorite, R.string.favorite) {
+                onDismissRequest()
+                track.mediaId.toLongOrNull()
+                    ?.let { onHandlePlayerActions(PlayerActions.ToggleFavorite(it)) }
             }
-            FilledIconButton(
-                onClick = {
-                    ShareCompat.IntentBuilder(context)
-                        .setType("audio/*")
-                        .setStream(track.path.toUri()) // this instead of passing the path allows to see the file name in the share sheet
-                        .setChooserTitle("分享歌曲")
-                        .startChooser()
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
-                shape = IconButtonDefaults.mediumSquareShape,
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
-                )
-            ) {
-                Icon(
-                    painter = painterResource(androidx.media3.session.R.drawable.media3_icon_share),
-                    contentDescription = null,
-                    modifier = Modifier.size(IconButtonDefaults.mediumIconSize)
-                )
+            TrackMenuShortcut(androidx.media3.session.R.drawable.media3_icon_share, R.string.track_action_share) {
+                onDismissRequest()
+                ShareCompat.IntentBuilder(context)
+                    .setType("audio/*")
+                    .setStream(track.path.toUri())
+                    .setChooserTitle(context.getString(R.string.track_action_share))
+                    .startChooser()
             }
-            FilledIconButton(
-                onClick = { showDeletionDialog = true },
-                modifier = Modifier
-                    .weight(1f)
-                    .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
-                shape = IconButtonDefaults.mediumSquareShape,
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.error
-                )
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.trash_rounded),
-                    contentDescription = null,
-                    modifier = Modifier.size(IconButtonDefaults.mediumIconSize)
-                )
+            TrackMenuShortcut(R.drawable.trash_rounded, R.string.delete, colors.error) {
+                onDismissRequest()
+                showDeletionDialog = true
             }
         }
+    }
+}
+
+@Composable
+private fun TrackMenuShortcut(
+    icon: Int,
+    label: Int,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), stringResource(label), Modifier.size(21.dp), tint = tint)
     }
 }
 
