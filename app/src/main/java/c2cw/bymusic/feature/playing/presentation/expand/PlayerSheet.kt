@@ -947,6 +947,8 @@ private fun SheetArtwork(
                 clip = vinyl || !fullScreen || g < .45f
                 rotationZ = if (vinyl && rotateCover) VinylExpandMath.normalizeDegrees(rotation()) * VinylExpandMath.discAlpha(g) else 0f
                 alpha = when {
+                    // Keep artwork and controls on the same lyrics return curve.
+                    !vinyl -> VinylLyricsMath.pageAlpha(state.lyricsProgress)
                     lyricsVisible -> 0f
                     // Hand the shared cover off to the sliding record at the full-size endpoint.
                     portraitVinyl -> 1f - smoothstep(.85f, 1f, g)
