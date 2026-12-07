@@ -56,7 +56,6 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -112,115 +111,114 @@ fun LibraryTopBar(
         }
     }
 
-    // Both surfaces retain the same bounds. Read progress in the graphics layer so
-    // frames don't recompose the header or remeasure the library list beneath it.
+    // Alpha only changes drawing, not hit testing: the invisible search field
+    // must leave the composition or it can sit over both toolbar buttons.
+    // Keep the host height and run just the entering surface's animation.
     Box(
         modifier = Modifier.fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .heightIn(min = 48.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .graphicsLayer {
-                    val p = progress.value
-                    alpha = 1f - p
-                    translationX = -8.dp.toPx() * p
-                }
-                .then(if (expanded) Modifier.clearAndSetSemantics {} else Modifier)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MaterialIconButton(
-                modifier = Modifier.size(48.dp),
-                enabled = !expanded,
-                onClick = onOpenDrawer,
-            ) {
-                Icon(
-                    painterResource(R.drawable.menu), stringResource(R.string.navigation),
-                    modifier = Modifier.size(22.dp), tint = colors.onSurface,
-                )
-            }
-            Text(
-                text = stringResource(R.string.tracks),
-                modifier = Modifier.weight(1f),
-                color = colors.onSurface,
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium),
-                maxLines = 1,
-            )
-            MaterialIconButton(
-                modifier = Modifier.size(48.dp),
-                enabled = !expanded,
-                onClick = { expanded = true },
-            ) {
-                Icon(
-                    painterResource(R.drawable.search), searchLabel,
-                    modifier = Modifier.size(22.dp), tint = colors.onSurface,
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .graphicsLayer {
-                    val p = progress.value
-                    alpha = p
-                    translationX = 10.dp.toPx() * (1f - p)
-                }
-                .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})
-                .padding(start = 12.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicTextField(
-                state = textFieldState,
-                enabled = expanded,
-                modifier = Modifier.weight(1f)
-                    .focusRequester(focusRequester)
-                    .semantics { contentDescription = searchLabel },
-                lineLimits = TextFieldLineLimits.SingleLine,
-                textStyle = searchStyle,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                cursorBrush = SolidColor(colors.primary),
-                decorator = { innerTextField ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .heightIn(min = 40.dp)
-                            .background(colors.onSurface.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.search),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = colors.onSurfaceVariant,
-                        )
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            if (textFieldState.text.isEmpty()) {
-                                Text(
-                                    text = searchLabel,
-                                    color = colors.onSurfaceVariant,
-                                    style = searchStyle,
-                                    maxLines = 1,
-                                )
-                            }
-                            innerTextField()
-                        }
+        if (!expanded) {
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .graphicsLayer {
+                        val p = progress.value
+                        alpha = 1f - p * .5f
+                        translationX = -8.dp.toPx() * p
                     }
-                },
-            )
-            Box(
-                modifier = Modifier.heightIn(min = 48.dp)
-                    .clickable(enabled = expanded, role = Role.Button, onClick = { closeSearch() })
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center,
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                MaterialIconButton(
+                    modifier = Modifier.size(48.dp),
+                    onClick = onOpenDrawer,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.menu), stringResource(R.string.navigation),
+                        modifier = Modifier.size(22.dp), tint = colors.onSurface,
+                    )
+                }
                 Text(
-                    text = stringResource(R.string.cancel),
-                    color = colors.primary,
-                    style = MaterialTheme.typography.labelLarge,
+                    text = stringResource(R.string.tracks),
+                    modifier = Modifier.weight(1f),
+                    color = colors.onSurface,
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium),
                     maxLines = 1,
                 )
+                MaterialIconButton(
+                    modifier = Modifier.size(48.dp),
+                    onClick = { expanded = true },
+                ) {
+                    Icon(
+                        painterResource(R.drawable.search), searchLabel,
+                        modifier = Modifier.size(22.dp), tint = colors.onSurface,
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .graphicsLayer {
+                        val p = progress.value
+                        alpha = .5f + .5f * p
+                        translationX = 10.dp.toPx() * (1f - p)
+                    }
+                    .padding(start = 12.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicTextField(
+                    state = textFieldState,
+                    modifier = Modifier.weight(1f)
+                        .focusRequester(focusRequester)
+                        .semantics { contentDescription = searchLabel },
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    textStyle = searchStyle,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    cursorBrush = SolidColor(colors.primary),
+                    decorator = { innerTextField ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .heightIn(min = 40.dp)
+                                .background(colors.onSurface.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.search),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = colors.onSurfaceVariant,
+                            )
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                if (textFieldState.text.isEmpty()) {
+                                    Text(
+                                        text = searchLabel,
+                                        color = colors.onSurfaceVariant,
+                                        style = searchStyle,
+                                        maxLines = 1,
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        }
+                    },
+                )
+                Box(
+                    modifier = Modifier.heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClick = { closeSearch() })
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.cancel),
+                        color = colors.primary,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
