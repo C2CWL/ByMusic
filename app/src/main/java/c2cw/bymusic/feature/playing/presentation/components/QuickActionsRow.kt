@@ -9,6 +9,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -92,9 +94,13 @@ fun QuickActionsRow(
                 }
             }
             if (NowPlayingButton.REPEAT !in hiddenButtons) {
-                CompactPlayerAction(order.iconRes, order.labelRes, orderActive) {
-                    onHandlePlayerActions(PlayerActions.CyclePlaybackOrder)
-                }
+                PlaybackOrderControl(
+                    order = order,
+                    onAction = onHandlePlayerActions,
+                    modifier = Modifier.size(48.dp),
+                    tint = if (orderActive) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (NowPlayingButton.SPEED !in hiddenButtons) {
                 CompactPlayerAction(
@@ -151,18 +157,14 @@ fun QuickActionsRow(
                 .animateWidth(interactionSources[index])
 
             when (item.key) {
-                NowPlayingButton.REPEAT -> IconButton(
-                    onClick = { onHandlePlayerActions(PlayerActions.CyclePlaybackOrder) },
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = orderColor,
-                        contentColor = contentColorFor(orderColor)
-                    ),
-                    interactionSource = interactionSources[index],
-                    shape = shapes.getValue(item.key),
+                NowPlayingButton.REPEAT -> PlaybackOrderControl(
+                    order = order,
+                    onAction = onHandlePlayerActions,
+                    tint = contentColorFor(orderColor),
                     modifier = buttonModifier
-                ) {
-                    Icon(painterResource(order.iconRes), stringResource(order.labelRes))
-                }
+                        .clip(shapes.getValue(item.key))
+                        .background(orderColor),
+                )
 
                 else -> IconButton(
                     onClick = onShowSpeedCard,

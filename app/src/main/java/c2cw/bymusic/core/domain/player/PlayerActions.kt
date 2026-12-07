@@ -74,3 +74,5 @@ sealed interface PlaySource {
     data class Artist(val name: String) : PlaySource
     data class ExplicitTracks(val tracks: List<CuteTrack>) : PlaySource
 }
+
+internal data class SetPlaybackOrder(val order: PlaybackOrder) : PlayerActions

@@ -52,6 +52,7 @@ import com.sosauce.chocola.core.data.audio.audioCodecLabel
 import com.sosauce.chocola.core.data.audio.detectAudioQuality
 import c2cw.bymusic.core.designsystem.NowPlayingButton
 import c2cw.bymusic.core.designsystem.components.CuteSlider
+import c2cw.bymusic.core.designsystem.components.rememberTransportSlide
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.domain.player.PlayerActions
 import com.sosauce.chocola.core.presentation.navigation.Screen
@@ -163,8 +164,9 @@ internal fun PortraitVinylBody(
             }
             CuteSlider(musicState, onAction, compact = true)
             Spacer(Modifier.height(4.dp))
+            val (slide, dispatchSlide) = rememberTransportSlide(onAction)
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().then(slide.capture(hiddenButtons, dispatchSlide)),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -174,11 +176,12 @@ internal fun PortraitVinylBody(
                 }
                 Box(controlSlot, contentAlignment = Alignment.Center) {
                     if (NowPlayingButton.PREVIOUS !in hiddenButtons) {
-                        VinylIcon(NowPlayingButton.PREVIOUS, { onAction(PlayerActions.SeekToPreviousMusic) })
+                        VinylIcon(NowPlayingButton.PREVIOUS, { onAction(PlayerActions.SeekToPreviousMusic) },
+                            modifier = slide.target(NowPlayingButton.PREVIOUS, colors.onSurface))
                     }
                 }
                 FilledIconButton(
-                    modifier = Modifier.size(68.dp),
+                    modifier = Modifier.size(68.dp).then(slide.target(NowPlayingButton.PLAY_PAUSE, colors.onPrimary)),
                     onClick = { onAction(PlayerActions.PlayOrPause) },
                     shape = CircleShape,
                     colors = IconButtonDefaults.filledIconButtonColors(
@@ -207,7 +210,8 @@ internal fun PortraitVinylBody(
                 }
                 Box(controlSlot, contentAlignment = Alignment.Center) {
                     if (NowPlayingButton.NEXT !in hiddenButtons) {
-                        VinylIcon(NowPlayingButton.NEXT, { onAction(PlayerActions.SeekToNextMusic) })
+                        VinylIcon(NowPlayingButton.NEXT, { onAction(PlayerActions.SeekToNextMusic) },
+                            modifier = slide.target(NowPlayingButton.NEXT, colors.onSurface))
                     }
                 }
                 Box(controlSlot, contentAlignment = Alignment.Center) {
