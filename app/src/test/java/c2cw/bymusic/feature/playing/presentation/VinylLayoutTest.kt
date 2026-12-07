@@ -22,12 +22,11 @@ class VinylLayoutTest {
     }
 
     @Test
-    fun landscapeBarHasSevenIconsInThreeGroupsInTheDesignOrder() {
+    fun landscapeBarHasSixIconsInThreeGroupsInTheDesignOrder() {
         assertEquals(
             listOf(
                 listOf(NowPlayingButton.LYRICS, NowPlayingButton.QUEUE),
                 listOf(
-                    NowPlayingButton.SHUFFLE,
                     NowPlayingButton.REPEAT,
                     NowPlayingButton.SPEED,
                     NowPlayingButton.SLEEP_TIMER
@@ -36,7 +35,7 @@ class VinylLayoutTest {
             ),
             VinylLayout.visibleBarGroups(emptySet())
         )
-        assertEquals(7, VinylLayout.BAR_GROUPS.flatten().size)
+        assertEquals(6, VinylLayout.BAR_GROUPS.flatten().size)
         assertEquals(44, VinylLayout.BAR_HEIGHT_DP)
         assertEquals(36, VinylLayout.HANDLE_WIDTH_DP)
         assertEquals(4, VinylLayout.HANDLE_HEIGHT_DP)
@@ -65,7 +64,7 @@ class VinylLayoutTest {
         val hidden = setOf(NowPlayingButton.LYRICS, NowPlayingButton.QUEUE, NowPlayingButton.SPEED)
         assertEquals(
             listOf(
-                listOf(NowPlayingButton.SHUFFLE, NowPlayingButton.REPEAT, NowPlayingButton.SLEEP_TIMER),
+                listOf(NowPlayingButton.REPEAT, NowPlayingButton.SLEEP_TIMER),
                 listOf(NowPlayingButton.MORE_OPTIONS)
             ),
             VinylLayout.visibleBarGroups(hidden)

@@ -34,7 +34,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.Player
+import c2cw.bymusic.core.domain.player.PlaybackOrder
+import c2cw.bymusic.feature.playing.presentation.components.iconRes
+import c2cw.bymusic.feature.playing.presentation.components.labelRes
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.NowPlayingButton
 import c2cw.bymusic.core.designsystem.components.ActionButtonsRow
@@ -146,8 +148,7 @@ internal fun VinylControlBar(
     val accent = MaterialTheme.colorScheme.primary
     val normal = MaterialTheme.colorScheme.onSurfaceVariant
     val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-    val isRepeating =
-        musicState.repeatMode == Player.REPEAT_MODE_ONE || musicState.repeatMode == Player.REPEAT_MODE_ALL
+    val order = musicState.playbackOrder
     val isRateChanged = musicState.speed != 1.0f || musicState.pitch != 1.0f
     val timerRunning = musicState.sleepTimerRemainingDuration > 0 || musicState.sleepTimerWaitingForTrackEnd
 
@@ -175,9 +176,7 @@ internal fun VinylControlBar(
                 val (icon, active) = when (button) {
                     NowPlayingButton.LYRICS -> R.drawable.lyrics_filled to false
                     NowPlayingButton.QUEUE -> R.drawable.queue to false
-                    NowPlayingButton.SHUFFLE -> R.drawable.shuffle to musicState.shuffle
-                    NowPlayingButton.REPEAT ->
-                        (if (musicState.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one else R.drawable.repeat) to isRepeating
+                    NowPlayingButton.REPEAT -> order.iconRes to (order != PlaybackOrder.SEQUENTIAL)
                     NowPlayingButton.SPEED -> R.drawable.speed_filled to isRateChanged
                     NowPlayingButton.SLEEP_TIMER ->
                         (if (timerRunning) R.drawable.sleep_timer_active_filled else R.drawable.sleep_timer_filled) to timerRunning
@@ -194,8 +193,7 @@ internal fun VinylControlBar(
                                     onShrinkToSearchbar()
                                     onNavigate(Screen.Queue)
                                 }
-                                NowPlayingButton.SHUFFLE -> onHandlePlayerActions(PlayerActions.Shuffle)
-                                NowPlayingButton.REPEAT -> onHandlePlayerActions(PlayerActions.ChangeRepeatMode)
+                                NowPlayingButton.REPEAT -> onHandlePlayerActions(PlayerActions.CyclePlaybackOrder)
                                 NowPlayingButton.SPEED -> onShowSpeedCard()
                                 NowPlayingButton.SLEEP_TIMER -> showTimePicker = true
                                 NowPlayingButton.REWIND -> onHandlePlayerActions(PlayerActions.RewindTo(seekDuration * 1000L))
@@ -215,7 +213,7 @@ internal fun VinylControlBar(
                     } else {
                         Icon(
                             painter = painterResource(icon),
-                            contentDescription = stringResource(button.label),
+                            contentDescription = stringResource(if (button == NowPlayingButton.REPEAT) order.labelRes else button.label),
                             tint = if (active) accent else normal,
                             modifier = Modifier.size(VinylLayout.BAR_ICON_DP.dp)
                         )

@@ -36,7 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.Player
+import c2cw.bymusic.core.domain.player.PlaybackOrder
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.NowPlayingButton
 import c2cw.bymusic.core.designsystem.components.AnimatedButtonGroup
@@ -72,6 +72,9 @@ fun QuickActionsRow(
     }
 
 
+    val order = musicState.playbackOrder
+    val orderActive = order != PlaybackOrder.SEQUENTIAL
+
     if (quietChrome) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -88,18 +91,10 @@ fun QuickActionsRow(
                     musicState.track.mediaId.toLongOrNull()?.let { onHandlePlayerActions(PlayerActions.ToggleFavorite(it)) }
                 }
             }
-            if (NowPlayingButton.SHUFFLE !in hiddenButtons) {
-                CompactPlayerAction(R.drawable.shuffle, R.string.shuffle, musicState.shuffle) {
-                    onHandlePlayerActions(PlayerActions.Shuffle)
-                }
-            }
             if (NowPlayingButton.REPEAT !in hiddenButtons) {
-                val repeatingOne = musicState.repeatMode == Player.REPEAT_MODE_ONE
-                CompactPlayerAction(
-                    if (repeatingOne) R.drawable.repeat_one else R.drawable.repeat,
-                    R.string.repeat,
-                    musicState.repeatMode != Player.REPEAT_MODE_OFF,
-                ) { onHandlePlayerActions(PlayerActions.ChangeRepeatMode) }
+                CompactPlayerAction(order.iconRes, order.labelRes, orderActive) {
+                    onHandlePlayerActions(PlayerActions.CyclePlaybackOrder)
+                }
             }
             if (NowPlayingButton.SPEED !in hiddenButtons) {
                 CompactPlayerAction(
@@ -122,15 +117,10 @@ fun QuickActionsRow(
     }
 
     val items = rememberAnimatedGroupItems(keys = quickActionsGroup, hidden = hiddenButtons)
-    val interactionSources = List(3) { rememberInteractionSource() }
+    val interactionSources = List(quickActionsGroup.size) { rememberInteractionSource() }
 
-    val shuffleColor by animateColorAsState(
-        if (musicState.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer
-    )
-    val isRepeating =
-        musicState.repeatMode == Player.REPEAT_MODE_ONE || musicState.repeatMode == Player.REPEAT_MODE_ALL
-    val repeatColor by animateColorAsState(
-        if (isRepeating) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer
+    val orderColor by animateColorAsState(
+        if (orderActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer
     )
     val isRateChanged = musicState.speed != 1.0f || musicState.pitch != 1.0f
     val rateColor by animateColorAsState(
@@ -140,8 +130,7 @@ fun QuickActionsRow(
         item.key to animatedGroupItemShape(
             position = item.position,
             roundAll = when (item.key) {
-                NowPlayingButton.SHUFFLE -> musicState.shuffle
-                NowPlayingButton.REPEAT -> isRepeating
+                NowPlayingButton.REPEAT -> orderActive
                 else -> isRateChanged
             }
         )
@@ -162,39 +151,17 @@ fun QuickActionsRow(
                 .animateWidth(interactionSources[index])
 
             when (item.key) {
-                NowPlayingButton.SHUFFLE -> IconButton(
-                    onClick = { onHandlePlayerActions(PlayerActions.Shuffle) },
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = shuffleColor,
-                        contentColor = contentColorFor(shuffleColor)
-                    ),
-                    interactionSource = interactionSources[index],
-                    shape = shapes.getValue(item.key),
-                    modifier = buttonModifier
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.shuffle),
-                        contentDescription = null
-                    )
-                }
-
                 NowPlayingButton.REPEAT -> IconButton(
-                    onClick = { onHandlePlayerActions(PlayerActions.ChangeRepeatMode) },
+                    onClick = { onHandlePlayerActions(PlayerActions.CyclePlaybackOrder) },
                     colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = repeatColor,
-                        contentColor = contentColorFor(repeatColor)
+                        containerColor = orderColor,
+                        contentColor = contentColorFor(orderColor)
                     ),
                     interactionSource = interactionSources[index],
                     shape = shapes.getValue(item.key),
                     modifier = buttonModifier
                 ) {
-                    val icon =
-                        if (musicState.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one else R.drawable.repeat
-
-                    Icon(
-                        painter = painterResource(icon),
-                        contentDescription = null
-                    )
+                    Icon(painterResource(order.iconRes), stringResource(order.labelRes))
                 }
 
                 else -> IconButton(
@@ -278,7 +245,6 @@ private fun CompactPlayerAction(
 }
 
 private val quickActionsGroup = listOf(
-    NowPlayingButton.SHUFFLE,
     NowPlayingButton.REPEAT,
     NowPlayingButton.SPEED
 )

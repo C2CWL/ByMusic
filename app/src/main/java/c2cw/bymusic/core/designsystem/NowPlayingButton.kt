@@ -23,8 +23,7 @@ enum class NowPlayingButton(
     PLAY_PAUSE(R.drawable.widget_play, R.string.now_playing, isHideable = false),
     FORWARD(R.drawable.fast_forward, R.string.fast_forward),
     NEXT(R.drawable.skip_next, R.string.next_song),
-    SHUFFLE(R.drawable.shuffle, R.string.shuffle),
-    REPEAT(R.drawable.repeat, R.string.repeat),
+    REPEAT(R.drawable.playback_order_sequential, R.string.playback_order),
     SPEED(R.drawable.speed_filled, R.string.speed),
     FAVORITE(R.drawable.favorite_filled, R.string.favorite),
     SLEEP_TIMER(R.drawable.sleep_timer_filled, R.string.sleep_timer);

@@ -23,11 +23,10 @@ internal object VinylLayout {
     const val BAR_HEIGHT_DP = 44
     const val BAR_ICON_DP = 20
 
-    /** Pill bar groups, separated by thin dividers: lyrics, queue | shuffle, repeat, speed, timer | more. */
+    /** Pill bar groups, separated by thin dividers: lyrics, queue | playback order, speed, timer | more. */
     val BAR_GROUPS: List<List<NowPlayingButton>> = listOf(
         listOf(NowPlayingButton.LYRICS, NowPlayingButton.QUEUE),
         listOf(
-            NowPlayingButton.SHUFFLE,
             NowPlayingButton.REPEAT,
             NowPlayingButton.SPEED,
             NowPlayingButton.SLEEP_TIMER
@@ -37,7 +36,6 @@ internal object VinylLayout {
 
     val PORTRAIT_TOP_ACTIONS = listOf(listOf(NowPlayingButton.LYRICS, NowPlayingButton.MORE_OPTIONS))
     val PORTRAIT_QUICK_ACTIONS = listOf(listOf(
-        NowPlayingButton.SHUFFLE,
         NowPlayingButton.REWIND,
         NowPlayingButton.SPEED,
         NowPlayingButton.FORWARD,

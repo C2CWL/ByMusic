@@ -41,6 +41,9 @@ data class MusicState(
         return copy(lyricTimingOffsetMs = offset, lyrics = LyricTimingOffset.apply(sourceLyrics, offset))
     }
 
+    internal val playbackOrder: PlaybackOrder
+        get() = PlaybackOrder.from(repeatMode, shuffle)
+
     val showPauseButton: Boolean
         get() = isPlaybackRequested(playWhenReady, playbackState)
 }
