@@ -83,11 +83,12 @@ fun ActionButtonsRow(
     val seekButtonsDuration by rememberSeekButtonsDuration()
     val seekStepMs = seekButtonsDuration * 1000L
     val items = rememberAnimatedGroupItems(keys = actionButtonsGroup, hidden = hiddenButtons)
+    val (slide, dispatchSlide) = rememberTransportSlide(onHandlePlayerActions)
 
     AnimatedButtonGroup(
         items = items,
         spacing = if (quietChrome) 2.dp else 10.dp,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().then(slide.capture(hiddenButtons, dispatchSlide))
     ) { item ->
         val index = actionButtonsGroup.indexOf(item.key)
         val colors = MaterialTheme.colorScheme
@@ -97,6 +98,8 @@ fun ActionButtonsRow(
             animatedWeight(item, if (item.key == NowPlayingButton.PLAY_PAUSE) 1.5f else 1f)
                 .height(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide).height)
                 .animateWidth(interactionSource = interactionSources[index])
+                .then(if (item.key == NowPlayingButton.PREVIOUS || item.key == NowPlayingButton.PLAY_PAUSE ||
+                    item.key == NowPlayingButton.NEXT) slide.target(item.key, colors.onSurface) else Modifier)
 
         when (item.key) {
             NowPlayingButton.PREVIOUS -> FilledIconButton(

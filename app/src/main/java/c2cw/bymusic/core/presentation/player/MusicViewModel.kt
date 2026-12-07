@@ -56,6 +56,7 @@ import c2cw.bymusic.core.domain.online.OnlineTracks
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.domain.player.PlaySource
 import c2cw.bymusic.core.domain.player.PlayerActions
+import c2cw.bymusic.core.domain.player.SetPlaybackOrder
 import c2cw.bymusic.core.domain.player.playOrPause
 import c2cw.bymusic.core.domain.util.copyMutate
 import c2cw.bymusic.core.domain.player.PlaybackOrder
@@ -621,6 +622,10 @@ class MusicViewModel(
                 val mode = PlaybackOrder.from(controller.repeatMode, controller.shuffleModeEnabled)
                 (if (mode == PlaybackOrder.SHUFFLE) PlaybackOrder.SEQUENTIAL else PlaybackOrder.SHUFFLE)
                     .applyTo(controller)
+            }
+
+            is SetPlaybackOrder -> mediaController?.let { controller ->
+                action.order.applyTo(controller)
             }
 
             is PlayerActions.ChangeRepeatMode, is PlayerActions.CyclePlaybackOrder -> mediaController?.let { controller ->
