@@ -58,7 +58,7 @@ import c2cw.bymusic.core.domain.player.PlaySource
 import c2cw.bymusic.core.domain.player.PlayerActions
 import c2cw.bymusic.core.domain.player.playOrPause
 import c2cw.bymusic.core.domain.util.copyMutate
-import c2cw.bymusic.core.presentation.util.changeRepeatMode
+import c2cw.bymusic.core.domain.player.PlaybackOrder
 import c2cw.bymusic.core.presentation.util.pauseWithFadeOut
 import c2cw.bymusic.core.presentation.util.playRandom
 import c2cw.bymusic.core.presentation.util.restartCurrentTrackIfRepeatOne
@@ -617,10 +617,15 @@ class MusicViewModel(
                 }
             }
 
-            is PlayerActions.Shuffle -> mediaController!!.shuffleModeEnabled =
-                !mediaController!!.shuffleModeEnabled
+            is PlayerActions.Shuffle -> mediaController?.let { controller ->
+                val mode = PlaybackOrder.from(controller.repeatMode, controller.shuffleModeEnabled)
+                (if (mode == PlaybackOrder.SHUFFLE) PlaybackOrder.SEQUENTIAL else PlaybackOrder.SHUFFLE)
+                    .applyTo(controller)
+            }
 
-            is PlayerActions.ChangeRepeatMode -> mediaController!!.changeRepeatMode()
+            is PlayerActions.ChangeRepeatMode, is PlayerActions.CyclePlaybackOrder -> mediaController?.let { controller ->
+                PlaybackOrder.from(controller.repeatMode, controller.shuffleModeEnabled).next().applyTo(controller)
+            }
             is PlayerActions.SetSpeed -> mediaController!!.playbackParameters =
                 mediaController!!.playbackParameters.withSpeed(action.speed)
 
@@ -664,6 +669,7 @@ class MusicViewModel(
                 if (random) {
                     controller.setMediaItems(targetTracks.fastMap { it.toMediaItem() })
                     if (controller.playbackState == Player.STATE_IDLE) controller.prepare()
+                    PlaybackOrder.SHUFFLE.applyTo(controller)
                     controller.playRandom()
                     return
                 }

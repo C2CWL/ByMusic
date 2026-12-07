@@ -1,0 +1,7 @@
+<resources>
+    <string name="playback_order">播放順序</string>
+    <string name="playback_order_sequential">順序播放</string>
+    <string name="playback_order_loop_queue">清單循環</string>
+    <string name="playback_order_loop_track">單曲循環</string>
+    <string name="playback_order_shuffle">隨機播放</string>
+</resources>

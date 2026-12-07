@@ -1,0 +1,7 @@
+<resources>
+    <string name="playback_order">Playback order</string>
+    <string name="playback_order_sequential">Play in order</string>
+    <string name="playback_order_loop_queue">Loop queue</string>
+    <string name="playback_order_loop_track">Repeat one</string>
+    <string name="playback_order_shuffle">Shuffle playback</string>
+</resources>

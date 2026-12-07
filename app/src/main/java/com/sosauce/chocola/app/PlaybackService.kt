@@ -75,6 +75,7 @@ import c2cw.bymusic.core.data.widgets.WIDGET_TITLE
 import c2cw.bymusic.core.data.widgets.WidgetsHelper
 import c2cw.bymusic.core.designsystem.CUTE_MUSIC_ID
 import c2cw.bymusic.core.domain.player.PlaybackCheckpoint
+import c2cw.bymusic.core.domain.player.PlaybackOrder
 import c2cw.bymusic.core.domain.player.ReplayGainMode
 import c2cw.bymusic.core.domain.player.LaunchPlayback
 import c2cw.bymusic.core.domain.player.isPlaybackRequested
@@ -252,8 +253,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
 
     private data class RestoreQueue(val checkpoint: PlaybackCheckpoint, val items: List<MediaItem>) {
         fun applySettings(player: Player) {
-            player.repeatMode = checkpoint.repeatMode
-            player.shuffleModeEnabled = checkpoint.shuffle
+            PlaybackOrder.from(checkpoint.repeatMode, checkpoint.shuffle).applyTo(player)
             player.playbackParameters = PlaybackParameters(checkpoint.speed, checkpoint.pitch)
         }
 

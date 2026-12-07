@@ -12,6 +12,7 @@ sealed interface PlayerActions {
     data object StopPlayback : PlayerActions
     data object Shuffle : PlayerActions
     data object ChangeRepeatMode : PlayerActions
+    data object CyclePlaybackOrder : PlayerActions
     data object CancelSleepTimer : PlayerActions
     data class SeekTo(val position: Long) : PlayerActions
     data class PlayTrack(val track: CuteTrack) : PlayerActions

@@ -206,7 +206,7 @@ private fun NowPlayingButtonsScreen2Preview() {
         NowPlayingButtonsScreen(
             state = NowPlayingButtonsState(
                 isLoading = false,
-                hiddenButtons = setOf(NowPlayingButton.QUEUE, NowPlayingButton.SHUFFLE)
+                hiddenButtons = setOf(NowPlayingButton.QUEUE, NowPlayingButton.REPEAT)
             ),
             onAction = {}
         )
