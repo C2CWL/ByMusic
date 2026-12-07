@@ -377,7 +377,7 @@ private fun normalizedSource(
         val auth = normalized.authorization
         if (auth != null && keys.none { it.equals("Authorization", ignoreCase = true) }) put("Authorization", auth)
     }
-    return PluginMediaSource(normalized.url, merged, userAgent, quality)
+    return PluginMediaSource(PluginNetwork.upgradeLegacyQqAudio(normalized.url), merged, userAgent, quality)
 }
 
 /** Removes `user:password@` without re-encoding the path or query. */
