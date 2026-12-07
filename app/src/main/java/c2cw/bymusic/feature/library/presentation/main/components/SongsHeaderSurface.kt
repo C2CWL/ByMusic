@@ -14,8 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -38,7 +41,13 @@ internal fun SongsHeaderSurface(
     val frosted = glassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         wallpaper.isNotEmpty() && windowSize.width > 0 && windowSize.height > 0
 
-    Box(modifier.fillMaxWidth().background(background)) {
+    val hairline = MaterialTheme.colorScheme.onSurface.copy(alpha = if (frosted) .12f else .08f)
+    Box(
+        modifier.fillMaxWidth().background(background).drawWithContent {
+            drawContent()
+            drawLine(hairline, Offset(0f, size.height - .5f), Offset(size.width, size.height - .5f))
+        },
+    ) {
         if (frosted) {
             val context = LocalContext.current
             // Decode at a fraction of screen resolution: the blurred strip cannot benefit
@@ -67,6 +76,8 @@ internal fun SongsHeaderSurface(
                     with(painter) { draw(size = sampled) }
                 }
             }
+            // Lift text contrast without blurring or tinting the scrolling wallpaper below.
+            Box(Modifier.matchParentSize().background(background.copy(alpha = .32f)))
         }
         Column(content = content)
     }

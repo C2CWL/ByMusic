@@ -1,0 +1,4 @@
+<resources>
+    <string name="track_action_details">Song details</string>
+    <string name="track_action_share">Share song</string>
+</resources>
