@@ -6,6 +6,7 @@ import c2cw.bymusic.core.domain.model.Artist
 import c2cw.bymusic.core.domain.model.ArtistSort
 import c2cw.bymusic.core.domain.model.CuteTrack
 import c2cw.bymusic.core.domain.model.SearchSettings
+import c2cw.bymusic.core.domain.util.compactMusicSearchText
 import c2cw.bymusic.core.domain.util.regex
 import c2cw.bymusic.core.domain.util.thenIf
 import java.util.regex.PatternSyntaxException
@@ -19,13 +20,14 @@ fun List<CuteTrack>.search(
     } catch (_: PatternSyntaxException) {
         Regex("")
     }
+    val compactQuery = if (searchSettings.regex) query else query.compactMusicSearchText()
     return filter { track ->
         if (searchSettings.regex) {
             regexPattern.containsMatchIn(track.title) || regexPattern.containsMatchIn(track.artist)
         } else {
             try {
-                track.title.contains(query, !searchSettings.matchCase)
-                        || track.artist.contains(query, !searchSettings.matchCase)
+                track.title.compactMusicSearchText().contains(compactQuery, !searchSettings.matchCase)
+                        || track.artist.compactMusicSearchText().contains(compactQuery, !searchSettings.matchCase)
             } catch (_: PatternSyntaxException) {
                 false
             }

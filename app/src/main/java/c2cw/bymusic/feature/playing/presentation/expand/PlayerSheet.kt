@@ -884,9 +884,26 @@ private fun SheetArtwork(
             .crossfade(TURNTABLE_COVER_SWAP_MS)
             .build()
     }
-    // Mini and full use the same painter. Retain this track’s successful
-    // frame if resizing briefly causes an image request to fail.
-    var lastCover by remember(musicState.track.mediaId, artUri) { mutableStateOf<Painter?>(null) }
+    // The same visual slot survives track changes, resize and mini/full expansion.
+    // Keep the previous successful frame until the next request resolves.
+    var lastCover by remember { mutableStateOf<Painter?>(null) }
+    var coverOwner by remember { mutableStateOf<String?>(null) }
+    var artworkFailed by remember(track.mediaId, request) { mutableStateOf(false) }
+    val currentRequest by rememberUpdatedState(request)
+    val currentTrackId by rememberUpdatedState(track.mediaId)
+    val noArtwork = original == null && artUri.isNullOrBlank()
+    val unavailable = artworkFailed || noArtwork
+    val currentUnavailable by rememberUpdatedState(unavailable)
+    LaunchedEffect(track.mediaId, coverOwner, unavailable) {
+        if (coverOwner != null && coverOwner != track.mediaId && unavailable) {
+            // Some sources publish the URL a moment after switching tracks.
+            delay(350)
+            if (currentTrackId == track.mediaId && currentUnavailable && coverOwner != currentTrackId) {
+                lastCover = null
+                coverOwner = null
+            }
+        }
+    }
     val immersiveSpin = remember(musicState.track.mediaId) { Animatable(0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val reduceMotion = systemAnimationsDisabled()
@@ -951,25 +968,42 @@ private fun SheetArtwork(
             ) else Modifier),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            painterResource(R.drawable.music_note),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(.4f).graphicsLayer {
-                val expectedMiniFraction = miniIconDp.dp.toPx() / miniArtSize
-                scaleX = PlayerExpandMath.lerp(expectedMiniFraction / .4f, 1f, state.progress)
-                scaleY = scaleX
-            },
-            tint = if (portraitVinyl) {
-                val miniTint = contentColorFor(background).takeOrElse { LocalContentColor.current }
-                lerp(miniTint, portraitLabelIcon, coverTint())
-            } else contentColorFor(background)
-        )
+        if (lastCover == null && unavailable) {
+            Icon(
+                painterResource(R.drawable.music_note),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(.4f).graphicsLayer {
+                    val expectedMiniFraction = miniIconDp.dp.toPx() / miniArtSize
+                    scaleX = PlayerExpandMath.lerp(expectedMiniFraction / .4f, 1f, state.progress)
+                    scaleY = scaleX
+                },
+                tint = if (portraitVinyl) {
+                    val miniTint = contentColorFor(background).takeOrElse { LocalContentColor.current }
+                    lerp(miniTint, portraitLabelIcon, coverTint())
+                } else contentColorFor(background)
+            )
+        }
         AsyncImage(
             model = request,
             contentDescription = stringResource(R.string.artwork),
             placeholder = lastCover,
-            onSuccess = { lastCover = it.painter },
-            onError = { if (original != null) embeddedFailed = true },
+            onSuccess = {
+                if (currentRequest === request && currentTrackId == track.mediaId &&
+                    it.result.request.data == request.data
+                ) {
+                    lastCover = it.painter
+                    coverOwner = track.mediaId
+                    artworkFailed = false
+                }
+            },
+            onError = {
+                if (currentRequest === request && currentTrackId == track.mediaId &&
+                    it.result.request.data == request.data
+                ) {
+                    if (original != null && !artUri.isNullOrBlank()) embeddedFailed = true
+                    else artworkFailed = true
+                }
+            },
             error = lastCover,
             contentScale = if (vinyl) ContentScale.Crop else ContentScale.Fit,
             modifier = Modifier.fillMaxSize().drawWithContent {
