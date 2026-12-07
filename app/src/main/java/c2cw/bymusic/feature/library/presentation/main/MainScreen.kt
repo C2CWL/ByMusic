@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.components.NoResult
+import c2cw.bymusic.core.designsystem.components.glassBackdropSource
+import c2cw.bymusic.core.designsystem.components.rememberGlassBackdrop
 import c2cw.bymusic.core.domain.model.CuteTrack
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.domain.player.PlaySource
@@ -161,6 +163,8 @@ fun SharedTransitionScope.MainScreen(
     val libraryViewModel = koinViewModel<SettingsLibraryViewModel>()
     ObserveLibraryScanEvents(libraryViewModel.events)
 
+    // Record the page content, never the header itself, to avoid recursive capture.
+    val songsHeaderBackdrop = rememberGlassBackdrop()
     val drawerState = rememberSwipeDrawerState()
     val drawerCommands = rememberDrawerCommands(drawerState)
     val drawerPinnedFooterHeights = remember { mutableStateMapOf<LibrarySection, Int>() }
@@ -203,8 +207,7 @@ fun SharedTransitionScope.MainScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             SongsHeaderSurface(
-                wallpaper = wallpaper,
-                wallpaperAlpha = wallpaperAlpha,
+                backdrop = songsHeaderBackdrop,
                 background = songsSurface,
                 modifier = drawerPushModifier,
             ) {
@@ -282,6 +285,7 @@ fun SharedTransitionScope.MainScreen(
             drawerPushModifier
                 .fillMaxSize()
                 .background(songsSurface)
+                .glassBackdropSource(songsHeaderBackdrop, baseColor = songsSurface)
         ) {
             if (wallpaper.isNotEmpty()) {
                 coil3.compose.AsyncImage(
