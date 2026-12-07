@@ -4,6 +4,9 @@ package c2cw.bymusic.feature.library.presentation.main.components
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -20,17 +23,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton as MaterialIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,15 +45,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import c2cw.bymusic.R
@@ -57,15 +72,7 @@ import c2cw.bymusic.core.presentation.preferences.rememberAppTheme
 import c2cw.bymusic.core.presentation.preferences.rememberOledBlack
 import c2cw.bymusic.feature.library.presentation.main.LibrarySection
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
-import io.github.suqi8.coui.kmp.basic.CancelButton
 import io.github.suqi8.coui.kmp.basic.Icon
-import io.github.suqi8.coui.kmp.basic.InputField
-import io.github.suqi8.coui.kmp.basic.SearchBar
-import io.github.suqi8.coui.kmp.basic.ToolbarFloatingSearchBar
-import io.github.suqi8.coui.kmp.basic.ToolbarSearchAnchor
-import io.github.suqi8.coui.kmp.basic.rememberToolbarSearchState
-import io.github.suqi8.coui.kmp.basic.toolbarSearchEntry
-import io.github.suqi8.coui.kmp.basic.toolbarSearchItem
 
 @Composable
 fun LibraryTopBar(
@@ -73,74 +80,148 @@ fun LibraryTopBar(
     textFieldState: TextFieldState,
     onOpenDrawer: () -> Unit,
 ) {
-    val searchState = rememberToolbarSearchState(initiallyExpanded = textFieldState.text.isNotEmpty())
-    fun closeSearch() {
-        textFieldState.edit { replace(0, length, "") }
-        searchState.collapse()
-    }
-    BackHandler(enabled = handleBack && searchState.expanded) { closeSearch() }
+    var expanded by rememberSaveable { mutableStateOf(textFieldState.text.isNotEmpty()) }
+    val progress = remember { Animatable(if (expanded) 1f else 0f) }
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val colors = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth()) {
-        ToolbarSearchAnchor(state = searchState) {
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+    val searchLabel = stringResource(R.string.search_here)
+    val searchStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface)
+
+    fun closeSearch() {
+        keyboard?.hide()
+        focusManager.clearFocus()
+        expanded = false
+        textFieldState.edit { replace(0, length, "") }
+    }
+
+    BackHandler(enabled = handleBack && expanded) { closeSearch() }
+    LaunchedEffect(expanded) {
+        progress.animateTo(
+            targetValue = if (expanded) 1f else 0f,
+            animationSpec = tween(
+                durationMillis = if (expanded) 165 else 135,
+                easing = FastOutSlowInEasing,
+            ),
+        )
+        if (expanded) {
+            // Request the IME once the header settles, not during its animation.
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
+    }
+
+    // Both surfaces retain the same bounds. Read progress in the graphics layer so
+    // frames don't recompose the header or remeasure the library list beneath it.
+    Box(
+        modifier = Modifier.fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .heightIn(min = 48.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .graphicsLayer {
+                    val p = progress.value
+                    alpha = 1f - p
+                    translationX = -8.dp.toPx() * p
+                }
+                .then(if (expanded) Modifier.clearAndSetSemantics {} else Modifier)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MaterialIconButton(
+                modifier = Modifier.size(48.dp),
+                enabled = !expanded,
+                onClick = onOpenDrawer,
             ) {
-                MaterialIconButton(
-                    modifier = Modifier.size(48.dp).toolbarSearchItem(searchState),
-                    onClick = { if (searchState.expanded) closeSearch() else onOpenDrawer() },
-                ) {
-                    Icon(
-                        painterResource(R.drawable.menu), stringResource(R.string.navigation),
-                        modifier = Modifier.size(22.dp), tint = colors.onSurface,
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.tracks),
-                    modifier = Modifier.weight(1f),
-                    color = colors.onSurface.copy(alpha = searchState.toolbarTitleAlpha),
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium),
-                    maxLines = 1,
+                Icon(
+                    painterResource(R.drawable.menu), stringResource(R.string.navigation),
+                    modifier = Modifier.size(22.dp), tint = colors.onSurface,
                 )
-                MaterialIconButton(
-                    modifier = Modifier.size(48.dp).toolbarSearchEntry(searchState),
-                    onClick = { searchState.expand() },
-                ) {
-                    Icon(
-                        painterResource(R.drawable.search), stringResource(R.string.search_here),
-                        modifier = Modifier.size(22.dp), tint = colors.onSurface,
-                    )
-                }
+            }
+            Text(
+                text = stringResource(R.string.tracks),
+                modifier = Modifier.weight(1f),
+                color = colors.onSurface,
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium),
+                maxLines = 1,
+            )
+            MaterialIconButton(
+                modifier = Modifier.size(48.dp),
+                enabled = !expanded,
+                onClick = { expanded = true },
+            ) {
+                Icon(
+                    painterResource(R.drawable.search), searchLabel,
+                    modifier = Modifier.size(22.dp), tint = colors.onSurface,
+                )
             }
         }
-        ToolbarFloatingSearchBar(
-            state = searchState,
-            modifier = Modifier.statusBarsPadding(),
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .graphicsLayer {
+                    val p = progress.value
+                    alpha = p
+                    translationX = 10.dp.toPx() * (1f - p)
+                }
+                .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})
+                .padding(start = 12.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            SearchBar(
-                inputField = {
-                    InputField(
-                        query = textFieldState.text.toString(),
-                        onQueryChange = { query -> textFieldState.edit { replace(0, length, query) } },
-                        onSearch = {},
-                        expanded = searchState.expanded,
-                        onExpandedChange = { expanded ->
-                            if (expanded) searchState.expand() else closeSearch()
-                        },
-                        label = stringResource(R.string.search_here),
-                    )
+            BasicTextField(
+                state = textFieldState,
+                enabled = expanded,
+                modifier = Modifier.weight(1f)
+                    .focusRequester(focusRequester)
+                    .semantics { contentDescription = searchLabel },
+                lineLimits = TextFieldLineLimits.SingleLine,
+                textStyle = searchStyle,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                cursorBrush = SolidColor(colors.primary),
+                decorator = { innerTextField ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .heightIn(min = 40.dp)
+                            .background(colors.onSurface.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.search),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = colors.onSurfaceVariant,
+                        )
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (textFieldState.text.isEmpty()) {
+                                Text(
+                                    text = searchLabel,
+                                    color = colors.onSurfaceVariant,
+                                    style = searchStyle,
+                                    maxLines = 1,
+                                )
+                            }
+                            innerTextField()
+                        }
+                    }
                 },
-                expanded = searchState.expanded,
-                onExpandedChange = { expanded ->
-                    if (expanded) searchState.expand() else closeSearch()
-                },
-                outsideEndAction = {
-                    CancelButton(text = stringResource(R.string.cancel), onClick = { closeSearch() })
-                },
-            ) {}
+            )
+            Box(
+                modifier = Modifier.heightIn(min = 48.dp)
+                    .clickable(enabled = expanded, role = Role.Button, onClick = { closeSearch() })
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.cancel),
+                    color = colors.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
