@@ -1,5 +1,5 @@
 <resources>
     <string name="library_background_enabled">使用歌曲清單背景圖片</string>
-    <string name="library_wallpaper_opacity">背景圖片不透明度</string>
-    <string name="library_wallpaper_opacity_percent">%1$d%%</string>
+    <string name="library_wallpaper_transparency">背景圖片透明度</string>
+    <string name="library_wallpaper_transparency_percent">%1$d%%</string>
 </resources>

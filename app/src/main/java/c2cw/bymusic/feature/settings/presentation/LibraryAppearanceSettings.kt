@@ -69,7 +69,9 @@ fun LibraryAppearanceSettings() {
             onCheckedChange = { backgroundEnabled = it }
         )
         if (backgroundEnabled) {
-            WallpaperOpacitySlider(wallpaperOpacity) { wallpaperOpacity = it }
+            WallpaperTransparencySlider(complementWallpaperPercent(wallpaperOpacity)) {
+                wallpaperOpacity = complementWallpaperPercent(it)
+            }
         }
         SettingsClickable(
             title = stringResource(R.string.library_background_reset),
@@ -92,10 +94,10 @@ fun LibraryAppearanceSettings() {
 }
 
 @Composable
-private fun WallpaperOpacitySlider(opacity: Int, onChange: (Int) -> Unit) {
-    var draft by rememberSaveable(opacity) { mutableIntStateOf(opacity.coerceIn(0, 100)) }
-    val title = stringResource(R.string.library_wallpaper_opacity)
-    val percent = stringResource(R.string.library_wallpaper_opacity_percent, draft)
+private fun WallpaperTransparencySlider(transparency: Int, onChange: (Int) -> Unit) {
+    var draft by rememberSaveable(transparency) { mutableIntStateOf(transparency) }
+    val title = stringResource(R.string.library_wallpaper_transparency)
+    val percent = stringResource(R.string.library_wallpaper_transparency_percent, draft)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(title)
