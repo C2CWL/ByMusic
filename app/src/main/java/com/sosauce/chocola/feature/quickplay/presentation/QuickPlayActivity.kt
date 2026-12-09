@@ -2,6 +2,8 @@
 
 package com.sosauce.chocola.feature.quickplay.presentation
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -37,7 +39,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Player
 import coil3.compose.AsyncImage
 import c2cw.bymusic.R
@@ -47,8 +51,13 @@ import c2cw.bymusic.core.domain.player.PlayerActions
 import com.sosauce.nekobites.animations.AnimatedDrawable
 import com.sosauce.nekobites.animations.AnimatedDrawableFile
 import com.sosauce.nekobites.components.Spacer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
+import java.io.File
+import java.io.IOException
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 class QuickPlayActivity : ComponentActivity() {
@@ -57,13 +66,50 @@ class QuickPlayActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Explicit intents can bypass the manifest filter; Quick Play is local-file only.
-        val uri = intent?.data
-        if (uri == null || uri.scheme !in setOf("content", "file")) {
+        val uri = quickPlayUri(intent)
+        if (uri == null) {
             finish()
             return
         }
+        lifecycleScope.launch {
+            val readable = withContext(Dispatchers.IO) { canOpenAudio(uri) }
+            if (readable) showPlayer(uri) else finish()
+        }
+    }
 
+    private fun quickPlayUri(intent: Intent): Uri? = try {
+        when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                ?: intent.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri
+            else -> null
+        }?.takeIf { it.scheme == "content" || (it.scheme == "file" && intent.action == Intent.ACTION_VIEW) }
+    } catch (_: RuntimeException) {
+        // An exported activity may receive malformed parcelables.
+        null
+    }
+
+    private fun canOpenAudio(uri: Uri): Boolean = try {
+        val type = if (uri.scheme == "content") contentResolver.getType(uri) else null
+        val audioType = type?.takeUnless { it == "application/octet-stream" } ?: intent.type
+        val allowed = audioType?.startsWith("audio/", ignoreCase = true) == true && when (uri.scheme) {
+            "content" -> uri.authority?.let { it.isNotEmpty() && it != "$packageName.diag.fileprovider" } == true
+            // Keep file:// VIEW for external media, never dereference app-private or system paths.
+            "file" -> uri.authority.isNullOrEmpty() && uri.path?.let {
+                File(it).canonicalPath.startsWith("/storage/")
+            } == true
+            else -> false
+        }
+        allowed && contentResolver.openFileDescriptor(uri, "r")?.use { true } == true
+    } catch (_: SecurityException) {
+        false
+    } catch (_: IOException) {
+        false
+    } catch (_: IllegalArgumentException) {
+        false
+    }
+
+    private fun showPlayer(uri: Uri) {
         setContent {
 
             val viewModel = koinViewModel<QuickPlayViewModel>(

@@ -90,6 +90,7 @@ class OnlineDownloadWorker(
         private const val KEY_ARTIST = "artist"
         private const val KEY_ALBUM = "album"
         private const val KEY_ART_URI = "art_uri"
+        // Retain compatibility with work already enqueued by older versions.
         private const val KEY_LYRICS = "lyrics"
         internal const val KEY_SAVED_URI = "saved_uri"
         internal const val KEY_MEASURED_QUALITY = "measured_quality"
@@ -109,8 +110,7 @@ class OnlineDownloadWorker(
             quality: QualityRequest,
             artist: String? = null,
             album: String? = null,
-            artUri: String? = null,
-            lyrics: String? = null
+            artUri: String? = null
         ): androidx.work.Operation {
             require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             val encodedId = id.encode()
@@ -125,7 +125,6 @@ class OnlineDownloadWorker(
                     artist?.take(200)?.let { putString(KEY_ARTIST, it) }
                     album?.take(200)?.let { putString(KEY_ALBUM, it) }
                     artUri?.take(1024)?.let { putString(KEY_ART_URI, it) }
-                    lyrics?.take(8_000)?.let { putString(KEY_LYRICS, it) }
                 }
                 .build()
             val request = OneTimeWorkRequestBuilder<OnlineDownloadWorker>()

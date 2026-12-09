@@ -7,14 +7,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.datastore.preferences.core.stringPreferencesKey
+import c2cw.bymusic.core.data.datastore.PreferencesKeys.PLAYBACK_PAGE_STYLE
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.USE_TURNTABLE
 import c2cw.bymusic.core.data.datastore.dataStore
 import c2cw.bymusic.core.designsystem.PlaybackPageStyle
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-
-private val PLAYBACK_PAGE_STYLE = stringPreferencesKey("playback_page_style")
 
 @Composable
 internal fun rememberPlaybackPageStyle(): Pair<PlaybackPageStyle, (PlaybackPageStyle) -> Unit> {

@@ -1,7 +1,6 @@
 package com.sosauce.chocola.app.widgets
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.runtime.Composable
@@ -39,6 +38,7 @@ import androidx.glance.text.TextStyle
 import c2cw.bymusic.R
 import com.sosauce.chocola.app.MainActivity
 import com.sosauce.chocola.app.PlaybackService
+import com.sosauce.chocola.app.PlaybackStartIntents
 import c2cw.bymusic.core.data.widgets.WIDGET_ART
 import c2cw.bymusic.core.data.widgets.WIDGET_ARTIST
 import c2cw.bymusic.core.data.widgets.WIDGET_IS_PLAYING
@@ -164,10 +164,7 @@ fun MusicWidget4x1(
                 backgroundColor = GlanceTheme.colors.secondaryContainer,
                 contentColor = GlanceTheme.colors.onSecondaryContainer,
                 onClick = {
-                    val intent = Intent(context, PlaybackService::class.java).apply {
-                        action = PlaybackService.WIDGET_ACTION_SKIP_PREVIOUS
-                    }
-                    context.startService(intent)
+                    PlaybackStartIntents.startWidgetAction(context, PlaybackService.WIDGET_ACTION_SKIP_PREVIOUS)
                 },
                 modifier = GlanceModifier.size(45.dp)
             )
@@ -179,10 +176,7 @@ fun MusicWidget4x1(
                 backgroundColor = GlanceTheme.colors.primaryContainer,
                 contentColor = GlanceTheme.colors.onPrimaryContainer,
                 onClick = {
-                    val intent = Intent(context, PlaybackService::class.java).apply {
-                        action = PlaybackService.WIDGET_ACTION_PLAY_PAUSE
-                    }
-                    context.startService(intent)
+                    PlaybackStartIntents.startWidgetAction(context, PlaybackService.WIDGET_ACTION_PLAY_PAUSE)
                 },
                 modifier = GlanceModifier.size(45.dp)
             )
@@ -194,10 +188,7 @@ fun MusicWidget4x1(
                 contentColor = GlanceTheme.colors.onSecondaryContainer,
                 contentDescription = null,
                 onClick = {
-                    val intent = Intent(context, PlaybackService::class.java).apply {
-                        action = PlaybackService.WIDGET_ACTION_SKIP_NEXT
-                    }
-                    context.startService(intent)
+                    PlaybackStartIntents.startWidgetAction(context, PlaybackService.WIDGET_ACTION_SKIP_NEXT)
                 },
                 modifier = GlanceModifier.size(45.dp)
             )

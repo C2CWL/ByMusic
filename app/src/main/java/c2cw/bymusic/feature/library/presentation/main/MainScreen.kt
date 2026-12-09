@@ -86,7 +86,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import c2cw.bymusic.core.domain.online.OnlineLyricsProvider
 import c2cw.bymusic.feature.library.presentation.album.AlbumsScreen
 import c2cw.bymusic.feature.library.presentation.album.AlbumsViewModel
 import c2cw.bymusic.feature.library.presentation.artist.ArtistsScreen
@@ -405,10 +404,8 @@ private fun SharedTransitionScope.LibrarySectionContent(
             val recognitionPlugins by recognitionRegistry.plugins.collectAsStateWithLifecycle()
             val onlineViewModel = koinViewModel<OnlineSearchViewModel>()
             val onlineState by onlineViewModel.state.collectAsStateWithLifecycle()
-            val onlineLyrics = koinInject<OnlineLyricsProvider>()
             OnlineMusicScreen(
                 state = onlineState,
-                onlineLyrics = onlineLyrics,
                 onNavigateBack = onBackToTracks,
                 onQueryChange = onlineViewModel::setQuery,
                 onSearch = onlineViewModel::search,

@@ -1,7 +1,6 @@
 package com.sosauce.chocola.app.widgets
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -34,6 +33,7 @@ import androidx.glance.unit.ColorProvider
 import c2cw.bymusic.R
 import com.sosauce.chocola.app.MainActivity
 import com.sosauce.chocola.app.PlaybackService
+import com.sosauce.chocola.app.PlaybackStartIntents
 import c2cw.bymusic.core.data.widgets.WIDGET_IS_PLAYING
 
 
@@ -87,10 +87,7 @@ fun MusicWidget2x1(isPlaying: Boolean) {
         ) {
             BigButton(
                 onClick = {
-                    val intent = Intent(context, PlaybackService::class.java).apply {
-                        action = PlaybackService.WIDGET_ACTION_PLAY_PAUSE
-                    }
-                    context.startService(intent)
+                    PlaybackStartIntents.startWidgetAction(context, PlaybackService.WIDGET_ACTION_PLAY_PAUSE)
                 },
                 icon = if (isPlaying) R.drawable.widget_pause else R.drawable.widget_play,
                 backgroundColor = GlanceTheme.colors.primaryContainer,
@@ -104,10 +101,7 @@ fun MusicWidget2x1(isPlaying: Boolean) {
             ) {
                 BigButton(
                     onClick = {
-                        val intent = Intent(context, PlaybackService::class.java).apply {
-                            action = PlaybackService.WIDGET_ACTION_SKIP_PREVIOUS
-                        }
-                        context.startService(intent)
+                        PlaybackStartIntents.startWidgetAction(context, PlaybackService.WIDGET_ACTION_SKIP_PREVIOUS)
                     },
                     icon = R.drawable.skip_previous,
                     backgroundColor = GlanceTheme.colors.secondaryContainer,
@@ -121,10 +115,7 @@ fun MusicWidget2x1(isPlaying: Boolean) {
                 Spacer(GlanceModifier.width(5.dp))
                 BigButton(
                     onClick = {
-                        val intent = Intent(context, PlaybackService::class.java).apply {
-                            action = PlaybackService.WIDGET_ACTION_SKIP_NEXT
-                        }
-                        context.startService(intent)
+                        PlaybackStartIntents.startWidgetAction(context, PlaybackService.WIDGET_ACTION_SKIP_NEXT)
                     },
                     icon = R.drawable.skip_next,
                     backgroundColor = GlanceTheme.colors.secondaryContainer,

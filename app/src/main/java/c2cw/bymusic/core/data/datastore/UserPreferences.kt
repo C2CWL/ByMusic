@@ -1,21 +1,9 @@
-@file:OptIn(ExperimentalSerializationApi::class)
-
 package c2cw.bymusic.core.data.datastore
 
 import android.content.Context
 import android.net.Uri
-import androidx.compose.ui.util.fastMap
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import c2cw.bymusic.core.data.backup.BackupSettingsFile
-import c2cw.bymusic.core.data.backup.isSupportedSettingsBackupApp
-import c2cw.bymusic.core.data.backup.SettingType
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.ALBUM_SORT
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.ARTIST_SORT
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.AUTO_ADD_SUBFOLDERS
@@ -69,18 +57,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.decodeFromStream
-import kotlinx.serialization.json.double
-import kotlinx.serialization.json.float
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
-
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+
+private const val MAX_SETTINGS_BACKUP_BYTES = 4 * 1024 * 1024
 
 class UserPreferences(
     private val context: Context
@@ -354,45 +335,33 @@ class UserPreferences(
     }
 
     suspend fun importSettingsJson(uri: Uri) = withContext(Dispatchers.IO) {
-        context.contentResolver.openInputStream(uri)?.use {
-            val file = Json.decodeFromStream<BackupSettingsFile>(it)
-
-            require(isSupportedSettingsBackupApp(file.app)) { "Not a ByMusic backup file!" }
-
-            val settings = file.settings
-
-            context.dataStore.edit { prefs ->
-                settings.forEach { (key, setting) ->
-                    if (key == LAST_MUSIC_STATE.name || key == PLAYBACK_CHECKPOINT.name) return@forEach
-                    val v = setting.value
-                    when (setting.type) {
-                        SettingType.BOOLEAN -> prefs[booleanPreferencesKey(key)] =
-                            v.jsonPrimitive.boolean
-
-                        SettingType.INT -> prefs[intPreferencesKey(key)] = v.jsonPrimitive.int
-                        SettingType.LONG -> prefs[longPreferencesKey(key)] = v.jsonPrimitive.long
-                        SettingType.FLOAT -> prefs[floatPreferencesKey(key)] = v.jsonPrimitive.float
-                        SettingType.DOUBLE -> prefs[doublePreferencesKey(key)] =
-                            v.jsonPrimitive.double
-
-                        SettingType.STRING -> prefs[stringPreferencesKey(key)] =
-                            v.jsonPrimitive.content
-
-                        SettingType.SET_STRING -> prefs[stringSetPreferencesKey(key)] =
-                            v.jsonArray.fastMap { it.jsonPrimitive.content }.toSet()
-                    }
-
-                }
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IOException("Cannot read settings backup")
+        val bytes = input.use {
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = it.read(buffer)
+                if (count == -1) break
+                require(count <= MAX_SETTINGS_BACKUP_BYTES - output.size()) { "Settings backup is too large" }
+                output.write(buffer, 0, count)
             }
+            output.toByteArray()
+        }
+        val file = json.decodeFromString<BackupSettingsFile>(bytes.decodeToString(throwOnInvalidSequence = true))
+        val changes = SettingsBackupSchema.decode(file)
+        if (changes.isNotEmpty()) {
+            context.dataStore.edit { prefs -> changes.forEach { change -> change(prefs) } }
         }
     }
 
-
     suspend fun writeBackup(uri: Uri) = withContext(Dispatchers.IO) {
         val backup = exportSettingsJson()
-        context.contentResolver.openOutputStream(uri)?.use { out ->
-            out.write(json.encodeToString(backup).toByteArray())
-        }
+        val bytes = json.encodeToString(backup).encodeToByteArray()
+        require(bytes.size <= MAX_SETTINGS_BACKUP_BYTES) { "Settings backup is too large" }
+        val output = context.contentResolver.openOutputStream(uri)
+            ?: throw IOException("Cannot write settings backup")
+        output.use { it.write(bytes) }
     }
 
 }

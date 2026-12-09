@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="plugins/" />
+        <exclude domain="file" path="diag/" />
+        <exclude domain="file" path="recognition_history.json" />
+        <exclude domain="file" path="recognition_history.json.tmp" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="plugins/" />
+        <exclude domain="file" path="diag/" />
+        <exclude domain="file" path="recognition_history.json" />
+        <exclude domain="file" path="recognition_history.json.tmp" />
+    </device-transfer>
+</data-extraction-rules>
