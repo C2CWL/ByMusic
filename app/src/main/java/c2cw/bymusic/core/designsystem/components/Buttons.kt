@@ -87,13 +87,20 @@ fun ActionButtonsRow(
 
     AnimatedButtonGroup(
         items = items,
-        spacing = if (quietChrome) 2.dp else 10.dp,
+        spacing = 10.dp,
         modifier = Modifier.fillMaxWidth().then(slide.capture(hiddenButtons, dispatchSlide))
     ) { item ->
         val index = actionButtonsGroup.indexOf(item.key)
         val colors = MaterialTheme.colorScheme
-        fun buttonColor(default: Color) = if (quietChrome) Color.Transparent else default
-        fun iconColor(default: Color) = if (quietChrome) colors.onSurface else colors.contentColorFor(default)
+        fun buttonColor(default: Color) = when {
+            !quietChrome || item.key == NowPlayingButton.PLAY_PAUSE -> default
+            else -> colors.surfaceContainerHigh
+        }
+        fun iconColor(default: Color) = when {
+            !quietChrome -> colors.contentColorFor(default)
+            item.key == NowPlayingButton.PLAY_PAUSE -> colors.onPrimary
+            else -> colors.onSurface
+        }
         val buttonModifier =
             animatedWeight(item, if (item.key == NowPlayingButton.PLAY_PAUSE) 1.5f else 1f)
                 .height(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide).height)

@@ -143,6 +143,7 @@ internal fun NowPlayingLandscapeBody(
         )
         return
     }
+    val immersive = currentPlaybackPageStyle() == PlaybackPageStyle.IMMERSIVE
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -186,14 +187,16 @@ internal fun NowPlayingLandscapeBody(
             ActionButtonsRow(
                 musicState = musicState,
                 onHandlePlayerActions = onHandlePlayerActions,
-                hiddenButtons = hiddenButtons
+                hiddenButtons = hiddenButtons,
+                quietChrome = immersive
             )
             Spacer(modifier = Modifier.weight(1f))
             QuickActionsRow(
                 musicState = musicState,
                 onShowSpeedCard = onShowSpeedCard,
                 onHandlePlayerActions = onHandlePlayerActions,
-                hiddenButtons = hiddenButtons
+                hiddenButtons = hiddenButtons,
+                quietChrome = immersive
             )
         }
 

@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.skydoves.cloudy.cloudy
 import c2cw.bymusic.R
+import c2cw.bymusic.core.designsystem.theme.LocalEffectiveDarkTheme
+import c2cw.bymusic.core.designsystem.theme.LocalOledPageTheme
 import c2cw.bymusic.core.designsystem.theme.LocalLyricsFont
 import c2cw.bymusic.core.designsystem.NowPlayingButton
 import c2cw.bymusic.core.designsystem.components.ActionButtonsRow
@@ -53,10 +56,17 @@ import c2cw.bymusic.core.presentation.preferences.rememberShowAlbumName
 import c2cw.bymusic.feature.playing.presentation.components.QuickActionsRow
 import c2cw.bymusic.feature.playing.presentation.components.hasVisibleQuickActions
 
-/** Keep the blurred artwork visible at the top, then shade the lower controls for contrast. */
+internal data class ImmersiveOverlayAlphas(val top: Float, val middle: Float, val bottom: Float)
+
+internal fun immersiveOverlayAlphas(dark: Boolean, oled: Boolean): ImmersiveOverlayAlphas =
+    if (dark) ImmersiveOverlayAlphas(.64f, .72f, if (oled) 1f else .94f)
+    else ImmersiveOverlayAlphas(.74f, .78f, .95f)
+
+/** Retain artwork while blending into the actual light, dark or OLED background. */
 @Composable
 internal fun ImmersivePlaybackBackdrop(artUri: String?, content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val overlay = immersiveOverlayAlphas(LocalEffectiveDarkTheme.current, LocalOledPageTheme.current)
     Box(Modifier.fillMaxSize().background(colors.background)) {
         if (!artUri.isNullOrBlank()) {
             AsyncImage(
@@ -69,9 +79,9 @@ internal fun ImmersivePlaybackBackdrop(artUri: String?, content: @Composable () 
         Box(
             Modifier.matchParentSize().background(
                 Brush.verticalGradient(
-                    0f to colors.scrim.copy(alpha = .40f),
-                    .53f to colors.scrim.copy(alpha = .57f),
-                    1f to colors.scrim.copy(alpha = .87f),
+                    0f to colors.background.copy(alpha = overlay.top),
+                    .53f to colors.background.copy(alpha = overlay.middle),
+                    1f to colors.background.copy(alpha = overlay.bottom),
                 )
             )
         )
@@ -96,13 +106,13 @@ internal fun ImmersiveNowPlayingBody(
         {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (rewind) {
-                    IconButton(onClick = { onHandlePlayerActions(PlayerActions.RewindTo(seekSeconds * 1000L)) }) {
-                        SeekStepIcon(seconds = seekSeconds, forward = false)
+                    ImmersiveSeekButton(seconds = seekSeconds, forward = false) {
+                        onHandlePlayerActions(PlayerActions.RewindTo(seekSeconds * 1000L))
                     }
                 }
                 if (forward) {
-                    IconButton(onClick = { onHandlePlayerActions(PlayerActions.SeekTo(seekSeconds * 1000L)) }) {
-                        SeekStepIcon(seconds = seekSeconds, forward = true)
+                    ImmersiveSeekButton(seconds = seekSeconds, forward = true) {
+                        onHandlePlayerActions(PlayerActions.SeekTo(seekSeconds * 1000L))
                     }
                 }
             }
@@ -153,6 +163,22 @@ internal fun ImmersiveNowPlayingBody(
                     quietChrome = true,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ImmersiveSeekButton(seconds: Int, forward: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    IconButton(
+        onClick = onClick,
+        colors = IconButtonDefaults.iconButtonColors(contentColor = colors.onSurface),
+    ) {
+        Box(
+            modifier = Modifier.size(36.dp).background(colors.surfaceContainerHigh, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            SeekStepIcon(seconds = seconds, forward = forward, tint = colors.onSurface, iconSize = 21.dp)
         }
     }
 }

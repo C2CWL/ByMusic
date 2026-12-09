@@ -41,7 +41,6 @@ import com.skydoves.cloudy.cloudy
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.NowPlayingButton
 import c2cw.bymusic.core.designsystem.PlaybackPageStyle
-import c2cw.bymusic.core.designsystem.theme.anyDarkColorScheme
 import c2cw.bymusic.core.designsystem.components.ActionButtonsRow
 import c2cw.bymusic.core.designsystem.components.CuteSlider
 import c2cw.bymusic.core.domain.player.MusicState
@@ -136,9 +135,7 @@ fun NowPlayingLayout(
 
     }
     if (immersive) {
-        MaterialTheme(colorScheme = anyDarkColorScheme()) {
-            ImmersivePlaybackBackdrop(musicState.track.artUri, content)
-        }
+        ImmersivePlaybackBackdrop(musicState.track.artUri, content)
     } else if (LocalArtworkSlot.current != null) {
         content()
     } else if (useTurntable && !isLandscape) {
