@@ -300,7 +300,10 @@ internal fun PlayerSheet(
         val cardArtSize = with(density) { MiniPlayerDefaults.CARD_ART_DP.dp.roundToPx().toFloat() }
         val cardInset = with(density) { MiniPlayerDefaults.CARD_INSET_DP.dp.roundToPx().toFloat() }
         val artSize = PlayerExpandMath.lerp(startArtSize, cardArtSize, cardFraction)
-        val inset = PlayerExpandMath.lerp(with(density) { 8.dp.roundToPx().toFloat() }, cardInset, cardFraction)
+        val collapsedInset = with(density) {
+            (if (glass) MiniPlayerDefaults.GLASS_ART_INSET_DP else MiniPlayerDefaults.COLLAPSED_ART_INSET_DP).dp.roundToPx().toFloat()
+        }
+        val inset = PlayerExpandMath.lerp(collapsedInset, cardInset, cardFraction)
         val startArtLeft = if (rtl) dockRect.width - inset - artSize else inset
         val startArtTop = PlayerExpandMath.lerp(
             ((collapsedHeightPx - startArtSize) / 2f).roundToInt().toFloat(),

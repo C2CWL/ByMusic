@@ -43,7 +43,11 @@ internal object MiniPlayerDefaults {
     const val HEIGHT_DP = 60f
     const val ELEVATION_DP = 6f
     const val ART_CORNER_DP = 10f
-    const val GLASS_ART_DP = 44f
+    /** Collapsed glass pill: ~62% of HEIGHT_DP, so the cover keeps clear space on every side. */
+    const val GLASS_ART_DP = 37f
+    /** Left inset of the collapsed glass cover; matches its top/bottom gap ((60-37)/2 ≈ 11.5dp). */
+    const val GLASS_ART_INSET_DP = 11f
+    const val COLLAPSED_ART_INSET_DP = 8f
     const val FLOATING_ART_DP = 42f
     const val FLOATING_HEIGHT_DP = 54f
     const val CARD_HEIGHT_DP = 210f
@@ -59,7 +63,7 @@ internal fun MiniPlayerFace(
     onQueue: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = if (glass) 6.dp else 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = if (glass) MiniPlayerDefaults.GLASS_ART_INSET_DP.dp else MiniPlayerDefaults.COLLAPSED_ART_INSET_DP.dp, end = if (glass) 6.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(Modifier.size((if (glass) MiniPlayerDefaults.GLASS_ART_DP else MiniPlayerDefaults.FLOATING_ART_DP).dp))
