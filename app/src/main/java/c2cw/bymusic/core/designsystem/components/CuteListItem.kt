@@ -52,7 +52,7 @@ fun CuteListItem(
             onLongClick = onLongClick,
         )
         Row(
-            modifier = container.fillMaxWidth().heightIn(min = 72.dp)
+            modifier = container.fillMaxWidth().heightIn(min = 66.dp)
                 .then(click).padding(horizontal = horizontalPadding, vertical = verticalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
