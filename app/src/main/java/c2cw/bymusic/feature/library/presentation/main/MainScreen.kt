@@ -53,6 +53,7 @@ import androidx.compose.ui.util.fastForEach
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.components.NoResult
 import c2cw.bymusic.core.designsystem.components.glassBackdropSource
+import c2cw.bymusic.core.designsystem.components.liquidGlass
 import c2cw.bymusic.core.designsystem.components.rememberGlassBackdrop
 import c2cw.bymusic.core.domain.model.CuteTrack
 import c2cw.bymusic.core.domain.player.MusicState
@@ -240,8 +241,10 @@ fun SharedTransitionScope.MainScreen(
                         textFieldState.edit { replace(0, length, "") }
                         locateTrackId = activeTrackId
                     },
+                    // Same frosted glass as the mini player. It samples the page behind it
+                    // (songsHeaderBackdrop), never the whole screen, so it can't capture itself.
                     modifier = drawerPushModifier.size(48.dp)
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = .92f), CircleShape),
+                        .liquidGlass(CircleShape, backdrop = songsHeaderBackdrop),
                 ) {
                     Icon(
                         painterResource(R.drawable.locate_track),

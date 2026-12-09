@@ -88,7 +88,7 @@ fun MusicListItem(
     }
 
     val colors = MaterialTheme.colorScheme
-    val coverSize = if (songsRow) 48.dp else 50.dp
+    val coverSize = if (songsRow) 54.dp else 50.dp
     CuteListItem(
         modifier = modifier
             .graphicsLayer {
@@ -110,7 +110,7 @@ fun MusicListItem(
                 Box(
                     modifier = Modifier
                         .size(coverSize)
-                        .clip(RoundedCornerShape(if (songsRow) 5.dp else 9.dp))
+                        .clip(RoundedCornerShape(if (songsRow) 6.dp else 9.dp))
                         .background(if (songsRow) colors.onSurface.copy(alpha = .08f) else colors.surfaceContainerHigh),
                     contentAlignment = Alignment.Center
                 ) {
