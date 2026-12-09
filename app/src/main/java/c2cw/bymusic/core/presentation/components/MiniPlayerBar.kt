@@ -43,6 +43,7 @@ internal object MiniPlayerDefaults {
     const val HEIGHT_DP = 60f
     const val ELEVATION_DP = 6f
     const val ART_CORNER_DP = 10f
+    const val GLASS_ART_CORNER_DP = 6f
     /** Collapsed glass pill: ~62% of HEIGHT_DP, so the cover keeps clear space on every side. */
     const val GLASS_ART_DP = 37f
     /** Left inset of the collapsed glass cover; matches its top/bottom gap ((60-37)/2 ≈ 11.5dp). */

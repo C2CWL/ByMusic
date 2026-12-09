@@ -600,6 +600,7 @@ internal fun PlayerSheet(
                 readCover = { cover },
                 baseSide = label.width.roundToInt().coerceAtLeast(startArtSize.roundToInt()),
                 miniArtSize = startArtSize,
+                miniArtCornerDp = if (glass) MiniPlayerDefaults.GLASS_ART_CORNER_DP else MiniPlayerDefaults.ART_CORNER_DP,
                 miniIconDp = if (glass) 22f else 20f,
                 vinyl = vinyl,
                 portraitVinyl = portraitVinyl,
@@ -848,6 +849,7 @@ private fun SheetArtwork(
     readCover: () -> SheetRect,
     baseSide: Int,
     miniArtSize: Float,
+    miniArtCornerDp: Float,
     miniIconDp: Float,
     vinyl: Boolean,
     portraitVinyl: Boolean,
@@ -937,7 +939,7 @@ private fun SheetArtwork(
                 translationX += (cover.width - size.width) / 2f
                 translationY += (cover.height - size.height) / 2f
                 val radius = PlayerExpandMath.lerp(
-                    MiniPlayerDefaults.ART_CORNER_DP.dp.toPx(),
+                    miniArtCornerDp.dp.toPx(),
                     0f,
                     smoothstep(0f, .9f, g)
                 )
