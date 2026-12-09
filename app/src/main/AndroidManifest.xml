@@ -23,9 +23,15 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
 
+    <queries>
+        <package android:name="com.google.android.projection.gearhead" />
+    </queries>
+
     <application
         android:name="com.sosauce.chocola.app.App"
         android:appCategory="audio"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/bymusic_ice_blue"
         android:label="@string/app_name"
@@ -139,8 +145,8 @@
 
 
         <receiver
-            android:name="androidx.media3.session.MediaButtonReceiver"
-            android:exported="true">
+            android:name="com.sosauce.chocola.app.PlaybackButtonReceiver"
+            android:exported="false">
 
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />

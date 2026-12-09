@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import c2cw.bymusic.core.data.datastore.UserPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,15 +36,23 @@ class BackupViewModel(
 
     private fun import(uri: Uri) = run {
         _state.update { it.copy(isImporting = true) }
-        userPreferences.importSettingsJson(uri)
-        _state.update { it.copy(isImporting = false) }
+        try {
+            userPreferences.importSettingsJson(uri)
+        } finally {
+            _state.update { it.copy(isImporting = false) }
+        }
     }
 
     private fun run(block: suspend () -> Unit) {
         viewModelScope.launch {
-            runCatching { block() }
-                .onSuccess { _events.send(BackupEvents.Success) }
-                .onFailure { _events.send(BackupEvents.Error(it.message)) }
+            try {
+                block()
+                _events.send(BackupEvents.Success)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _events.send(BackupEvents.Error)
+            }
         }
     }
 }
@@ -59,5 +68,5 @@ sealed interface BackupAction {
 
 sealed interface BackupEvents {
     data object Success : BackupEvents
-    data class Error(val message: String?) : BackupEvents
+    data object Error : BackupEvents
 }

@@ -7,8 +7,8 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.media.AudioManager
 import android.os.Build
+import android.os.Process
 import androidx.annotation.OptIn
-import androidx.compose.ui.util.fastFilter
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -23,10 +23,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommands
+import androidx.media3.session.SessionError
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -102,6 +103,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
     private var mediaLibrarySession: MediaLibrarySession? = null
     private val equalizerManager by inject<EqualizerManager>()
     private val androidAutoHelper by inject<AndroidAutoHelper>()
+    private var libraryObserver: Job? = null
     private val widgetsHelper by inject<WidgetsHelper>()
 
     private val statsRecorder by inject<StatsRecorder>()
@@ -346,22 +348,64 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             controller: MediaSession.ControllerInfo
         ): MediaSession.ConnectionResult {
 
-            val playerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
-                .add(Player.COMMAND_PLAY_PAUSE)
-                .add(Player.COMMAND_SEEK_TO_NEXT)
-                .add(Player.COMMAND_SEEK_TO_PREVIOUS)
-                .build()
+            val access = playbackControllerAccess(session, controller)
+            if (access == PlaybackControllerAccess.DENIED) return MediaSession.ConnectionResult.reject()
 
+            val playerCommands = when (access) {
+                PlaybackControllerAccess.APP -> MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
+                PlaybackControllerAccess.LIBRARY -> libraryPlayerCommands
+                PlaybackControllerAccess.TRANSPORT -> transportPlayerCommands
+                PlaybackControllerAccess.DENIED -> Player.Commands.EMPTY
+            }
+            val sessionCommands = when (access) {
+                PlaybackControllerAccess.APP, PlaybackControllerAccess.LIBRARY ->
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
+                else -> SessionCommands.EMPTY
+            }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS)
+                .setAvailableSessionCommands(sessionCommands)
                 .setAvailablePlayerCommands(playerCommands)
                 .build()
         }
 
         @UnstableApi
         override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) {
-            if (controller.packageName == packageName && !session.isMediaNotificationController(controller)) {
+            if (controller.uid == Process.myUid() && !session.isMediaNotificationController(controller)) {
                 loadSavedQueue(session)
+            }
+        }
+
+        @UnstableApi
+        override fun onMediaButtonEvent(
+            session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent
+        ): Boolean = !PlaybackStartIntents.isAuthorized(intent) &&
+            playbackControllerAccess(session, controllerInfo) == PlaybackControllerAccess.DENIED
+
+        @UnstableApi
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: List<MediaItem>
+        ): ListenableFuture<List<MediaItem>> {
+            return when (playbackControllerAccess(mediaSession, controller)) {
+                PlaybackControllerAccess.APP -> super.onAddMediaItems(mediaSession, controller, mediaItems)
+                PlaybackControllerAccess.LIBRARY -> {
+                    // Resolve IDs against our visible library; never use a caller-supplied URI.
+                    val items = mediaItems.map { item ->
+                        val resolved = if (item.mediaId != MediaItem.DEFAULT_MEDIA_ID) {
+                            androidAutoHelper.getMediaItem(item.mediaId)
+                        } else {
+                            item.requestMetadata.searchQuery?.takeIf { it.isNotBlank() }?.let {
+                                androidAutoHelper.getChildrenMediaItems(0, 1, it).firstOrNull()
+                            }
+                        }
+                        resolved ?: return Futures.immediateFailedFuture(
+                            IllegalArgumentException("Item is not in the visible library")
+                        )
+                    }
+                    Futures.immediateFuture(items)
+                }
+                else -> Futures.immediateFailedFuture(SecurityException("Cannot select library items"))
             }
         }
 
@@ -371,9 +415,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             controller: MediaSession.ControllerInfo,
             isForPlayback: Boolean
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            if (!controller.isTrusted && controller.packageName != packageName &&
-                !mediaSession.isMediaNotificationController(controller)
-            ) {
+            if (playbackControllerAccess(mediaSession, controller) == PlaybackControllerAccess.DENIED) {
                 return Futures.immediateFailedFuture(SecurityException("Playback resumption requires a trusted controller"))
             }
             return Futures.transform(Futures.nonCancellationPropagating(readRestoreQueue()), { saved ->
@@ -405,18 +447,25 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?
         ): ListenableFuture<LibraryResult<MediaItem>> {
-            val rootItem = MediaItem.Builder()
-                .setMediaId(ROOT_ID)
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(getString(R.string.app_name))
-                        .setIsBrowsable(true)
-                        .setIsPlayable(false)
-                        .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-                        .build()
-                ).build()
+            if (libraryObserver == null) {
+                libraryObserver = lifecycleScope.launch {
+                    androidAutoHelper.tracks.collect { tracks ->
+                        session.notifyChildrenChanged(ROOT_ID, tracks.size, null)
+                    }
+                }
+            }
+            return Futures.immediateFuture(LibraryResult.ofItem(libraryRoot(), params))
+        }
 
-            return Futures.immediateFuture(LibraryResult.ofItem(rootItem, params))
+        @UnstableApi
+        override fun onGetItem(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val item = if (mediaId == ROOT_ID) libraryRoot() else androidAutoHelper.getMediaItem(mediaId)
+            return Futures.immediateFuture(
+                if (item == null) LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+                else LibraryResult.ofItem(item, null)
+            )
         }
 
         override fun onGetChildren(
@@ -426,23 +475,23 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             page: Int,
             pageSize: Int,
             params: LibraryParams?
-        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-
-            val mediaItems = androidAutoHelper.getChildrenMediaItems(
-                limit = pageSize,
-                offset = page * pageSize
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = Futures.immediateFuture(
+            LibraryResult.ofItemList(
+                if (parentId == ROOT_ID) androidAutoHelper.getChildrenMediaItems(page, pageSize) else emptyList(),
+                params
             )
-            val result = LibraryResult.ofItemList(mediaItems, params)
+        )
 
-            return Futures.immediateFuture(result)
-        }
-
+        @UnstableApi
         override fun onSearch(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             query: String,
             params: LibraryParams?
-        ): ListenableFuture<LibraryResult<Void>> = Futures.immediateFuture(LibraryResult.ofVoid())
+        ): ListenableFuture<LibraryResult<Void>> {
+            session.notifySearchResultChanged(browser, query, androidAutoHelper.searchCount(query), params)
+            return Futures.immediateFuture(LibraryResult.ofVoid())
+        }
 
         override fun onGetSearchResult(
             session: MediaLibrarySession,
@@ -451,20 +500,22 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             page: Int,
             pageSize: Int,
             params: LibraryParams?
-        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-
-            val mediaItems = androidAutoHelper.getChildrenMediaItems(
-                limit = pageSize,
-                offset = page * pageSize
-            ).fastFilter { it.mediaMetadata.title?.contains(query) == true }
-
-            val result = LibraryResult.ofItemList(mediaItems, params)
-            return Futures.immediateFuture(result)
-        }
-
-
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = Futures.immediateFuture(
+            LibraryResult.ofItemList(androidAutoHelper.getChildrenMediaItems(page, pageSize, query), params)
+        )
     }
 
+    @OptIn(UnstableApi::class)
+    private fun libraryRoot(): MediaItem = MediaItem.Builder()
+        .setMediaId(ROOT_ID)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(getString(R.string.app_name))
+                .setIsBrowsable(true)
+                .setIsPlayable(false)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                .build()
+        ).build()
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         mediaLibrarySession
@@ -538,11 +589,7 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
             .build()
 
 
-        setMediaNotificationProvider(
-            DefaultMediaNotificationProvider.Builder(this).build().apply {
-                setSmallIcon(R.drawable.bymusic_notification_mark)
-            }
-        )
+        setMediaNotificationProvider(PlaybackNotificationProvider(this))
 
         player.addListener(listener)
         player.addAnalyticsListener(audioDiagnosticsListener)
@@ -623,6 +670,8 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         val session = mediaLibrarySession ?: return
         saveCheckpoint()
         mediaLibrarySession = null
+        libraryObserver?.cancel()
+        libraryObserver = null
         keepAliveJob?.cancel()
         keepAliveJob = null
         _launchPlayback.value = LaunchPlayback.Pending
@@ -674,17 +723,25 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         saveCheckpoint()
     }
 
+    @OptIn(UnstableApi::class)
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         DiagLogger.i(
             "PlaybackService",
             "onStartCommand startId=$startId flags=$flags action=${intent?.action ?: "-"}"
         )
+        if (intent != null && !PlaybackStartIntents.isAuthorized(intent)) {
+            // Do not forward untrusted started-service intents to Media3. Binding is separate.
+            // Media3 promotes itself synchronously before its own start intent arrives.
+            // Do not forward that intent either: no untrusted extras reach the session.
+            val result = super.onStartCommand(null, flags, startId)
+            if (!isPlaybackOngoing()) stopSelfResult(startId)
+            return result
+        }
         when (intent?.action) {
             WIDGET_ACTION_PLAY_PAUSE -> mediaLibrarySession?.player?.playOrPause()
             WIDGET_ACTION_SKIP_NEXT -> mediaLibrarySession?.player?.seekToNext()
             WIDGET_ACTION_SKIP_PREVIOUS -> mediaLibrarySession?.player?.seekToPrevious()
         }
-
         return super.onStartCommand(intent, flags, startId)
     }
 
@@ -693,6 +750,19 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         // The service and the library UI run in the same process.
         private val _launchPlayback = MutableStateFlow<LaunchPlayback>(LaunchPlayback.Pending)
         internal val launchPlayback = _launchPlayback.asStateFlow()
+
+        private val transportPlayerCommands = Player.Commands.Builder().addAll(
+            Player.COMMAND_PLAY_PAUSE, Player.COMMAND_PREPARE, Player.COMMAND_STOP,
+            Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
+            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+            Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD, Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+            Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_GET_TIMELINE, Player.COMMAND_GET_METADATA,
+            Player.COMMAND_SET_REPEAT_MODE, Player.COMMAND_SET_SHUFFLE_MODE
+        ).build()
+        private val libraryPlayerCommands = transportPlayerCommands.buildUpon()
+            .add(Player.COMMAND_SET_MEDIA_ITEM)
+            .build()
 
         private const val ROOT_ID = "CHOCOLA_ROOT_ID"
         private const val CHECKPOINT_INTERVAL_MS = 5_000L

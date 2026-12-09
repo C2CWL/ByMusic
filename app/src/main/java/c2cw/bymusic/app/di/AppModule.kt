@@ -128,7 +128,7 @@ val appModule = module {
     }
     single { PluginManager(get(), get(), HttpPluginSourceFetcher(get())) }
     single { PluginMusicService(get(), get()) }
-    single { OnlineDownloadPipeline(androidApplication(), get(), DownloadTransfer(get()), get()) }
+    single { OnlineDownloadPipeline(androidApplication(), get(), DownloadTransfer(get()), get(), get()) }
     // getMediaSource from the track's plugin, highest quality first, one tier down at a time.
     single<OnlineMediaResolver> { PluginOnlineMediaResolver(get(), androidApplication()::getString) }
     single<OnlineLyricsProvider> { PluginOnlineLyricsProvider(get()) }

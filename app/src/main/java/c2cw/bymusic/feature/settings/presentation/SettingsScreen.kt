@@ -157,8 +157,7 @@ fun SettingsScreen(
                     ObserveAsEvents(viewModel.events) { event ->
                         val text = when (event) {
                             is BackupEvents.Success -> resources.getString(R.string.success)
-                            is BackupEvents.Error -> event.message
-                                ?: resources.getString(R.string.generic_error)
+                            is BackupEvents.Error -> resources.getString(R.string.generic_error)
                         }
                         Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
                     }

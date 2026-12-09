@@ -56,6 +56,7 @@ data object PreferencesKeys {
     val HIDDEN_FOLDERS = stringSetPreferencesKey("HIDDEN_FOLDERS")
     val ART_AS_BACKGROUND = booleanPreferencesKey("ART_AS_BACKGROUND")
     val USE_TURNTABLE = booleanPreferencesKey("USE_TURNTABLE")
+    val PLAYBACK_PAGE_STYLE = stringPreferencesKey("playback_page_style")
     val ALBUM_SORT = intPreferencesKey("ALBUM_SORT")
     val TRACK_SORT = intPreferencesKey("TRACK_SORT")
     val ARTIST_SORT = intPreferencesKey("ARTIST_SORT")
@@ -78,8 +79,13 @@ data object PreferencesKeys {
     val LYRICS_FONT_SIZE = intPreferencesKey("LYRICS_FONT_SIZE")
     val LYRICS_SHOW_TRANSLATION = booleanPreferencesKey("LYRICS_SHOW_TRANSLATION")
     val LYRICS_SHOW_PHONETIC = booleanPreferencesKey("LYRICS_SHOW_PHONETIC")
+    private const val LYRIC_TIMING_OFFSET_PREFIX = "lyric_timing_offset_"
+    private val lyricTimingOffsetKeyPattern = Regex("${LYRIC_TIMING_OFFSET_PREFIX}[0-9a-f]{64}")
+
     internal fun lyricTimingOffset(trackKey: String) =
-        intPreferencesKey("lyric_timing_offset_" + LyricTimingOffset.preferenceSuffix(trackKey))
+        intPreferencesKey(LYRIC_TIMING_OFFSET_PREFIX + LyricTimingOffset.preferenceSuffix(trackKey))
+
+    internal fun isLyricTimingOffsetKey(name: String) = lyricTimingOffsetKeyPattern.matches(name)
 
     val SORT_ARTISTS_ASCENDING = booleanPreferencesKey("SORT_ARTISTS_ASCENDING")
     val SORT_ALBUMS_ASCENDING = booleanPreferencesKey("SORT_ALBUMS_ASCENDING")

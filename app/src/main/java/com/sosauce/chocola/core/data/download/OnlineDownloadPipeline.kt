@@ -15,13 +15,16 @@ import c2cw.bymusic.core.data.plugin.PluginErrorType
 import c2cw.bymusic.core.data.plugin.PluginException
 import c2cw.bymusic.core.data.plugin.PluginMusicService
 import c2cw.bymusic.core.data.plugin.PluginNetwork
+import c2cw.bymusic.core.domain.online.OnlineLyricsProvider
 import c2cw.bymusic.core.domain.online.OnlineMediaId
 import c2cw.bymusic.core.domain.online.QualityRequest
 import c2cw.bymusic.core.domain.online.QualityTier
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayOutputStream
@@ -48,6 +51,7 @@ internal class OnlineDownloadPipeline(
     private val context: Context,
     private val music: PluginMusicService,
     private val transfer: DownloadTransfer,
+    private val lyricsProvider: OnlineLyricsProvider,
     client: OkHttpClient
 ) {
     private val artworkClient = client.newBuilder()
@@ -89,9 +93,23 @@ internal class OnlineDownloadPipeline(
             }
             when (result) {
                 is DownloadValidation.Rejected -> OnlineDownloadResult.Rejected(result.failures)
-                is DownloadValidation.Accepted -> OnlineDownloadResult.Saved(
-                    publish(temporary, metadata, result.value), result.measuredQuality, result.downgraded
-                )
+                is DownloadValidation.Accepted -> {
+                    // Lyrics are optional metadata, not part of WorkManager's 10 KiB input.
+                    val lyrics = metadata.lyrics ?: withTimeoutOrNull(8_000) {
+                        try {
+                            lyricsProvider.lyrics(id)?.raw
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            null // A lyrics failure must not discard validated audio.
+                        }
+                    }
+                    OnlineDownloadResult.Saved(
+                        publish(temporary, metadata.copy(lyrics = lyrics), result.value),
+                        result.measuredQuality,
+                        result.downgraded
+                    )
+                }
             }
         } finally {
             temporary.delete()

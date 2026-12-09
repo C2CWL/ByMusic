@@ -88,7 +88,6 @@ import c2cw.bymusic.core.data.plugin.MusicFreeSheetItem
 import c2cw.bymusic.R
 import com.sosauce.chocola.core.data.download.OnlineDownloadWorker
 import c2cw.bymusic.core.domain.model.CuteTrack
-import c2cw.bymusic.core.domain.online.OnlineLyricsProvider
 import c2cw.bymusic.core.domain.online.OnlineMediaId
 import c2cw.bymusic.core.domain.online.QualityRequest
 import c2cw.bymusic.core.domain.online.QualityTier
@@ -108,7 +107,6 @@ private enum class OnlineTab { SEARCH, DISCOVER, CHARTS }
 @Composable
 fun SharedTransitionScope.OnlineMusicScreen(
     state: OnlineSearchUiState,
-    onlineLyrics: OnlineLyricsProvider,
     onNavigateBack: () -> Unit,
     onQueryChange: (String) -> Unit,
     onSearch: (String) -> Unit,
@@ -252,7 +250,7 @@ fun SharedTransitionScope.OnlineMusicScreen(
                         if (chartPlugin != null) {
                             if (chartsAllowed) {
                                 chartItems(
-                                    state, chartPlugin, onlineLyrics, activeId, onSelectChartPlugin,
+                                    state, chartPlugin, activeId, onSelectChartPlugin,
                                     onOpenChart, onPlay, onRetryCharts, onLoadMoreChartTracks
                                 )
                             }
@@ -272,7 +270,6 @@ fun SharedTransitionScope.OnlineMusicScreen(
                                 discoverItems(
                                     state = state,
                                     plugin = discoverPlugin,
-                                    onlineLyrics = onlineLyrics,
                                     activeId = activeId,
                                     onSelectPlugin = onSelectDiscoverPlugin,
                                     onSelectTag = onSelectDiscoverTag,
@@ -352,7 +349,6 @@ fun SharedTransitionScope.OnlineMusicScreen(
                                     items(state.results, key = { it.mediaId }, contentType = { "track" }) { track ->
                                         TrackRow(
                                             track = track,
-                                            onlineLyrics = onlineLyrics,
                                             active = track.mediaId == activeId,
                                             onClick = {
                                                 focus.clearFocus()
@@ -417,7 +413,6 @@ fun SharedTransitionScope.OnlineMusicScreen(
 private fun LazyListScope.discoverItems(
     state: OnlineSearchUiState,
     plugin: SearchablePlugin,
-    onlineLyrics: OnlineLyricsProvider,
     activeId: String,
     onSelectPlugin: (String) -> Unit,
     onSelectTag: (String) -> Unit,
@@ -438,7 +433,6 @@ private fun LazyListScope.discoverItems(
         ) { index, track ->
             TrackRow(
                 track = track,
-                onlineLyrics = onlineLyrics,
                 active = track.mediaId == activeId,
                 rank = index + 1,
                 onClick = { onPlay(track, detail.tracks) },
@@ -594,7 +588,6 @@ private fun DiscoveryCard(
 private fun LazyListScope.chartItems(
     state: OnlineSearchUiState,
     plugin: SearchablePlugin,
-    onlineLyrics: OnlineLyricsProvider,
     activeId: String,
     onSelectPlugin: (String) -> Unit,
     onOpenChart: (MusicFreeChart) -> Unit,
@@ -627,7 +620,7 @@ private fun LazyListScope.chartItems(
         }
     } else {
         itemsIndexed(charts.tracks, key = { _, track -> track.mediaId }, contentType = { _, _ -> "rankedTrack" }) { index, track ->
-            TrackRow(track, onlineLyrics, active = track.mediaId == activeId, rank = index + 1) {
+            TrackRow(track, active = track.mediaId == activeId, rank = index + 1) {
                 onPlay(track, charts.tracks)
             }
         }
@@ -970,7 +963,6 @@ private fun SearchProgress() {
 @Composable
 private fun TrackRow(
     track: CuteTrack,
-    onlineLyrics: OnlineLyricsProvider,
     active: Boolean,
     rank: Int? = null,
     onClick: () -> Unit
@@ -1043,7 +1035,7 @@ private fun TrackRow(
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val id = remember(track.mediaId) { OnlineMediaId.parse(track.mediaId) }
-            if (id != null) TrackDownloadButton(track, id, onlineLyrics)
+            if (id != null) TrackDownloadButton(track, id)
         }
     }
 }
@@ -1060,7 +1052,7 @@ private fun QualityTier?.downloadQualityLabelRes(): Int = when (this) {
 }
 
 @Composable
-private fun TrackDownloadButton(track: CuteTrack, id: OnlineMediaId, onlineLyrics: OnlineLyricsProvider) {
+private fun TrackDownloadButton(track: CuteTrack, id: OnlineMediaId) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val workFlow = remember(context, id) { OnlineDownloadWorker.observe(context, id) }
@@ -1140,7 +1132,6 @@ private fun TrackDownloadButton(track: CuteTrack, id: OnlineMediaId, onlineLyric
                 enqueuing = true
                 scope.launch {
                     try {
-                        val lyrics = runCatching { onlineLyrics.lyrics(id)?.raw }.getOrNull()
                         val request = selectedTier?.let { QualityRequest.preferred(it) }
                             ?: QualityRequest.autoFromTop()
                         OnlineDownloadWorker.enqueue(
@@ -1148,8 +1139,7 @@ private fun TrackDownloadButton(track: CuteTrack, id: OnlineMediaId, onlineLyric
                             request,
                             artist = track.artist,
                             album = track.album,
-                            artUri = track.artUri,
-                            lyrics = lyrics
+                            artUri = track.artUri
                         ).await()
                     } catch (e: CancellationException) {
                         throw e

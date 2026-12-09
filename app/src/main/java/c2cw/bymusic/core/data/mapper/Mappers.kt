@@ -7,11 +7,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import c2cw.bymusic.core.data.backup.SettingType
 import c2cw.bymusic.core.data.backup.SettingsWithType
-import c2cw.bymusic.core.data.datastore.PreferencesKeys.HIDDEN_FOLDERS
-import c2cw.bymusic.core.data.datastore.PreferencesKeys.LAST_MUSIC_STATE
-import c2cw.bymusic.core.data.datastore.PreferencesKeys.PLAYBACK_CHECKPOINT
-import c2cw.bymusic.core.data.datastore.PreferencesKeys.SAF_TRACKS
-import c2cw.bymusic.core.data.datastore.PreferencesKeys.WHITELISTED_FOLDERS
+import c2cw.bymusic.core.data.datastore.SettingsBackupSchema
 import c2cw.bymusic.core.domain.model.CuteTrack
 import c2cw.bymusic.core.domain.model.Folder
 import c2cw.bymusic.core.domain.online.MediaItemSnapshot
@@ -55,23 +51,12 @@ fun MediaItem.toSnapshot(): MediaItemSnapshot = MediaItemSnapshot(
 
 fun Preferences.toJsonMap(): Map<String, SettingsWithType> {
 
-    val keysToIgnore = setOf(
-        SAF_TRACKS,
-        HIDDEN_FOLDERS,
-        WHITELISTED_FOLDERS,
-        LAST_MUSIC_STATE,
-        PLAYBACK_CHECKPOINT
-    )
-
     return asMap()
-        .filterKeys { it !in keysToIgnore }
+        .filterKeys { SettingsBackupSchema.includes(it.name) }
         .mapNotNull { (key, value) ->
             val entry = when (value) {
                 is Boolean -> SettingsWithType(SettingType.BOOLEAN, JsonPrimitive(value))
                 is Int -> SettingsWithType(SettingType.INT, JsonPrimitive(value))
-                is Long -> SettingsWithType(SettingType.LONG, JsonPrimitive(value))
-                is Float -> SettingsWithType(SettingType.FLOAT, JsonPrimitive(value))
-                is Double -> SettingsWithType(SettingType.DOUBLE, JsonPrimitive(value))
                 is String -> SettingsWithType(SettingType.STRING, JsonPrimitive(value))
                 is Set<*> -> SettingsWithType(
                     SettingType.SET_STRING,

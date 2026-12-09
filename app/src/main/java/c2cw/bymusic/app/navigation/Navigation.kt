@@ -93,7 +93,6 @@ import c2cw.bymusic.feature.playlists.presentation.PlaylistViewModel
 import c2cw.bymusic.feature.playlists.presentation.PlaylistsScreen
 import c2cw.bymusic.feature.settings.presentation.ByMusicAboutScreen
 import c2cw.bymusic.feature.settings.presentation.SettingsScreen
-import c2cw.bymusic.core.domain.online.OnlineLyricsProvider
 import com.sosauce.nekobites.helpers.ObserveAsEvents
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -222,10 +221,8 @@ fun Nav(
                             val recognitionPlugins by recognitionRegistry.plugins.collectAsStateWithLifecycle()
                             val onlineViewModel = koinViewModel<OnlineSearchViewModel>()
                             val onlineState by onlineViewModel.state.collectAsStateWithLifecycle()
-                            val onlineLyrics = koinInject<OnlineLyricsProvider>()
                             OnlineMusicScreen(
                                 state = onlineState,
-                                onlineLyrics = onlineLyrics,
                                 onNavigateBack = backStack::navigateBack,
                                 onQueryChange = onlineViewModel::setQuery,
                                 onSearch = onlineViewModel::search,

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="file" path="plugins/" />
+    <exclude domain="file" path="diag/" />
+    <exclude domain="file" path="recognition_history.json" />
+    <exclude domain="file" path="recognition_history.json.tmp" />
+</full-backup-content>
