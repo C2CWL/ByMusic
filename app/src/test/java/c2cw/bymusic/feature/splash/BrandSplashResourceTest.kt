@@ -101,8 +101,10 @@ class BrandSplashResourceTest {
     @Test
     fun mediaNotificationUsesTheMonochromeLauncherGlyph() {
         val service = locate("src/main/java/com/sosauce/chocola/app/PlaybackService.kt").readText()
+        val provider = locate("src/main/java/com/sosauce/chocola/app/PlaybackStartIntents.kt").readText()
         val mark = locate("src/main/res/drawable/bymusic_notification_mark.xml").readText()
-        assertTrue(service.contains("setSmallIcon(R.drawable.bymusic_notification_mark)"))
+        assertTrue(service.contains("setMediaNotificationProvider(PlaybackNotificationProvider(this))"))
+        assertTrue(provider.contains("setSmallIcon(R.drawable.bymusic_notification_mark)"))
         assertTrue(mark.contains("@android:color/white"))
         assertFalse(mark.contains("android:tint"))
     }
