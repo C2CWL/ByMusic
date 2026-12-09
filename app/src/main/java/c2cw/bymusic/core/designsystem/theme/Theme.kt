@@ -42,6 +42,9 @@ import c2cw.bymusic.core.presentation.preferences.rememberUseArtTheme
 import c2cw.bymusic.core.presentation.preferences.rememberUseSystemFont
 import c2cw.bymusic.core.presentation.util.toPaletteStyle
 
+internal val LocalEffectiveDarkTheme = staticCompositionLocalOf { false }
+internal val LocalOledPageTheme = staticCompositionLocalOf { false }
+
 internal val LocalImportedAppFont = staticCompositionLocalOf<FontFamily?> { null }
 internal val LocalLyricsFont = staticCompositionLocalOf { googleSansFlexFontFamily }
 
@@ -129,6 +132,8 @@ fun ChocolaTheme(
                 CompositionLocalProvider(
                     LocalContentColor provides colors.labelPrimary,
                     COUILocalContentColor provides colors.labelPrimary,
+                    LocalEffectiveDarkTheme provides isDark,
+                    LocalOledPageTheme provides applyOled,
                     LocalImportedAppFont provides importedApp,
                     LocalLyricsFont provides lyricFont,
                 ) {
