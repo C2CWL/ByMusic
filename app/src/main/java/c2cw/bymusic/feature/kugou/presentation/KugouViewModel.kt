@@ -40,7 +40,7 @@ internal class KugouViewModel(
     private val sms = KugouSms(api)
     private val _state = MutableStateFlow(KugouState())
     val state = _state.asStateFlow()
-    val user = account.user
+    val sessionState = account.sessionState
     val reward = account.reward
     val auto = account.auto
     private var qrDeadline = 0L

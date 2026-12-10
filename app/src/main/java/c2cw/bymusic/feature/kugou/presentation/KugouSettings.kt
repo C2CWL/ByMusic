@@ -32,7 +32,8 @@ else stringResource(notice.resource, *notice.args.toTypedArray())
 @Composable
 internal fun KugouSettings(viewModel: KugouViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val user by viewModel.user.collectAsStateWithLifecycle()
+    val session by viewModel.sessionState.collectAsStateWithLifecycle()
+    val user = session.user
     val auto by viewModel.auto.collectAsStateWithLifecycle(initialValue = false)
     val reward by viewModel.reward.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
