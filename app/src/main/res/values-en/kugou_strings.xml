@@ -58,4 +58,6 @@
     <string name="kugou_personal_rejected">KuGou rejected the Personal Mix request (200103). Other recommendations are unaffected.</string>
     <string name="kugou_play_verification">KuGou requires playback verification (20028). Check whether your account can play this track in the official app.</string>
     <string name="kugou_play_no_stream">KuGou did not return a playable audio URL.</string>
+    <string name="online_editorial_loading">Loading…</string>
+    <string name="online_editorial_featured">Featured today</string>
 </resources>

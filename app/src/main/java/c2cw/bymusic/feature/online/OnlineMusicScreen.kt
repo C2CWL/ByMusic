@@ -46,13 +46,20 @@ import io.github.suqi8.coui.kmp.basic.Button
 import androidx.compose.material3.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -110,7 +117,6 @@ import c2cw.bymusic.feature.netease.NeteaseContent
 import c2cw.bymusic.feature.netease.NeteaseViewModel
 import c2cw.bymusic.feature.netease.neteaseSongLink
 import c2cw.bymusic.feature.recognition.domain.RecognitionPluginInfo
-import c2cw.bymusic.feature.recognition.presentation.RecognitionEntryButton
 import c2cw.bymusic.feature.recognition.presentation.RecognitionEntrySection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -156,7 +162,6 @@ fun SharedTransitionScope.OnlineMusicScreen(
     onOpenRecognitionHistory: () -> Unit = {},
     onOpenDrawer: (() -> Unit)? = null,
 ) {
-    val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
     var selectedTab by rememberSaveable { mutableStateOf(OnlineTab.DISCOVER) }
     var catalog by rememberSaveable { mutableStateOf(CatalogSource.KUGOU) }
@@ -241,53 +246,99 @@ fun SharedTransitionScope.OnlineMusicScreen(
     }
     val layoutDirection = LocalLayoutDirection.current
     val drawer = LocalLibraryDrawerPlacement.current
+    val editorial = editorialColors()
+    CompositionLocalProvider(LocalEditorialColors provides editorial) {
         Scaffold(
-            containerColor = colors.background,
+            containerColor = editorial.background,
             topBar = {
-                Column(drawer.pushed) {
-                    SmallTopAppBar(
-                        title = neteaseDetail?.playlist?.name ?: kugouDetail?.item?.title ?: chart?.title ?: discoverSheet?.title ?: stringResource(R.string.online_music),
-                        color = colors.background,
-                        showDivider = false,
-                        navigationIcon = {
-                            val openDrawer = onOpenDrawer
-                            val atRoot = chart == null && discoverSheet == null && kugouDetail == null && neteaseDetail == null
-                            IconButton(
-                                onClick = when {
-                                    neteaseDetail != null -> netease::close
-                                    kugouDetail != null -> kugou::close
-                                    chart != null -> onCloseChart
-                                    discoverSheet != null -> onCloseDiscoverSheet
-                                    openDrawer != null -> openDrawer
-                                    else -> onNavigateBack
+                val atRoot = chart == null && discoverSheet == null && kugouDetail == null && neteaseDetail == null
+                val openDrawer = onOpenDrawer
+                Column(drawer.pushed.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        EditorialIconAction(
+                            if (atRoot && openDrawer != null) R.drawable.menu else R.drawable.back,
+                            stringResource(if (atRoot && openDrawer != null) R.string.navigation else R.string.online_back),
+                            when {
+                                neteaseDetail != null -> netease::close
+                                kugouDetail != null -> kugou::close
+                                chart != null -> onCloseChart
+                                discoverSheet != null -> onCloseDiscoverSheet
+                                openDrawer != null -> openDrawer
+                                else -> onNavigateBack
+                            },
+                        )
+                        if (atRoot) {
+                            val searchLabel = stringResource(when (catalog) {
+                                CatalogSource.KUGOU -> R.string.kugou_search_hint
+                                CatalogSource.NETEASE -> R.string.netease_search_hint
+                                CatalogSource.PLUGINS -> R.string.online_search
+                            })
+                            if (selectedTab == OnlineTab.SEARCH && catalog != CatalogSource.PLUGINS) {
+                                val query = if (useKugou) kugouQuery else neteaseQuery
+                                val runSearch = {
+                                    focus.clearFocus()
+                                    if (useKugou) kugou.search(query) else netease.search(query)
                                 }
-                            ) {
-                                Icon(
-                                    painter = painterResource(if (atRoot && openDrawer != null) R.drawable.menu else R.drawable.back),
-                                    contentDescription = stringResource(if (atRoot && openDrawer != null) R.string.navigation else R.string.online_back),
-                                )
+                                BasicTextField(query, { if (useKugou) kugouQuery = it.take(100) else neteaseQuery = it.take(100) },
+                                    modifier = Modifier.weight(1f)
+                                        .semantics { contentDescription = searchLabel }, singleLine = true,
+                                    textStyle = TextStyle(color = editorial.ink, fontSize = 14.sp),
+                                    cursorBrush = SolidColor(editorial.accent),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                    keyboardActions = KeyboardActions(onSearch = {
+                                        if (query.isNotBlank() && discoverAllowed) runSearch()
+                                    }),
+                                    decorationBox = { input ->
+                                        Row(Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(9.dp))
+                                            .background(editorial.panel).padding(horizontal = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.weight(1f)) {
+                                                if (query.isEmpty()) EditorialText(searchLabel, 13, color = editorial.muted, maxLines = 1)
+                                                input()
+                                            }
+                                            EditorialIconAction(R.drawable.search, stringResource(R.string.online_search)) {
+                                                if (query.isNotBlank() && discoverAllowed) runSearch()
+                                            }
+                                        }
+                                    })
+                            } else {
+                                Row(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(9.dp))
+                                    .background(editorial.panel).clickable(role = Role.Button) { selectedTab = OnlineTab.SEARCH }
+                                    .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    EditorialIcon(R.drawable.search, null, Modifier.size(16.dp), editorial.muted)
+                                    EditorialText(searchLabel, 13, color = editorial.muted, maxLines = 1)
+                                }
                             }
-                        },
-                        actions = {
-                            RecognitionEntryButton(recognitionPlugins, onStartRecognition)
-                            IconButton(onClick = onManagePlugins) {
-                                Icon(painterResource(R.drawable.extension), stringResource(R.string.online_manage_plugins))
-                            }
+                            if (recognitionPlugins.isNotEmpty()) EditorialIconAction(R.drawable.mic,
+                                stringResource(R.string.recognition_title), onStartRecognition)
+                        } else {
+                            val title = neteaseDetail?.playlist?.name ?: kugouDetail?.item?.title ?: chart?.title ?: discoverSheet?.title.orEmpty()
+                            EditorialText(title, 19, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.Bold, maxLines = 1)
                         }
-                    )
-                    if (chart == null && discoverSheet == null && kugouDetail == null && neteaseDetail == null) {
-                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = useKugou, onClick = { catalog = CatalogSource.KUGOU },
-                                label = { Text(stringResource(R.string.kugou_brand)) })
-                            FilterChip(selected = useNetease, onClick = {
-                                catalog = CatalogSource.NETEASE
-                                if (selectedTab == OnlineTab.RADIO) selectedTab = OnlineTab.DISCOVER
-                            }, label = { Text(stringResource(R.string.netease_brand)) })
-                            FilterChip(selected = catalog == CatalogSource.PLUGINS, onClick = {
-                                catalog = CatalogSource.PLUGINS
-                                if (selectedTab == OnlineTab.RADIO) selectedTab = OnlineTab.DISCOVER
-                            }, label = { Text(stringResource(R.string.kugou_plugin_sources)) })
+                    }
+                    if (atRoot) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).selectableGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            for (source in CatalogSource.entries) {
+                                val title = stringResource(when (source) {
+                                    CatalogSource.KUGOU -> R.string.kugou_brand
+                                    CatalogSource.NETEASE -> R.string.netease_brand
+                                    CatalogSource.PLUGINS -> R.string.kugou_plugin_sources
+                                })
+                                val active = catalog == source
+                                Box(Modifier.heightIn(min = 46.dp).selectable(active, role = Role.Tab, onClick = {
+                                    focus.clearFocus()
+                                    catalog = source
+                                    if (source != CatalogSource.KUGOU && selectedTab == OnlineTab.RADIO) selectedTab = OnlineTab.DISCOVER
+                                }), contentAlignment = Alignment.Center) {
+                                    EditorialText(title, 12, color = if (active) editorial.accent else editorial.muted,
+                                        weight = if (active) FontWeight.Bold else FontWeight.Medium)
+                                }
+                            }
+                            if (catalog == CatalogSource.PLUGINS) EditorialIconAction(R.drawable.extension,
+                                stringResource(R.string.online_manage_plugins), onManagePlugins)
                         }
                         OnlineTabSelector(selectedTab, hasRadio = useKugou) { tab ->
                             if (tab != OnlineTab.SEARCH) focus.clearFocus()
@@ -329,15 +380,9 @@ fun SharedTransitionScope.OnlineMusicScreen(
                             }
                         }
                         selectedTab == OnlineTab.SEARCH -> {
-                            item {
-                                Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(kugouQuery, { kugouQuery = it.take(100) }, Modifier.fillMaxWidth(),
-                                        label = { Text(stringResource(R.string.kugou_search_hint)) }, singleLine = true)
-                                    androidx.compose.material3.Button(enabled = kugouQuery.isNotBlank(), onClick = {
-                                        focus.clearFocus()
-                                        kugou.search(kugouQuery)
-                                    }) { Text(stringResource(R.string.online_search)) }
-                                }
+                            if (hits == null) item {
+                                EditorialText(stringResource(R.string.online_search_start_body), 13,
+                                    Modifier.padding(top = 16.dp), color = editorial.muted)
                             }
                             hits?.let { result ->
                                 val tracks = result.section.content?.songs.orEmpty()
@@ -365,20 +410,9 @@ fun SharedTransitionScope.OnlineMusicScreen(
                         neteaseDetail != null -> neteaseTracksSection(neteaseDetail.content, activeId,
                             { netease.open(neteaseDetail.playlist) }, onPlay)
                         selectedTab == OnlineTab.SEARCH -> {
-                            item {
-                                Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(neteaseQuery, { neteaseQuery = it.take(100) }, Modifier.fillMaxWidth(),
-                                        label = { Text(stringResource(R.string.netease_search_hint)) }, singleLine = true,
-                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                        keyboardActions = KeyboardActions(onSearch = {
-                                            focus.clearFocus()
-                                            netease.search(neteaseQuery)
-                                        }))
-                                    androidx.compose.material3.Button(enabled = neteaseQuery.isNotBlank(), onClick = {
-                                        focus.clearFocus()
-                                        netease.search(neteaseQuery)
-                                    }) { Text(stringResource(R.string.online_search)) }
-                                }
+                            if (neteaseMatches == null) item {
+                                EditorialText(stringResource(R.string.online_search_start_body), 13,
+                                    Modifier.padding(top = 16.dp), color = editorial.muted)
                             }
                             neteaseMatches?.let { result ->
                                 neteaseTracksSection(result.content, activeId, { netease.search(result.query) }, onPlay)
@@ -395,7 +429,7 @@ fun SharedTransitionScope.OnlineMusicScreen(
                                 Row(Modifier.fillMaxWidth().clickable { netease.open(playlist) }.padding(vertical = 8.dp),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     ListArtwork(playlist.cover, null, Modifier.size(52.dp), 52.dp)
-                                    Text(playlist.name, style = MaterialTheme.typography.titleSmall)
+                                    EditorialText(playlist.name, 15, weight = FontWeight.SemiBold, maxLines = 2)
                                 }
                             }
                         }
@@ -544,7 +578,7 @@ fun SharedTransitionScope.OnlineMusicScreen(
                         }
                     }
                 }
-                item(contentType = "recognition") {
+                if (catalog == CatalogSource.PLUGINS) item(contentType = "recognition") {
                     RecognitionEntrySection(
                         plugins = recognitionPlugins,
                         onStart = onStartRecognition,
@@ -553,20 +587,21 @@ fun SharedTransitionScope.OnlineMusicScreen(
                     )
                 }
                 item(contentType = "footer") {
-                    Text(
+                    EditorialText(
                         stringResource(
                             if (useKugou) R.string.kugou_footer
                             else if (useNetease) R.string.netease_footer
                             else if (selected == null && selectedTab == OnlineTab.SEARCH) R.string.plugins_statement
                             else R.string.online_footer
                         ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
+                        12,
+                        color = editorial.muted,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp)
                     )
                 }
             }
         }
+    }
 }
 
 private fun LazyListScope.discoverItems(
@@ -812,17 +847,9 @@ private fun LazyListScope.chartItems(
 
 @Composable
 private fun OnlineTabSelector(selectedTab: OnlineTab, hasRadio: Boolean, onSelect: (OnlineTab) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(15.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp)
-            .background(colors.surfaceContainer, shape)
-            .padding(3.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
+    val colors = LocalEditorialColors.current
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         for (tab in OnlineTab.entries.filter { hasRadio || it != OnlineTab.RADIO }) {
             val label = when (tab) {
                 OnlineTab.SEARCH -> R.string.online_search
@@ -831,24 +858,16 @@ private fun OnlineTabSelector(selectedTab: OnlineTab, hasRadio: Boolean, onSelec
                 OnlineTab.RADIO -> R.string.kugou_radio
             }
             val active = selectedTab == tab
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .then(if (active) Modifier.background(colors.surfaceContainerHighest) else Modifier)
-                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(label),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (active) colors.onSurface else colors.onSurfaceVariant,
-                )
+            Box(Modifier.heightIn(min = 48.dp).selectable(active, role = Role.Tab, onClick = { onSelect(tab) }),
+                contentAlignment = Alignment.Center) {
+                EditorialText(stringResource(label), 15, Modifier.padding(bottom = 2.dp),
+                    color = if (active) colors.accent else colors.ink, weight = if (active) FontWeight.Bold else FontWeight.Medium)
+                if (active) Box(Modifier.align(Alignment.BottomStart).width(20.dp).height(3.dp)
+                    .background(colors.accent, RoundedCornerShape(2.dp)))
             }
         }
     }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
 }
 
 @Composable
@@ -1127,13 +1146,13 @@ private fun TrackRow(
     rank: Int? = null,
     onClick: () -> Unit
 ) {
-    val colors = MaterialTheme.colorScheme
-    val rowShape = RoundedCornerShape(13.dp)
+    val colors = LocalEditorialColors.current
+    val rowShape = RoundedCornerShape(8.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(rowShape)
-            .then(if (active) Modifier.background(colors.primary.copy(alpha = .09f)) else Modifier),
+            .then(if (active) Modifier.background(colors.accent.copy(alpha = .09f)) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -1145,39 +1164,37 @@ private fun TrackRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (rank != null) {
-                Text(
-                    rank.toString(),
+                EditorialText(
+                    rank.toString(), 12,
                     modifier = Modifier.width(30.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (active) colors.primary else colors.onSurfaceVariant
+                    color = if (active) colors.accent else colors.muted
                 )
             }
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.surfaceContainerHigh),
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(colors.panel),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(painterResource(R.drawable.music_note), null, tint = colors.onSurfaceVariant)
+                Icon(painterResource(R.drawable.music_note), null, tint = colors.muted)
                 if (track.artUri != null) {
                     ListArtwork(track.artUri, null, Modifier.size(48.dp), 48.dp)
                 }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    track.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (active) colors.primary else colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                EditorialText(
+                    track.title, 14,
+                    weight = FontWeight.SemiBold,
+                    color = if (active) colors.accent else colors.ink,
+                    maxLines = 1
                 )
                 val sub = remember(track.artist, track.album) {
                     listOf(track.artist, track.album).filter { it.isNotBlank() }.joinToString(" · ")
                 }
                 if (sub.isNotEmpty()) {
-                    Text(sub, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    EditorialText(sub, 12, color = colors.muted, maxLines = 1)
                 }
             }
             if (track.durationMillis > 0) {
@@ -1186,10 +1203,9 @@ private fun TrackRow(
                     val total = track.durationMillis / 1000
                     "%d:%02d".format(total / 60, total % 60)
                 }
-                Text(
-                    duration,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurfaceVariant
+                EditorialText(
+                    duration, 12,
+                    color = colors.muted
                 )
             }
         }
@@ -1213,7 +1229,7 @@ private fun LazyListScope.neteaseTracksSection(
         val context = LocalContext.current
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { TrackRow(track, track.mediaId == activeId) { onPlay(track, tracks) } }
-            if (link != null) TextButton(onClick = {
+            if (link != null) EditorialAction(stringResource(R.string.netease_open_official), onClick = {
                 try {
                     uriHandler.openUri(link)
                 } catch (_: ActivityNotFoundException) {
@@ -1221,7 +1237,7 @@ private fun LazyListScope.neteaseTracksSection(
                 } catch (_: IllegalArgumentException) {
                     Toast.makeText(context, R.string.netease_no_browser, Toast.LENGTH_SHORT).show()
                 }
-            }) { Text(stringResource(R.string.netease_open_official)) }
+            })
         }
     }
 }
@@ -1232,11 +1248,11 @@ private fun NeteaseStatus(content: NeteaseContent<*>?, onRetry: () -> Unit) {
     Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
             error != null -> {
-                Text(stringResource(error))
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.online_retry)) }
+                EditorialText(stringResource(error), 13)
+                EditorialAction(stringResource(R.string.online_retry), onClick = onRetry)
             }
-            content?.items == null -> CircularProgressIndicator()
-            else -> Text(stringResource(R.string.netease_empty))
+            content?.items == null -> EditorialText(stringResource(R.string.online_editorial_loading), 13)
+            else -> EditorialText(stringResource(R.string.netease_empty), 13)
         }
     }
 }
