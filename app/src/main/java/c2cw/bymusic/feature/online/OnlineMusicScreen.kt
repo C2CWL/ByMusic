@@ -46,6 +46,7 @@ import io.github.suqi8.coui.kmp.basic.Button
 import androidx.compose.material3.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -93,6 +94,13 @@ import c2cw.bymusic.core.domain.online.QualityRequest
 import c2cw.bymusic.core.domain.online.QualityTier
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.presentation.components.MiniPlayerBarHost
+import c2cw.bymusic.feature.kugou.data.KUGOU_SOURCE
+import c2cw.bymusic.feature.kugou.data.KugouShelf
+import c2cw.bymusic.feature.kugou.presentation.KugouDiscoveryViewModel
+import c2cw.bymusic.feature.kugou.presentation.KugouSectionStatus
+import c2cw.bymusic.feature.kugou.presentation.discoveryShelves
+import c2cw.bymusic.feature.kugou.presentation.kugouShelf
+import org.koin.androidx.compose.koinViewModel
 import c2cw.bymusic.feature.recognition.domain.RecognitionPluginInfo
 import c2cw.bymusic.feature.recognition.presentation.RecognitionEntryButton
 import c2cw.bymusic.feature.recognition.presentation.RecognitionEntrySection
@@ -101,7 +109,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class OnlineTab { SEARCH, DISCOVER, CHARTS }
+private enum class OnlineTab { DISCOVER, CHARTS, RADIO, SEARCH }
+private enum class CatalogSource { KUGOU, PLUGINS }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -133,6 +142,7 @@ fun SharedTransitionScope.OnlineMusicScreen(
     onPlay: (track: CuteTrack, queue: List<CuteTrack>) -> Unit,
     musicState: MusicState,
     onManagePlugins: () -> Unit,
+    onKugouAccount: () -> Unit,
     recognitionPlugins: List<RecognitionPluginInfo> = emptyList(),
     onStartRecognition: () -> Unit = {},
     onOpenRecognitionHistory: () -> Unit = {},
@@ -140,18 +150,40 @@ fun SharedTransitionScope.OnlineMusicScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
-    var selectedTab by rememberSaveable { mutableStateOf(OnlineTab.SEARCH) }
+    var selectedTab by rememberSaveable { mutableStateOf(OnlineTab.DISCOVER) }
+    var catalog by rememberSaveable { mutableStateOf(CatalogSource.KUGOU) }
+    var kugouQuery by rememberSaveable { mutableStateOf("") }
+    val useKugou = catalog == CatalogSource.KUGOU
+    val kugou: KugouDiscoveryViewModel = koinViewModel()
+    val sections by kugou.sections.collectAsStateWithLifecycle()
+    val detail by kugou.detail.collectAsStateWithLifecycle()
+    val hits by kugou.search.collectAsStateWithLifecycle()
+    val account by kugou.user.collectAsStateWithLifecycle()
+    val kugouDetail = detail.takeIf { useKugou }
+    var accountReady by remember { mutableStateOf(false) }
+    LaunchedEffect(discoverAllowed, useKugou) {
+        if (discoverAllowed && useKugou) accountReady = kugou.prepare()
+    }
+    LaunchedEffect(discoverAllowed, useKugou, selectedTab, account, accountReady) {
+        if (!discoverAllowed || !useKugou) return@LaunchedEffect
+        when (selectedTab) {
+            OnlineTab.DISCOVER -> discoveryShelves.forEach { if (!it.needsLogin || (accountReady && account != null)) kugou.load(it) }
+            OnlineTab.CHARTS -> kugou.load(KugouShelf.CHARTS)
+            OnlineTab.RADIO -> kugou.load(KugouShelf.RADIO)
+            OnlineTab.SEARCH -> Unit
+        }
+    }
     val chartPlugin = state.chartPlugins.firstOrNull { it.id == state.charts.pluginId }
         ?: state.chartPlugins.firstOrNull()
     val discoverPlugin = state.discoverPlugins.firstOrNull { it.id == state.discover.pluginId }
         ?: state.discoverPlugins.firstOrNull()
-    val showCharts = selectedTab == OnlineTab.CHARTS && chartPlugin != null
-    val showDiscover = selectedTab == OnlineTab.DISCOVER && discoverPlugin != null
+    val showCharts = !useKugou && selectedTab == OnlineTab.CHARTS && chartPlugin != null
+    val showDiscover = !useKugou && selectedTab == OnlineTab.DISCOVER && discoverPlugin != null
     val chart = state.charts.chart.takeIf { showCharts }
     val discoverSheet = state.discover.detail?.takeIf { showDiscover }
     val playerOwnsBack = LocalPlayerSheet.current?.ownsBack == true
-    BackHandler(enabled = (chart != null || discoverSheet != null) && !playerOwnsBack) {
-        if (chart != null) onCloseChart() else onCloseDiscoverSheet()
+    BackHandler(enabled = (chart != null || discoverSheet != null || kugouDetail != null) && !playerOwnsBack) {
+        if (kugouDetail != null) kugou.close() else if (chart != null) onCloseChart() else onCloseDiscoverSheet()
     }
     LaunchedEffect(showCharts, chartsAllowed, chartPlugin?.id) {
         if (showCharts && chartsAllowed && chartPlugin != null) onSelectChartPlugin(chartPlugin.id)
@@ -164,7 +196,9 @@ fun SharedTransitionScope.OnlineMusicScreen(
     val discoverList = rememberLazyListState()
     val chartDetailList = key(chart) { rememberLazyListState() }
     val discoverDetailList = key(discoverSheet?.sheet?.item?.get("id")?.toString()) { rememberLazyListState() }
+    val kugouList = key(selectedTab, kugouDetail?.item?.id) { rememberLazyListState() }
     val listState = when {
+        useKugou -> kugouList
         chart != null -> chartDetailList
         discoverSheet != null -> discoverDetailList
         showCharts -> chartsList
@@ -189,14 +223,15 @@ fun SharedTransitionScope.OnlineMusicScreen(
             topBar = {
                 Column(drawer.pushed) {
                     SmallTopAppBar(
-                        title = chart?.title ?: discoverSheet?.title ?: stringResource(R.string.online_music),
+                        title = kugouDetail?.item?.title ?: chart?.title ?: discoverSheet?.title ?: stringResource(R.string.online_music),
                         color = colors.background,
                         showDivider = false,
                         navigationIcon = {
                             val openDrawer = onOpenDrawer
-                            val atRoot = chart == null && discoverSheet == null
+                            val atRoot = chart == null && discoverSheet == null && kugouDetail == null
                             IconButton(
                                 onClick = when {
+                                    kugouDetail != null -> kugou::close
                                     chart != null -> onCloseChart
                                     discoverSheet != null -> onCloseDiscoverSheet
                                     openDrawer != null -> openDrawer
@@ -216,8 +251,16 @@ fun SharedTransitionScope.OnlineMusicScreen(
                             }
                         }
                     )
-                    if (chart == null && discoverSheet == null && (chartPlugin != null || discoverPlugin != null)) {
-                        OnlineTabSelector(selectedTab) { tab ->
+                    if (chart == null && discoverSheet == null && kugouDetail == null) {
+                        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = useKugou, onClick = { catalog = CatalogSource.KUGOU },
+                                label = { Text(stringResource(R.string.kugou_brand)) })
+                            FilterChip(selected = !useKugou, onClick = {
+                                catalog = CatalogSource.PLUGINS
+                                if (selectedTab == OnlineTab.RADIO) selectedTab = OnlineTab.DISCOVER
+                            }, label = { Text(stringResource(R.string.kugou_plugin_sources)) })
+                        }
+                        OnlineTabSelector(selectedTab, hasRadio = useKugou) { tab ->
                             if (tab != OnlineTab.SEARCH) focus.clearFocus()
                             selectedTab = tab
                         }
@@ -245,7 +288,50 @@ fun SharedTransitionScope.OnlineMusicScreen(
                 ),
                 verticalArrangement = Arrangement.Top
             ) {
-                when (selectedTab) {
+                if (useKugou) {
+                    if (!discoverAllowed) return@LazyColumn
+                    when {
+                        kugouDetail != null -> {
+                            val tracks = kugouDetail.section.content?.songs.orEmpty()
+                            if (tracks.isEmpty()) item {
+                                KugouSectionStatus(kugouDetail.section) { kugou.open(kugouDetail.kind, kugouDetail.item) }
+                            } else items(tracks, key = { it.mediaId }) { song ->
+                                TrackRow(song, song.mediaId == activeId) { onPlay(song, tracks) }
+                            }
+                        }
+                        selectedTab == OnlineTab.SEARCH -> {
+                            item {
+                                Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(kugouQuery, { kugouQuery = it.take(100) }, Modifier.fillMaxWidth(),
+                                        label = { Text(stringResource(R.string.kugou_search_hint)) }, singleLine = true)
+                                    androidx.compose.material3.Button(enabled = kugouQuery.isNotBlank(), onClick = {
+                                        focus.clearFocus()
+                                        kugou.search(kugouQuery)
+                                    }) { Text(stringResource(R.string.online_search)) }
+                                }
+                            }
+                            hits?.let { result ->
+                                val tracks = result.section.content?.songs.orEmpty()
+                                if (tracks.isEmpty()) item { KugouSectionStatus(result.section) { kugou.search(result.term) } }
+                                else items(tracks, key = { it.mediaId }) { song ->
+                                    TrackRow(song, song.mediaId == activeId) { onPlay(song, tracks) }
+                                }
+                            }
+                        }
+                        else -> {
+                            val shelves = when (selectedTab) {
+                                OnlineTab.CHARTS -> listOf(KugouShelf.CHARTS)
+                                OnlineTab.RADIO -> listOf(KugouShelf.RADIO)
+                                else -> discoveryShelves
+                            }
+                            shelves.filter { !it.needsLogin || account != null || it == KugouShelf.DAILY }.forEach { shelf ->
+                                kugouShelf(shelf, sections[shelf], account != null, onKugouAccount,
+                                    { kugou.load(shelf, refresh = true) }, { kugou.open(shelf, it) }, onPlay)
+                            }
+                        }
+                    }
+                } else when (selectedTab) {
+                    OnlineTab.RADIO -> Unit
                     OnlineTab.CHARTS -> {
                         if (chartPlugin != null) {
                             if (chartsAllowed) {
@@ -399,7 +485,9 @@ fun SharedTransitionScope.OnlineMusicScreen(
                 item(contentType = "footer") {
                     Text(
                         stringResource(
-                            if (selected == null && selectedTab == OnlineTab.SEARCH) R.string.plugins_statement else R.string.online_footer
+                            if (useKugou) R.string.kugou_footer
+                            else if (selected == null && selectedTab == OnlineTab.SEARCH) R.string.plugins_statement
+                            else R.string.online_footer
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
@@ -652,7 +740,7 @@ private fun LazyListScope.chartItems(
 }
 
 @Composable
-private fun OnlineTabSelector(selectedTab: OnlineTab, onSelect: (OnlineTab) -> Unit) {
+private fun OnlineTabSelector(selectedTab: OnlineTab, hasRadio: Boolean, onSelect: (OnlineTab) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(15.dp)
     Row(
@@ -664,11 +752,12 @@ private fun OnlineTabSelector(selectedTab: OnlineTab, onSelect: (OnlineTab) -> U
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        for (tab in OnlineTab.entries) {
+        for (tab in OnlineTab.entries.filter { hasRadio || it != OnlineTab.RADIO }) {
             val label = when (tab) {
                 OnlineTab.SEARCH -> R.string.online_search
                 OnlineTab.DISCOVER -> R.string.online_discover
                 OnlineTab.CHARTS -> R.string.online_charts
+                OnlineTab.RADIO -> R.string.kugou_radio
             }
             val active = selectedTab == tab
             Box(
@@ -1035,7 +1124,7 @@ private fun TrackRow(
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val id = remember(track.mediaId) { OnlineMediaId.parse(track.mediaId) }
-            if (id != null) TrackDownloadButton(track, id)
+            if (id != null && id.pluginId != KUGOU_SOURCE) TrackDownloadButton(track, id)
         }
     }
 }

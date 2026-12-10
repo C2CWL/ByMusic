@@ -94,8 +94,6 @@ private val libraryTiles = listOf(
         TileAccent.GREEN, SettingsScreen.Library),
     SettingsTile(R.drawable.extension, R.string.plugins, R.string.plugins_desc,
         TileAccent.VIOLET, SettingsScreen.Plugins),
-    SettingsTile(R.drawable.library, R.string.kugou_title, R.string.kugou_desc,
-        TileAccent.GREEN, SettingsScreen.Kugou),
     SettingsTile(R.drawable.shield, R.string.online_disclaimer_settings, R.string.online_disclaimer_settings_desc,
         TileAccent.BLUE),
 )

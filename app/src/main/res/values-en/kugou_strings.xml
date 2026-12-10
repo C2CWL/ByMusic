@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="kugou_title">KuGou account</string>
-    <string name="kugou_desc">SMS sign-in, QR sign-in and daily VIP</string>
-    <string name="kugou_service_scope">Sign in to claim eligible KuGou daily VIP rewards. This does not add the KuGou catalog. Auto-claim is off by default and only runs while ByMusic is in the foreground.</string>
+    <string name="kugou_service_scope">Sign in to claim eligible KuGou daily VIP rewards. Auto-claim is off by default and only runs while ByMusic is in the foreground.</string>
     <string name="kugou_signed_in">Signed in to KuGou as %1$s</string>
     <string name="kugou_auto">Auto-claim in foreground</string>
     <string name="kugou_logout">Sign out on this device</string>
@@ -34,4 +33,25 @@
     <string name="kugou_invalid_sms">Enter a valid mobile number and SMS code</string>
     <string name="kugou_no_account_choices">KuGou returned no account choices. Try QR sign-in.</string>
     <string name="kugou_storage_error">Could not access KuGou settings or secure storage. Try again.</string>
+    <string name="bymusic_mode">Music mode</string>
+    <string name="bymusic_local_mode">Local music</string>
+    <string name="kugou_brand">KuGou Music</string>
+    <string name="kugou_plugin_sources">Plugin sources</string>
+    <string name="kugou_personal">Personal mix</string>
+    <string name="kugou_new_music">New releases</string>
+    <string name="kugou_card_1">Made for you</string>
+    <string name="kugou_card_2">Timeless classics</string>
+    <string name="kugou_card_3">Popular picks</string>
+    <string name="kugou_card_4">Hidden gems</string>
+    <string name="kugou_card_5">Trending now</string>
+    <string name="kugou_card_6">VIP picks</string>
+    <string name="kugou_radio">Radio</string>
+    <string name="kugou_load_catalog">Load KuGou Music</string>
+    <string name="kugou_catalog_sign_in">Sign in to KuGou to see daily and personalized picks.</string>
+    <string name="kugou_catalog_empty">No content was returned by KuGou</string>
+    <string name="kugou_search_hint">Search KuGou for songs or artists</string>
+    <string name="kugou_footer">Online content is supplied by KuGou and subject to licensing, region, and account restrictions.</string>
+    <string name="kugou_recognition_disclosure">Starting records up to %1$d seconds of nearby sound and uploads the clip to KuGou for song recognition. Make sure there is no private audio nearby.</string>
+    <string name="kugou_recognition_continue">Agree and start recognition</string>
+    <string name="kugou_recognition_play">Play via KuGou</string>
 </resources>

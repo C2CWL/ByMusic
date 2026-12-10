@@ -254,6 +254,7 @@ fun Nav(
                                         )
                                     )
                                 },
+                                onKugouAccount = { backStack.navigate(Screen.Settings(com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen.Kugou)) },
                                 onManagePlugins = {
                                     backStack.navigate(
                                         Screen.Settings(
@@ -264,7 +265,7 @@ fun Nav(
                                 musicState = musicState,
                                 recognitionPlugins = recognitionPlugins.map { it.info },
                                 onStartRecognition = {
-                                    backStack.navigate(Screen.Recognition(autoStart = true))
+                                    backStack.navigate(Screen.Recognition(autoStart = false))
                                 },
                                 onOpenRecognitionHistory = {
                                     backStack.navigate(Screen.RecognitionHistory)
@@ -285,7 +286,11 @@ fun Nav(
                             viewModel = koinViewModel<RecognitionViewModel>(),
                             autoStart = key.autoStart,
                             onNavigateBack = backStack::navigateBack,
-                            onOpenHistory = { backStack.navigate(Screen.RecognitionHistory) }
+                            onOpenHistory = { backStack.navigate(Screen.RecognitionHistory) },
+                            onPlayKugou = { track ->
+                                musicViewModel.handlePlayerActions(PlayerActions.PlayFromSource(
+                                    mediaId = track.mediaId, source = PlaySource.ExplicitTracks(listOf(track))))
+                            }
                         )
                         }
                     }

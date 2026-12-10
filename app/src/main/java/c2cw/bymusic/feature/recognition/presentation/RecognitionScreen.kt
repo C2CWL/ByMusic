@@ -1,5 +1,8 @@
 package c2cw.bymusic.feature.recognition.presentation
 
+import c2cw.bymusic.feature.kugou.data.KUGOU_RECOGNITION_ID
+import c2cw.bymusic.feature.kugou.data.kugouTrack
+import c2cw.bymusic.core.domain.model.CuteTrack
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -89,7 +92,8 @@ fun RecognitionRoute(
     viewModel: RecognitionViewModel,
     autoStart: Boolean,
     onNavigateBack: () -> Unit,
-    onOpenHistory: () -> Unit
+    onOpenHistory: () -> Unit,
+    onPlayKugou: (CuteTrack) -> Unit,
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -104,7 +108,25 @@ fun RecognitionRoute(
         viewModel.onPermissionResult(granted)
     }
 
-    val start = { viewModel.start(permissionGranted = context.hasMicPermission()) }
+    var confirmUpload by rememberSaveable { mutableStateOf(false) }
+    val start = {
+        if (plugins.any { it.id == KUGOU_RECOGNITION_ID }) confirmUpload = true
+        else viewModel.start(permissionGranted = context.hasMicPermission())
+    }
+    if (confirmUpload) {
+        AlertDialog(
+            onDismissRequest = { confirmUpload = false },
+            title = { Text(stringResource(R.string.recognition_title)) },
+            text = { Text(stringResource(R.string.kugou_recognition_disclosure, DEFAULT_SECONDS)) },
+            confirmButton = { TextButton(onClick = {
+                confirmUpload = false
+                viewModel.start(permissionGranted = context.hasMicPermission())
+            }) { Text(stringResource(R.string.kugou_recognition_continue)) } },
+            dismissButton = { TextButton(onClick = { confirmUpload = false }) {
+                Text(stringResource(R.string.recognition_permission_deny))
+            } },
+        )
+    }
 
     LaunchedEffect(Unit) {
         if (autoStart && !autoStartConsumed) {
@@ -115,7 +137,8 @@ fun RecognitionRoute(
 
     // Foreground only: leaving the screen (home button, screen off) stops the microphone.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (viewModel.state.value is RecognitionState.Recording) viewModel.cancel()
+        if (viewModel.state.value is RecognitionState.Recording ||
+            viewModel.state.value is RecognitionState.Identifying) viewModel.cancel()
     }
 
     RecognitionScreen(
@@ -132,6 +155,7 @@ fun RecognitionRoute(
             viewModel.cancel()
             onOpenHistory()
         },
+        onPlayKugou = onPlayKugou,
         onStart = start,
         onCancel = viewModel::cancel,
         onDone = viewModel::reset,
@@ -165,7 +189,8 @@ fun RecognitionScreen(
     onSelectPlugin: (String) -> Unit,
     onAllowPermission: () -> Unit,
     onDenyPermission: () -> Unit,
-    onOpenSystemSettings: () -> Unit
+    onOpenSystemSettings: () -> Unit,
+    onPlayKugou: (CuteTrack) -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -238,6 +263,7 @@ fun RecognitionScreen(
                 is RecognitionState.Success -> ResultContent(
                     song = current.song,
                     onAgain = onStart,
+                    onPlayKugou = onPlayKugou,
                     onDone = onNavigateBack
                 )
 
@@ -441,7 +467,9 @@ private fun IdentifyingContent(pluginName: String, onCancel: () -> Unit) {
 }
 
 @Composable
-private fun ResultContent(song: RecognizedSong, onAgain: () -> Unit, onDone: () -> Unit) {
+private fun ResultContent(song: RecognizedSong, onAgain: () -> Unit, onDone: () -> Unit, onPlayKugou: (CuteTrack) -> Unit) {
+    val kuGouTrack = if (song.sourcePluginId == KUGOU_RECOGNITION_ID)
+        kugouTrack(song.platformSongId, song.title, song.artist, song.album, song.artworkUrl, song.durationMs ?: 0) else null
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -479,7 +507,11 @@ private fun ResultContent(song: RecognizedSong, onAgain: () -> Unit, onDone: () 
             leadingIcon = { Icon(painterResource(R.drawable.mic), null, Modifier.size(16.dp)) }
         )
         Spacer(Modifier.height(16.dp))
-        // The three follow-up actions need the library matcher and the music-source plugin
+        if (kuGouTrack != null) {
+            OutlinedButton(onClick = { onPlayKugou(kuGouTrack) }) { Text(stringResource(R.string.kugou_recognition_play)) }
+            Spacer(Modifier.height(12.dp))
+        }
+        // The remaining follow-up actions need the library matcher and the music-source plugin
         // runtime; they are shown disabled until those land in a later PR.
         RecognitionCard {
             RecognitionRow(

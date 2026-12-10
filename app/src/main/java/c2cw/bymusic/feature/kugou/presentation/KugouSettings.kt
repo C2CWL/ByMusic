@@ -23,7 +23,7 @@ import c2cw.bymusic.feature.kugou.data.validMobile
 import c2cw.bymusic.feature.kugou.data.validSmsCode
 
 @Composable
-private fun noticeText(notice: KugouNotice): String = if (notice.resource == R.string.kugou_service_error) {
+internal fun noticeText(notice: KugouNotice): String = if (notice.resource == R.string.kugou_service_error) {
     val operation = stringResource(notice.args[0] as Int)
     stringResource(notice.resource, operation, notice.args[1])
 } else if (notice.args.isEmpty()) stringResource(notice.resource)

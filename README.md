@@ -1,6 +1,6 @@
 # ByMusic
 
-独立维护的开源 Android 音乐播放器。支持本地曲库、歌词、播放队列、自定义播放器样式，也可按需启用在线音乐插件。
+独立维护的开源 Android 音乐播放器。支持本地曲库、歌词、播放队列、自定义播放器样式，侧边栏可在本地音乐和在线音乐之间切换。在线模式可使用酷狗发现、榜单、电台和搜索，也保留 MusicFree 插件音源。听歌识曲需确认后才会录音并发送给酷狗。
 
 - [下载 ByMusic](https://github.com/C2CWL/ByMusic/releases) · [提交问题](https://github.com/C2CWL/ByMusic/issues)
 - Android 9 及以上。应用 ID：`c2cw.bymusic`。

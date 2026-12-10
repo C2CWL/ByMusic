@@ -437,6 +437,7 @@ private fun SharedTransitionScope.LibrarySectionContent(
                         )
                     )
                 },
+                onKugouAccount = { onNavigate(Screen.Settings(com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen.Kugou)) },
                 onManagePlugins = {
                     onNavigate(
                         Screen.Settings(
@@ -446,7 +447,7 @@ private fun SharedTransitionScope.LibrarySectionContent(
                 },
                 musicState = musicState,
                 recognitionPlugins = recognitionPlugins.map { it.info },
-                onStartRecognition = { onNavigate(Screen.Recognition(autoStart = true)) },
+                onStartRecognition = { onNavigate(Screen.Recognition(autoStart = false)) },
                 onOpenRecognitionHistory = { onNavigate(Screen.RecognitionHistory) },
                 onOpenDrawer = onOpenDrawer,
             )

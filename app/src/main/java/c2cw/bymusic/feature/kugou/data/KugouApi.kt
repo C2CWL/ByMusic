@@ -9,6 +9,12 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
+import kotlin.coroutines.resumeWithException
+import kotlin.coroutines.resume
 import c2cw.bymusic.core.data.plugin.PluginRedirects
 import org.json.JSONException
 import org.json.JSONObject
@@ -28,7 +34,7 @@ internal fun requireOk(data: JSONObject, operation: Int) {
 }
 
 private const val WEB = "https://login-user.kugou.com"
-private const val GATEWAY = "https://gateway.kugou.com"
+internal const val GATEWAY = "https://gateway.kugou.com"
 private const val WEB_SALT = "NVPh5oo715z5DIWAeQlhMDsWXXQV4hwt"
 internal const val LITE_SALT = "LnT6xpN3khm36zse0QzvmgTZ3waWdRSA"
 internal class KugouError(val resource: Int, val args: List<Any> = emptyList()) : Exception()
@@ -44,8 +50,15 @@ internal class QrTicket(val key: String, val png: ByteArray)
 private fun md5(value: String) = MessageDigest.getInstance("MD5").digest(value.toByteArray())
 private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it.toInt() and 255) }
 internal fun kugouSignature(query: Map<String, String>, body: String, web: Boolean): String {
-    val salt = if (web) WEB_SALT else LITE_SALT
-    return hex(md5(salt + query.toSortedMap().entries.joinToString("") { "${it.key}=${it.value}" } + body + salt))
+    return kugouBinarySignature(query, body.toByteArray(), if (web) WEB_SALT else LITE_SALT)
+}
+
+internal fun kugouBinarySignature(query: Map<String, String>, body: ByteArray, salt: String = LITE_SALT): String {
+    val hash = MessageDigest.getInstance("MD5")
+    hash.update(salt.toByteArray())
+    for ((key, value) in query.toSortedMap()) hash.update("$key=$value".toByteArray())
+    hash.update(body)
+    return hex(hash.digest(salt.toByteArray()))
 }
 
 internal class KugouApi(client: OkHttpClient) {
@@ -53,9 +66,10 @@ internal class KugouApi(client: OkHttpClient) {
     private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
         .replace("+", "%20").replace("*", "%2A").replace("%7E", "~")
 
-    internal fun call(host: String, path: String, extra: Map<String, String>,
+    internal suspend fun call(host: String, path: String, extra: Map<String, String>,
                      session: KgSession? = null, method: String = "GET",
-                     body: JSONObject? = null, headers: Map<String, String> = emptyMap()): JSONObject {
+                     body: JSONObject? = null, headers: Map<String, String> = emptyMap(),
+                     pcm: ByteArray? = null, salt: String = if (host == WEB) WEB_SALT else LITE_SALT): JSONObject {
         val dfid = "-"
         val mid = BigInteger(1, md5(dfid)).toString()
         val user = session?.user ?: "0"
@@ -65,12 +79,12 @@ internal class KugouApi(client: OkHttpClient) {
             "clienttime" to (System.currentTimeMillis() / 1000).toString())
         if (token.isNotEmpty()) query["token"] = token
         query.putAll(extra)
-        val payload = body?.toString().orEmpty()
-        query["signature"] = kugouSignature(query, payload, web = host == WEB)
+        val payload = pcm ?: body?.toString().orEmpty().toByteArray()
+        query["signature"] = kugouBinarySignature(query, payload, salt)
         val qs = query.entries.joinToString("&") { "${encode(it.key)}=${encode(it.value)}" }
         val request = Request.Builder().url("$host$path?$qs")
             .tag(PluginRedirects::class.java, PluginRedirects(follow = false))
-            .method(method, if (method == "POST") payload.toRequestBody(JSON) else null)
+            .method(method, if (method == "POST") payload.toRequestBody(if (pcm == null) JSON else "application/octet-stream".toMediaType()) else null)
             .header("User-Agent", "Android15-1070-11083-46-0-DiscoveryDRADProtocol-wifi")
             .header("dfid", dfid).header("mid", mid).header("clienttime", query.getValue("clienttime"))
             .header("kg-rc", "1").header("kg-thash", "5d816a0").header("kg-rec", "1")
@@ -78,7 +92,7 @@ internal class KugouApi(client: OkHttpClient) {
             .header("Cookie", "userid=$user; token=$token; vip_type=0; vip_token=")
             .apply { headers.forEach { (key, value) -> header(key, value) } }.build()
         val json = try {
-            client.newCall(request).execute().use { response ->
+            execute(request) { response ->
                 if (!response.isSuccessful) throw KugouError(R.string.kugou_http_error, listOf(response.code))
                 val source = response.body?.source() ?: throw KugouError(R.string.kugou_invalid_response)
                 if (source.request(1_048_577L)) throw KugouError(R.string.kugou_invalid_response)
@@ -94,6 +108,19 @@ internal class KugouApi(client: OkHttpClient) {
             json
         } ?: json
     }
+
+    private suspend fun <T> execute(request: Request, read: (Response) -> T): T =
+        suspendCancellableCoroutine { continuation ->
+            val call = client.newCall(request)
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) = continuation.resumeWithException(e)
+                override fun onResponse(call: Call, response: Response) {
+                    val result = runCatching { response.use(read) }
+                    continuation.resumeWith(result)
+                }
+            })
+        }
 
     suspend fun createQr() = withContext(Dispatchers.IO) {
         val data = call(WEB, "/v2/qrcode", mapOf("appid" to "1001", "clientver" to "11040", "type" to "1",

@@ -86,6 +86,11 @@ internal class KugouAccount(
         }
     }
 
+    suspend fun currentSession(): KgSession? {
+        load()
+        return mutex.withLock { session }
+    }
+
     suspend fun save(account: KgSession) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key(true)) }

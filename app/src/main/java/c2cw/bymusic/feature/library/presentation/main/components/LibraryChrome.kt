@@ -344,7 +344,17 @@ fun LibraryDrawerSheet(
                     open(Screen.Settings(SettingsScreen.Playback))
                 }
             }
-            DrawerGroup(R.string.library) {
+            DrawerGroup(R.string.bymusic_mode) {
+                DrawerRow(R.string.bymusic_local_mode, R.drawable.library, colors.secondary,
+                    selectionColor = selectionColor, selected = selectedSection != LibrarySection.Online) {
+                    select(LibrarySection.Tracks)
+                }
+                DrawerRow(R.string.online_music, R.drawable.cloud, colors.primary,
+                    selectionColor = selectionColor, selected = selectedSection == LibrarySection.Online) {
+                    select(LibrarySection.Online)
+                }
+            }
+            if (selectedSection != LibrarySection.Online) DrawerGroup(R.string.library) {
                 DrawerRow(
                     label = R.string.tracks,
                     icon = R.drawable.music_note,
@@ -395,13 +405,12 @@ fun LibraryDrawerSheet(
                 ) { select(LibrarySection.Favorites) }
             }
             DrawerGroup(R.string.drawer_tools_heading) {
-                DrawerRow(
-                    label = R.string.online_music,
-                    icon = R.drawable.cloud,
-                    accent = colors.primary,
-                    selectionColor = selectionColor,
-                    selected = selectedSection == LibrarySection.Online,
-                ) { select(LibrarySection.Online) }
+                DrawerRow(R.string.kugou_title, R.drawable.cloud, colors.primary) {
+                    open(Screen.Settings(SettingsScreen.Kugou))
+                }
+                DrawerRow(R.string.recognition_title, R.drawable.mic, colors.tertiary) {
+                    open(Screen.Recognition(autoStart = false))
+                }
                 DrawerRow(R.string.drawer_scan_music, R.drawable.library, colors.secondary) {
                     closeThen(onScan)
                 }

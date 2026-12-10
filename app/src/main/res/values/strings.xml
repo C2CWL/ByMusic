@@ -400,9 +400,9 @@
 
     <!-- Plugins (MusicFree format). ByMusic ships no source and no plugin. -->
     <string name="plugins">插件</string>
-    <string name="plugins_desc">导入 MusicFree 格式的插件，App 本身不内置任何音源</string>
-    <string name="plugins_statement">使用 MusicFree 格式的插件，App 本身不内置任何音源。</string>
-    <string name="plugins_statement_detail">在线音乐、搜索和播放地址全部来自你自己导入的插件。ByMusic 不提供、不推荐、也不内置任何插件或订阅地址。</string>
+    <string name="plugins_desc">导入 MusicFree 格式的插件来添加其他音源</string>
+    <string name="plugins_statement">插件音源支持 MusicFree 格式。</string>
+    <string name="plugins_statement_detail">插件音源的搜索结果和播放地址来自你自己导入的插件。ByMusic 不内置、不推荐第三方插件或订阅地址。</string>
     <string name="plugins_trust_note">插件能联网、能在 ByMusic 里执行代码，只装你信得过的。插件不会自动更新，更新前会再让你确认一次。</string>
     <string name="plugins_sandbox_note">插件在隔离环境里运行：读不到 App 和手机里的文件，只能访问公网 https 地址，单次运行有时间和内存上限。</string>
     <string name="plugins_empty">还没有插件。点右上角“导入”，选择本地文件或输入链接。</string>
@@ -464,14 +464,14 @@
     <string name="plugins_partial">部分功能用不了：它要用 %1$s，这一版还不支持。</string>
     <string name="plugins_variables_hint">插件声明的变量（例如账号、密钥），只保存在这台设备上。</string>
     <string name="online_no_plugin_title">还没有插件</string>
-    <string name="online_no_plugin_body">在线音乐要先导入插件。ByMusic 不提供、也不推荐任何插件。没装插件时，ByMusic 和以前一样，不会联网。</string>
+    <string name="online_no_plugin_body">选择插件音源时，需要先导入 MusicFree 插件。你也可以切换到酷狗音源。</string>
     <string name="online_go_import">去导入插件</string>
     <string name="online_manage_plugins">管理插件</string>
     <string name="online_search_hint">在 %1$s 里搜歌</string>
     <string name="online_search">搜索</string>
     <string name="online_load_more">加载更多</string>
     <string name="online_no_results">没有搜到结果</string>
-    <string name="online_footer">内容全部来自你导入的插件</string>
+    <string name="online_footer">插件音源的内容来自你导入的插件</string>
     <string name="no_fav_tracks">暂无收藏曲目</string>
     <string name="online_download_quality_value">音质：%1$s</string>
     <string name="online_download_quality_auto">自动</string>
