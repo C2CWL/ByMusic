@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="netease_brand">网易云音乐</string>
+    <string name="netease_search_hint">搜索网易云音乐的歌曲或歌手</string>
+    <string name="netease_footer">网易云音乐提供公开歌单、榜单和搜索。只有服务返回完整播放地址时才会在 ByMusic 内播放，也可手动打开官网。</string>
+    <string name="netease_empty">网易云音乐没有返回可展示的内容</string>
+    <string name="netease_network_error">无法连接网易云音乐，请检查网络设置</string>
+    <string name="netease_response_error">网易云音乐未返回有效结果</string>
+    <string name="netease_unavailable">网易云音乐暂未提供完整播放地址，可点「官网」查看</string>
+    <string name="netease_open_official">官网</string>
+    <string name="netease_no_browser">没有可打开网易云音乐链接的应用</string>
+</resources>

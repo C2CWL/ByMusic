@@ -1,6 +1,7 @@
 package c2cw.bymusic.app.di
 
 import androidx.room.Room
+import c2cw.bymusic.R
 import com.sosauce.chocola.app.App
 import com.sosauce.chocola.core.data.audio.EqualizerManager
 import c2cw.bymusic.core.data.auto.AndroidAutoHelper
@@ -75,6 +76,9 @@ import c2cw.bymusic.feature.kugou.data.KugouAccount
 import c2cw.bymusic.feature.kugou.data.KugouApi
 import c2cw.bymusic.feature.kugou.data.KugouCatalog
 import c2cw.bymusic.feature.kugou.data.KUGOU_SOURCE
+import c2cw.bymusic.feature.netease.NETEASE_SOURCE
+import c2cw.bymusic.feature.netease.NeteaseCatalog
+import c2cw.bymusic.feature.netease.NeteaseViewModel
 import c2cw.bymusic.feature.kugou.presentation.KugouDiscoveryViewModel
 import c2cw.bymusic.feature.kugou.presentation.KugouViewModel
 import okhttp3.OkHttpClient
@@ -110,8 +114,7 @@ val appModule = module {
             .readTimeout(30, TimeUnit.SECONDS)
         access.createClient(builder)
     }
-    // MusicFree-format plugins imported by the user. ByMusic ships no plugin and no source;
-    // without an imported plugin nothing here makes a network request.
+    // MusicFree-format plugins are imported by the user, separately from built-in sources.
     single<PluginHttpClient> { OkHttpPluginHttpClient(get()) }
     single {
         val app = androidApplication()
@@ -141,15 +144,21 @@ val appModule = module {
     single<OnlineMediaResolver> {
         val plugins = PluginOnlineMediaResolver(get(), androidApplication()::getString)
         val kugou = get<KugouCatalog>()
+        val netease = get<NeteaseCatalog>()
+        val neteaseUnavailable = androidApplication().getString(R.string.netease_unavailable)
         object : OnlineMediaResolver {
             override suspend fun resolve(request: ResolveRequest) =
-                if (request.id.pluginId == KUGOU_SOURCE) {
-                    try {
-                        kugou.resolve(request.id)
-                    } catch (_: c2cw.bymusic.feature.kugou.data.KugouError) {
-                        throw c2cw.bymusic.core.domain.online.OnlineResolveException("KuGou rejected the playback request")
+                when (request.id.pluginId) {
+                    NETEASE_SOURCE -> netease.resolve(request.id, neteaseUnavailable)
+                    KUGOU_SOURCE -> {
+                        try {
+                            kugou.resolve(request.id)
+                        } catch (_: c2cw.bymusic.feature.kugou.data.KugouError) {
+                            throw c2cw.bymusic.core.domain.online.OnlineResolveException("KuGou rejected the playback request")
+                        }
                     }
-                } else plugins.resolve(request)
+                    else -> plugins.resolve(request)
+                }
         }
     }
     single<OnlineLyricsProvider> { PluginOnlineLyricsProvider(get()) }
@@ -159,6 +168,8 @@ val appModule = module {
     viewModelOf(::KugouViewModel)
     single { KugouCatalog(get(), get()) }
     viewModelOf(::KugouDiscoveryViewModel)
+    single { NeteaseCatalog(get()) }
+    viewModelOf(::NeteaseViewModel)
     single { OnlineSearchHistoryStore(androidApplication(), get()) }
     viewModelOf(::OnlineSearchViewModel)
 

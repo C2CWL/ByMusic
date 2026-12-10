@@ -3,7 +3,7 @@
     <!-- 效果图 06：首次使用说明 -->
     <string name="online_disclaimer_title">用在线音乐前，先看这几条</string>
     <string name="online_disclaimer_1_lead">ByMusic 在线模式可使用</string>
-    <string name="online_disclaimer_1_bold">酷狗音源</string>
+    <string name="online_disclaimer_1_bold">酷狗、网易云音乐</string>
     <string name="online_disclaimer_1_tail">或你自行导入的 MusicFree 插件。</string>
     <string name="online_disclaimer_2">搜索、推荐和播放由所选服务或插件提供；曲目能否播放由该来源决定。</string>
     <string name="online_disclaimer_3">请尊重版权、支持正版。下载的文件只供个人使用，不要传播。</string>
