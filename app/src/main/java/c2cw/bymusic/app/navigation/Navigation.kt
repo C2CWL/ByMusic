@@ -56,6 +56,7 @@ import c2cw.bymusic.core.domain.player.PlayerActions
 import c2cw.bymusic.core.domain.player.PlaySource
 import c2cw.bymusic.core.presentation.player.MusicViewModel
 import com.sosauce.chocola.app.PlaybackService
+import com.sosauce.chocola.app.App
 import c2cw.bymusic.core.domain.player.LaunchPlayback
 import c2cw.bymusic.core.domain.player.LaunchPlaybackAction
 import c2cw.bymusic.core.domain.player.launchPlaybackAction
@@ -112,6 +113,17 @@ fun Nav(
     }
     val musicState by musicViewModel.musicState.collectAsStateWithLifecycle()
 
+    val networkAccess = (context.applicationContext as App).networkAccess
+    val network by networkAccess.status.collectAsStateWithLifecycle()
+    val controllerConnected by musicViewModel.isControllerConnected.collectAsStateWithLifecycle()
+    LaunchedEffect(network.blocked, controllerConnected, musicState.track.mediaId) {
+        if (network.blocked && controllerConnected) musicViewModel.pauseOnlinePlayback()
+    }
+    LaunchedEffect(network.blocked, network.busy, currentScreen) {
+        if (!network.busy && network.blocked && (currentScreen == Screen.Online || currentScreen is Screen.Recognition)) {
+            if (backStack.size == 1) backStack[0] = Screen.Main else backStack.navigateBack()
+        }
+    }
     val playerSheet = rememberPlayerSheetState()
     if (launchDestination == LaunchPlayback.PREFERENCE_VALUE) {
         val target by PlaybackService.launchPlayback.collectAsStateWithLifecycle()
@@ -213,6 +225,7 @@ fun Nav(
 
                     entry<Screen.Online> { key ->
                         PlayerDockEntry(key) {
+                            if (network.blocked) return@PlayerDockEntry
                             // Mockup 06: shown once, before anything online can happen.
                             val disclaimerAccepted = rememberOnlineDisclaimerAccepted()
                             val disclaimerScope = rememberCoroutineScope()
@@ -282,6 +295,7 @@ fun Nav(
 
                     entry<Screen.Recognition> { key ->
                         PlayerDockEntry(key) {
+                        if (network.blocked) return@PlayerDockEntry
                         RecognitionRoute(
                             viewModel = koinViewModel<RecognitionViewModel>(),
                             autoStart = key.autoStart,

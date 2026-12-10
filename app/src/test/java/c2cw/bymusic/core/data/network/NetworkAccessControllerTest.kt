@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.Dns
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -43,6 +44,25 @@ class NetworkAccessControllerTest {
         val restored = NetworkAccessController(restarted, this, { saved }) { saved = it }
         assertTrue(restored.status.first { !it.busy }.blocked)
         assertThrows(UnknownHostException::class.java) { restarted.protectDns(resolver).lookup("example.com") }
+    }
+
+    @Test
+    fun pickingCurrentModeDoesNotWritePreferencesOrRestartOnlineWork() = runBlocking<Unit> {
+        val gate = NetworkGate { "Network blocked" }
+        var writes = 0
+        var cancellations = 0
+        val controller = NetworkAccessController(gate, this, { true }, { cancellations++ }) { writes++ }
+        controller.status.first { !it.busy }
+        controller.setBlocked(true)
+        assertFalse(controller.status.value.busy)
+        assertEquals(0, writes)
+        assertEquals(1, cancellations)
+
+        controller.setBlocked(false)
+        assertFalse(controller.status.first { !it.busy }.blocked)
+        controller.setBlocked(false)
+        assertFalse(controller.status.value.busy)
+        assertEquals(1, writes)
     }
 
     @Test

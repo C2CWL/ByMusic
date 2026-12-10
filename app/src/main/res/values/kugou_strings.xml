@@ -34,7 +34,8 @@
     <string name="kugou_no_account_choices">酷狗未返回可选账号，可改用扫码登录</string>
     <string name="kugou_storage_error">无法访问酷狗账号设置或安全存储，请重试</string>
     <string name="bymusic_mode">音乐模式</string>
-    <string name="bymusic_local_mode">本地音乐</string>
+    <string name="bymusic_offline_mode">离线模式</string>
+    <string name="bymusic_online_mode">在线模式</string>
     <string name="kugou_brand">酷狗音乐</string>
     <string name="kugou_plugin_sources">插件音源</string>
     <string name="kugou_personal">私人电台</string>

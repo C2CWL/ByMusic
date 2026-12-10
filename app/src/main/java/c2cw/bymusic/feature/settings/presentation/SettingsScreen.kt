@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.sosauce.chocola.app.App
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -222,9 +223,11 @@ fun SettingsScreen(
                 }
 
                 entry<SettingsScreen.Kugou> {
-                    val viewModel = koinViewModel<KugouViewModel>()
+                    val access = (LocalContext.current.applicationContext as App).networkAccess
+                    val network by access.status.collectAsStateWithLifecycle()
                     SettingsSubpage(stringResource(R.string.kugou_title), paddingValues) {
-                        KugouSettings(viewModel)
+                        if (network.blocked) Text(stringResource(R.string.app_network_blocked))
+                        else KugouSettings(koinViewModel<KugouViewModel>())
                     }
                 }
 

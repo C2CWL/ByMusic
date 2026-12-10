@@ -461,6 +461,13 @@ class MusicViewModel(
         }, MoreExecutors.directExecutor())
     }
 
+    /** Preserve the queue and local playback when switching offline. */
+    fun pauseOnlinePlayback() {
+        mediaController?.let { controller ->
+            if (OnlineMediaId.isOnline(controller.currentMediaItem?.mediaId)) controller.pause()
+        }
+    }
+
     private fun resolveTrack(item: MediaItem, local: CuteTrack?): CuteTrack =
         local ?: OnlineTracks.fromSnapshot(item.toSnapshot()) ?: item.toTrack()
 

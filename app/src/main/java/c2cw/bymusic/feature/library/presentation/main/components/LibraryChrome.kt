@@ -240,6 +240,7 @@ private fun DrawerRow(
     accent: Color,
     selectionColor: Color = Color.Transparent,
     selected: Boolean? = null,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -251,7 +252,7 @@ private fun DrawerRow(
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(background)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { selected?.let { this.selected = it } }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -289,6 +290,10 @@ private fun DrawerGroup(label: Int, content: @Composable () -> Unit) {
 fun LibraryDrawerSheet(
     onClose: () -> Unit,
     selectedSection: LibrarySection,
+    online: Boolean,
+    modeBusy: Boolean,
+    modeStorageError: Boolean,
+    onSetOnline: (Boolean) -> Unit,
     groupByFolders: Boolean,
     onGroupByFoldersChange: (Boolean) -> Unit,
     onSelectSection: (LibrarySection) -> Unit,
@@ -345,16 +350,21 @@ fun LibraryDrawerSheet(
                 }
             }
             DrawerGroup(R.string.bymusic_mode) {
-                DrawerRow(R.string.bymusic_local_mode, R.drawable.library, colors.secondary,
-                    selectionColor = selectionColor, selected = selectedSection != LibrarySection.Online) {
-                    select(LibrarySection.Tracks)
+                DrawerRow(R.string.bymusic_offline_mode, R.drawable.library, colors.secondary,
+                    selectionColor = selectionColor, selected = !online, enabled = !modeBusy) {
+                    onSetOnline(false)
                 }
-                DrawerRow(R.string.online_music, R.drawable.cloud, colors.primary,
-                    selectionColor = selectionColor, selected = selectedSection == LibrarySection.Online) {
-                    select(LibrarySection.Online)
+                DrawerRow(R.string.bymusic_online_mode, R.drawable.cloud, colors.primary,
+                    selectionColor = selectionColor, selected = online, enabled = !modeBusy) {
+                    closeThen { onSetOnline(true) }
                 }
+                if (modeBusy || modeStorageError) Text(
+                    text = stringResource(if (modeStorageError) R.string.app_network_storage_error else R.string.app_network_updating),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
             }
-            if (selectedSection != LibrarySection.Online) DrawerGroup(R.string.library) {
+            if (!online) DrawerGroup(R.string.library) {
                 DrawerRow(
                     label = R.string.tracks,
                     icon = R.drawable.music_note,
@@ -405,17 +415,20 @@ fun LibraryDrawerSheet(
                 ) { select(LibrarySection.Favorites) }
             }
             DrawerGroup(R.string.drawer_tools_heading) {
-                DrawerRow(R.string.kugou_title, R.drawable.cloud, colors.primary) {
-                    open(Screen.Settings(SettingsScreen.Kugou))
-                }
-                DrawerRow(R.string.recognition_title, R.drawable.mic, colors.tertiary) {
-                    open(Screen.Recognition(autoStart = false))
-                }
-                DrawerRow(R.string.drawer_scan_music, R.drawable.library, colors.secondary) {
-                    closeThen(onScan)
-                }
-                DrawerRow(R.string.library_setup, R.drawable.folder_rounded, colors.tertiary) {
-                    open(Screen.Settings(SettingsScreen.Library))
+                if (online) {
+                    DrawerRow(R.string.kugou_title, R.drawable.cloud, colors.primary) {
+                        open(Screen.Settings(SettingsScreen.Kugou))
+                    }
+                    DrawerRow(R.string.recognition_title, R.drawable.mic, colors.tertiary) {
+                        open(Screen.Recognition(autoStart = false))
+                    }
+                } else {
+                    DrawerRow(R.string.drawer_scan_music, R.drawable.library, colors.secondary) {
+                        closeThen(onScan)
+                    }
+                    DrawerRow(R.string.library_setup, R.drawable.folder_rounded, colors.tertiary) {
+                        open(Screen.Settings(SettingsScreen.Library))
+                    }
                 }
                 DrawerRow(R.string.drawer_statistics, R.drawable.calendar_filled, colors.error) {
                     open(Screen.Settings(SettingsScreen.Bakery))

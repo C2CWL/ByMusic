@@ -19,7 +19,8 @@ internal class AppNetworkAccess(context: Context) {
     private val controls = NetworkAccessController(
         gate = gate,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-        readBlocked = { context.dataStore.data.first()[PreferencesKeys.BLOCK_APP_NETWORK] ?: false },
+        // Preserve explicit choices from earlier versions; otherwise start offline.
+        readBlocked = { context.dataStore.data.first()[PreferencesKeys.BLOCK_APP_NETWORK] ?: true },
         cancelOnlineWork = {
             // Restrict cancellation to online downloads; never cancel local backup or library work.
             runCatching { WorkManager.getInstance(context).cancelAllWorkByTag(OnlineDownloadWorker.TAG) }

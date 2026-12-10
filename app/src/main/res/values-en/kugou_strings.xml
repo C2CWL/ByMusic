@@ -34,7 +34,8 @@
     <string name="kugou_no_account_choices">KuGou returned no account choices. Try QR sign-in.</string>
     <string name="kugou_storage_error">Could not access KuGou settings or secure storage. Try again.</string>
     <string name="bymusic_mode">Music mode</string>
-    <string name="bymusic_local_mode">Local music</string>
+    <string name="bymusic_offline_mode">Offline mode</string>
+    <string name="bymusic_online_mode">Online mode</string>
     <string name="kugou_brand">KuGou Music</string>
     <string name="kugou_plugin_sources">Plugin sources</string>
     <string name="kugou_personal">Personal mix</string>
