@@ -156,13 +156,15 @@ internal class KugouCatalog(private val api: KugouApi, private val account: Kugo
             "clientver" to "11430", "key" to md5Hex("${hash.lowercase()}185672dd44712f60bb1736df5a377e823116$mid${session?.user ?: "0"}")),
             router = "trackercdn.kugou.com", session = session)
         val candidates = kugouStreamCandidates(response.toString())
-        val url = candidates.firstOrNull { OnlineUrlPolicy.isAllowedMedia(it) } ?: run {
+        val url = candidates.firstOrNull { OnlineUrlPolicy.isAllowedMedia(it, fromGetMediaSource = true) } ?: run {
             val https = candidates.count { it.startsWith("https://", ignoreCase = true) }
             val http = candidates.count { it.startsWith("http://", ignoreCase = true) }
             DiagLogger.w("KugouCatalog", "stage=playback_resolve result=no_usable_url signedIn=${session != null} candidates=${candidates.size} https=$https http=$http")
             throw KugouError(R.string.kugou_play_no_stream)
         }
-        return ResolvedMedia(url, servedTier = QualityTier.LOSSY_128)
+        // The URL comes from KuGou's own resolver, so treat it like a trusted getMediaSource
+        // result: approved cleartext CDNs stay usable for playback, download and redirects.
+        return ResolvedMedia(url, servedTier = QualityTier.LOSSY_128, fromGetMediaSource = true)
     }
 }
 
