@@ -27,7 +27,7 @@ import java.time.ZoneId
 
 private val JSON = "application/json".toMediaType()
 internal fun kugouToday(): String = LocalDate.now(ZoneId.of("Asia/Shanghai")).toString()
-private fun errorCode(data: JSONObject) = data.optInt("error_code", data.optInt("errcode", 0))
+internal fun errorCode(data: JSONObject) = data.optInt("error_code", data.optInt("errcode", 0))
 private fun ok(data: JSONObject) = data.optInt("status") in listOf(1, 200) && errorCode(data) == 0
 internal fun requireOk(data: JSONObject, operation: Int) {
     if (!ok(data)) throw KugouError(R.string.kugou_service_error, listOf(operation, errorCode(data)))

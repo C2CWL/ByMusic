@@ -55,4 +55,7 @@
     <string name="kugou_recognition_disclosure">开始后会录制最多 %1$d 秒的环境声音，并将录音上传到酷狗用于识曲。使用前请确认周围没有不宜上传的声音。</string>
     <string name="kugou_recognition_continue">同意并开始识曲</string>
     <string name="kugou_recognition_play">在酷狗音源播放</string>
+    <string name="kugou_personal_rejected">酷狗拒绝了私人电台请求（200103），其他推荐不受影响。</string>
+    <string name="kugou_play_verification">酷狗要求验证播放请求（20028）。可在酷狗官方应用确认账号能否播放该歌曲。</string>
+    <string name="kugou_play_no_stream">酷狗没有返回可播放的音频地址。</string>
 </resources>

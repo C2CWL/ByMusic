@@ -153,8 +153,8 @@ val appModule = module {
                     KUGOU_SOURCE -> {
                         try {
                             kugou.resolve(request.id)
-                        } catch (_: c2cw.bymusic.feature.kugou.data.KugouError) {
-                            throw c2cw.bymusic.core.domain.online.OnlineResolveException("KuGou rejected the playback request")
+                        } catch (e: c2cw.bymusic.feature.kugou.data.KugouError) {
+                            throw c2cw.bymusic.core.domain.online.OnlineResolveException("KuGou rejected the playback request", e)
                         }
                     }
                     else -> plugins.resolve(request)

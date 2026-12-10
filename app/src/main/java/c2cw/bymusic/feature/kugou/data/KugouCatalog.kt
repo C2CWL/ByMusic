@@ -48,6 +48,12 @@ internal class KugouCatalog(private val api: KugouApi, private val account: Kugo
         headers: Map<String, String> = emptyMap(), salt: String = LITE_SALT): JSONObject {
         val response = api.call(GATEWAY, path, query, session, if (body == null) "GET" else "POST", body,
             headers + if (router == null) emptyMap() else mapOf("x-router" to router), salt = salt)
+        if (path == "/v2/personal_recommend" && errorCode(response) == 200103) {
+            throw KugouError(R.string.kugou_personal_rejected)
+        }
+        if (path == "/v5/url" && errorCode(response) == 20028) {
+            throw KugouError(R.string.kugou_play_verification)
+        }
         requireOk(response, R.string.kugou_load_catalog)
         return response
     }
@@ -64,8 +70,8 @@ internal class KugouCatalog(private val api: KugouApi, private val account: Kugo
             KugouShelf.PERSONAL -> request("/v2/personal_recommend", body = JSONObject(
                 "appid" to 3116, "clienttime" to ms, "mid" to mid, "action" to "start", "recommend_source_locked" to 0,
                 "song_pool_id" to 0, "callerid" to 0, "m_type" to 1, "platform" to "android", "area_code" to 1,
-                "remain_songcnt" to 0, "clientver" to 11440, "is_overplay" to 0, "mode" to "normal", "userid" to user,
-                "kguid" to user, "token" to requireNotNull(session).token, "fakem" to "ca981cfc583a4c37f28d2d49000013c16a0a",
+                "remain_songcnt" to 0, "clientver" to 11440, "is_overplay" to 0, "mode" to "normal", "userid" to personalFmUserId(user),
+                "kguid" to personalFmUserId(user), "token" to requireNotNull(session).token, "fakem" to "ca981cfc583a4c37f28d2d49000013c16a0a",
                 "key" to key(ms)), router = "persnfm.service.kugou.com", session = session)
             KugouShelf.PLAYLISTS -> request("/v2/special_recommend", body = JSONObject(
                 "appid" to 3116, "mid" to md5Hex("-"), "clientver" to 11440, "platform" to "android", "clienttime" to seconds,
@@ -142,10 +148,13 @@ internal class KugouCatalog(private val api: KugouApi, private val account: Kugo
             val urls = response.optJSONArray(field)
             (0 until (urls?.length() ?: 0)).asSequence().mapNotNull { urls?.optString(it) }
         }).filterNotNull().firstOrNull { OnlineUrlPolicy.isAllowedMedia(it) }
-            ?: throw OnlineResolveException("KuGou did not offer a playable HTTPS stream")
+            ?: throw KugouError(R.string.kugou_play_no_stream)
         return ResolvedMedia(url, servedTier = QualityTier.LOSSY_128)
     }
 }
+
+internal fun personalFmUserId(user: String): Long = user.toLongOrNull()?.takeIf { it > 0 }
+    ?: throw KugouError(R.string.kugou_bad_session)
 
 internal fun kugouTrack(hash: String?, title: String?, artist: String?, album: String? = null,
     artwork: String? = null, duration: Long = 0, albumId: String? = null, audioId: String? = null): CuteTrack? {

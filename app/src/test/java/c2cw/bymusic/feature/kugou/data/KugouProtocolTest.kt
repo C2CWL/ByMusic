@@ -46,4 +46,9 @@ class KugouProtocolTest {
     @Test fun binarySignatureUsesActualBytesInsteadOfBase64() {
         assertEquals("88793b7448ba1fcbfe179629808272c8", kugouBinarySignature(mapOf("fpid" to "1"), byteArrayOf(0, 1, -1)))
     }
+    @Test fun personalFmUsesNumericAccountId() {
+        assertEquals(4_294_967_295L, personalFmUserId("4294967295"))
+        assertThrows(KugouError::class.java) { personalFmUserId("0") }
+        assertThrows(KugouError::class.java) { personalFmUserId("999999999999999999999") }
+    }
 }

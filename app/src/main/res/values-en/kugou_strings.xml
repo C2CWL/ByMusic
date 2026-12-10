@@ -55,4 +55,7 @@
     <string name="kugou_recognition_disclosure">Starting records up to %1$d seconds of nearby sound and uploads the clip to KuGou for song recognition. Make sure there is no private audio nearby.</string>
     <string name="kugou_recognition_continue">Agree and start recognition</string>
     <string name="kugou_recognition_play">Play via KuGou</string>
+    <string name="kugou_personal_rejected">KuGou rejected the Personal Mix request (200103). Other recommendations are unaffected.</string>
+    <string name="kugou_play_verification">KuGou requires playback verification (20028). Check whether your account can play this track in the official app.</string>
+    <string name="kugou_play_no_stream">KuGou did not return a playable audio URL.</string>
 </resources>
