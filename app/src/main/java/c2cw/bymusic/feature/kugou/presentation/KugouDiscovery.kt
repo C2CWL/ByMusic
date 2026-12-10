@@ -4,12 +4,24 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import c2cw.bymusic.feature.online.EditorialAction
+import c2cw.bymusic.feature.online.EditorialIcon
+import c2cw.bymusic.feature.online.EditorialText
+import c2cw.bymusic.feature.online.LocalEditorialColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import c2cw.bymusic.R
 import c2cw.bymusic.core.domain.model.CuteTrack
@@ -30,23 +42,61 @@ internal fun LazyListScope.kugouShelf(
     onPlay: (CuteTrack, List<CuteTrack>) -> Unit,
 ) {
     item(key = "kugou-shelf-${kind.name}") {
-        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(kind.label), style = MaterialTheme.typography.titleLarge)
+        val palette = LocalEditorialColors.current
+        Column(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            EditorialText(stringResource(kind.label), 21, Modifier.semantics { heading() }, weight = FontWeight.Bold)
             if (kind.needsLogin && !signedIn) {
                 if (kind == KugouShelf.DAILY) {
-                    Text(stringResource(R.string.kugou_catalog_sign_in))
-                    OutlinedButton(onClick = onAccount) { Text(stringResource(R.string.kugou_title)) }
+                    EditorialText(stringResource(R.string.kugou_catalog_sign_in), 13, color = palette.muted)
+                    EditorialAction(stringResource(R.string.kugou_title), onClick = onAccount)
                 }
             } else {
                 val content = section?.content
-                if (content == null || (content.collections.isEmpty() && content.songs.isEmpty())) {
-                    KugouSectionStatus(section, onRetry)
-                } else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(content.collections, key = { it.id }) { collection ->
-                        KugouCard(collection.title, collection.cover) { onOpen(collection) }
+                when {
+                    content == null || (content.collections.isEmpty() && content.songs.isEmpty()) ->
+                        KugouSectionStatus(section, onRetry)
+                    content.collections.isNotEmpty() -> LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(content.collections, key = { it.id }) { collection ->
+                            Column(Modifier.width(132.dp).clickable(role = Role.Button) { onOpen(collection) },
+                                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                ShelfArtwork(collection.cover, 132)
+                                EditorialText(collection.title, 14, weight = FontWeight.SemiBold, maxLines = 2)
+                            }
+                        }
                     }
-                    items(content.songs, key = { it.mediaId }) { song ->
-                        KugouCard(song.title, song.artUri, song.artist) { onPlay(song, content.songs) }
+                    else -> {
+                        if (kind == KugouShelf.DAILY) {
+                            val first = content.songs.first()
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(palette.panel)
+                                .clickable(role = Role.Button) { onPlay(first, content.songs) }.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                ShelfArtwork(first.artUri, 58)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    EditorialText(stringResource(R.string.online_editorial_featured), 11,
+                                        color = palette.accent, weight = FontWeight.Bold)
+                                    EditorialText(first.title, 17, weight = FontWeight.Bold, maxLines = 1)
+                                    if (first.artist.isNotBlank()) EditorialText(first.artist, 12, color = palette.muted, maxLines = 1)
+                                }
+                                EditorialIcon(R.drawable.widget_play, null, tint = palette.accent)
+                            }
+                        }
+                        val pages = remember(content.songs, kind) {
+                            (if (kind == KugouShelf.DAILY) content.songs.drop(1) else content.songs).chunked(3)
+                        }
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val pageWidth = if (pages.size == 1) maxWidth else (maxWidth - 22.dp).coerceAtLeast(1.dp)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                itemsIndexed(pages, key = { _, songs -> songs.first().mediaId }) { page, songs ->
+                                    Column(Modifier.width(pageWidth)) {
+                                        songs.forEachIndexed { index, song ->
+                                            EditorialSong(song, page * 3 + index + if (kind == KugouShelf.DAILY) 2 else 1) { onPlay(song, content.songs) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -56,32 +106,41 @@ internal fun LazyListScope.kugouShelf(
 
 @Composable
 internal fun KugouSectionStatus(section: KugouSection?, onRetry: () -> Unit) {
-    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val error = section?.error
+    val palette = LocalEditorialColors.current
+    val error = section?.error
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(palette.panel).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when {
             error != null -> {
-                Text(noticeText(error))
-                OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.online_retry)) }
+                EditorialText(noticeText(error), 13, color = palette.muted)
+                EditorialAction(stringResource(R.string.online_retry), onClick = onRetry)
             }
-            section?.content != null -> Text(stringResource(R.string.kugou_catalog_empty))
-            else -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            section?.content != null -> EditorialText(stringResource(R.string.kugou_catalog_empty), 13, color = palette.muted)
+            else -> EditorialText(stringResource(R.string.online_editorial_loading), 13, color = palette.muted)
         }
     }
 }
 
 @Composable
-private fun KugouCard(title: String, artwork: String?, artist: String? = null, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.width(146.dp)) {
-        if (artwork != null) {
-            ListArtwork(artwork, null, Modifier.fillMaxWidth().height(108.dp), 146.dp)
-        } else {
-            Box(Modifier.fillMaxWidth().height(108.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                Icon(painterResource(R.drawable.music_note), null, Modifier.size(32.dp))
-            }
+private fun ShelfArtwork(artwork: String?, size: Int) {
+    val palette = LocalEditorialColors.current
+    Box(Modifier.size(size.dp).clip(RoundedCornerShape(9.dp)).background(palette.panel), contentAlignment = Alignment.Center) {
+        if (artwork != null) ListArtwork(artwork, null, Modifier.fillMaxSize(), size.dp)
+        else EditorialIcon(R.drawable.music_note, null, tint = palette.muted)
+    }
+}
+
+@Composable
+private fun EditorialSong(song: CuteTrack, rank: Int, onClick: () -> Unit) {
+    val palette = LocalEditorialColors.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onClick)
+        .padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ShelfArtwork(song.artUri, 46)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            EditorialText(song.title, 14, weight = FontWeight.SemiBold, maxLines = 1)
+            if (song.artist.isNotBlank()) EditorialText(song.artist, 12, color = palette.muted, maxLines = 1)
         }
-        Text(title, Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-            maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-        if (!artist.isNullOrEmpty()) Text(artist, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 9.dp),
-            maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+        EditorialText(rank.toString().padStart(2, '0'), 12, color = palette.muted)
     }
 }
