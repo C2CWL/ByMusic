@@ -49,8 +49,8 @@ android {
             }
         }
         resourceConfigurations += listOf("zh-rCN")
-        versionCode = 61
-        versionName = "6.1"
+        versionCode = 62
+        versionName = "6.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
