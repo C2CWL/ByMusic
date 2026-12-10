@@ -33,6 +33,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.MoreExecutors
 import c2cw.bymusic.R
 import c2cw.bymusic.core.data.plugin.OnlineSourceNotAudioException
+import c2cw.bymusic.feature.kugou.data.KugouError
 import com.sosauce.chocola.app.PlaybackService
 import c2cw.bymusic.core.data.datastore.UserPreferences
 import c2cw.bymusic.core.data.library.AbstractTracksScanner
@@ -129,11 +130,13 @@ class MusicViewModel(
         object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 if (OnlineMediaId.isOnline(mediaController?.currentMediaItem?.mediaId)) {
-                    val sourceUnavailable = generateSequence<Throwable>(error) { it.cause }
-                        .take(12).any { it is OnlineSourceNotAudioException }
+                    val causes = generateSequence<Throwable>(error) { it.cause }.take(12).toList()
+                    val providerMessage = causes.filterIsInstance<KugouError>().firstOrNull()?.resource
+                        ?.takeIf { it == R.string.kugou_play_verification || it == R.string.kugou_play_no_stream }
                     Toast.makeText(
                         application,
-                        if (sourceUnavailable) R.string.online_play_not_audio else R.string.online_play_failed,
+                        providerMessage ?: if (causes.any { it is OnlineSourceNotAudioException }) R.string.online_play_not_audio
+                        else R.string.online_play_failed,
                         Toast.LENGTH_SHORT,
                     ).show()
                 }

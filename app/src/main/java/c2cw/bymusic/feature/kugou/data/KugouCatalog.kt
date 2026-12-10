@@ -1,6 +1,7 @@
 package c2cw.bymusic.feature.kugou.data
 
 import c2cw.bymusic.R
+import c2cw.bymusic.core.data.diagnostics.DiagLogger
 import c2cw.bymusic.core.domain.model.CuteTrack
 import c2cw.bymusic.core.domain.online.OnlineMediaId
 import c2cw.bymusic.core.domain.online.OnlineResolveException
@@ -48,6 +49,22 @@ internal class KugouCatalog(private val api: KugouApi, private val account: Kugo
         headers: Map<String, String> = emptyMap(), salt: String = LITE_SALT): JSONObject {
         val response = api.call(GATEWAY, path, query, session, if (body == null) "GET" else "POST", body,
             headers + if (router == null) emptyMap() else mapOf("x-router" to router), salt = salt)
+        val code = errorCode(response)
+        val status = response.optInt("status", -1)
+        val stage = when (path) {
+            "/v5/url" -> "playback_resolve"
+            "/v2/personal_recommend" -> "personal_fm"
+            else -> null
+        }
+        if (stage != null && (code != 0 || (status != 1 && status != 200))) {
+            DiagLogger.w("KugouCatalog", "stage=$stage status=$status errorCode=$code")
+        }
+        if (path == "/v2/personal_recommend" && code == 200103) {
+            throw KugouError(R.string.kugou_personal_rejected)
+        }
+        if (path == "/v5/url" && code == 20028) {
+            throw KugouError(R.string.kugou_play_verification)
+        }
         requireOk(response, R.string.kugou_load_catalog)
         return response
     }
@@ -64,8 +81,8 @@ internal class KugouCatalog(private val api: KugouApi, private val account: Kugo
             KugouShelf.PERSONAL -> request("/v2/personal_recommend", body = JSONObject(
                 "appid" to 3116, "clienttime" to ms, "mid" to mid, "action" to "start", "recommend_source_locked" to 0,
                 "song_pool_id" to 0, "callerid" to 0, "m_type" to 1, "platform" to "android", "area_code" to 1,
-                "remain_songcnt" to 0, "clientver" to 11440, "is_overplay" to 0, "mode" to "normal", "userid" to user,
-                "kguid" to user, "token" to requireNotNull(session).token, "fakem" to "ca981cfc583a4c37f28d2d49000013c16a0a",
+                "remain_songcnt" to 0, "clientver" to 11440, "is_overplay" to 0, "mode" to "normal", "userid" to personalFmUserId(user),
+                "kguid" to personalFmUserId(user), "token" to requireNotNull(session).token, "fakem" to "ca981cfc583a4c37f28d2d49000013c16a0a",
                 "key" to key(ms)), router = "persnfm.service.kugou.com", session = session)
             KugouShelf.PLAYLISTS -> request("/v2/special_recommend", body = JSONObject(
                 "appid" to 3116, "mid" to md5Hex("-"), "clientver" to 11440, "platform" to "android", "clienttime" to seconds,
@@ -138,14 +155,28 @@ internal class KugouCatalog(private val api: KugouApi, private val account: Kugo
             "IsFreePart" to "0", "ppage_id" to "356753938,823673182,967485191", "cdnBackup" to "1", "module" to "",
             "clientver" to "11430", "key" to md5Hex("${hash.lowercase()}185672dd44712f60bb1736df5a377e823116$mid${session?.user ?: "0"}")),
             router = "trackercdn.kugou.com", session = session)
-        val url = (sequenceOf(response.kgText("url", "play_url")) + sequenceOf("url", "backup_url").flatMap { field ->
-            val urls = response.optJSONArray(field)
-            (0 until (urls?.length() ?: 0)).asSequence().mapNotNull { urls?.optString(it) }
-        }).filterNotNull().firstOrNull { OnlineUrlPolicy.isAllowedMedia(it) }
-            ?: throw OnlineResolveException("KuGou did not offer a playable HTTPS stream")
+        val candidates = kugouStreamCandidates(response)
+        val url = candidates.firstOrNull { OnlineUrlPolicy.isAllowedMedia(it) } ?: run {
+            val https = candidates.count { it.startsWith("https://", ignoreCase = true) }
+            val http = candidates.count { it.startsWith("http://", ignoreCase = true) }
+            DiagLogger.w("KugouCatalog", "stage=playback_resolve result=no_usable_url candidates=${candidates.size} https=$https http=$http")
+            throw KugouError(R.string.kugou_play_no_stream)
+        }
         return ResolvedMedia(url, servedTier = QualityTier.LOSSY_128)
     }
 }
+
+internal fun kugouStreamCandidates(response: JSONObject): List<String> =
+    listOf("url", "play_url", "backup_url").flatMap { field ->
+        when (val value = response.opt(field)) {
+            is String -> listOf(value)
+            is JSONArray -> (0 until minOf(value.length(), 32)).mapNotNull { value.opt(it) as? String }
+            else -> emptyList()
+        }
+    }.map(String::trim).filter(String::isNotEmpty).distinct()
+
+internal fun personalFmUserId(user: String): Long = user.toLongOrNull()?.takeIf { it > 0 }
+    ?: throw KugouError(R.string.kugou_bad_session)
 
 internal fun kugouTrack(hash: String?, title: String?, artist: String?, album: String? = null,
     artwork: String? = null, duration: Long = 0, albumId: String? = null, audioId: String? = null): CuteTrack? {
