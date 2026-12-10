@@ -69,6 +69,9 @@ import org.koin.android.ext.koin.androidApplication
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import c2cw.bymusic.feature.kugou.data.KugouAccount
+import c2cw.bymusic.feature.kugou.data.KugouApi
+import c2cw.bymusic.feature.kugou.presentation.KugouViewModel
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -133,6 +136,9 @@ val appModule = module {
     single<OnlineMediaResolver> { PluginOnlineMediaResolver(get(), androidApplication()::getString) }
     single<OnlineLyricsProvider> { PluginOnlineLyricsProvider(get()) }
     viewModelOf(::PluginsViewModel)
+    single { KugouApi(get()) }
+    single { KugouAccount(androidApplication(), (androidApplication() as App).networkAccess, get()) }
+    viewModelOf(::KugouViewModel)
     single { OnlineSearchHistoryStore(androidApplication(), get()) }
     viewModelOf(::OnlineSearchViewModel)
 

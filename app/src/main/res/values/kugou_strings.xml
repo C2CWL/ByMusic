@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kugou_title">酷狗账号</string>
+    <string name="kugou_desc">短信登录、扫码登录与每日 VIP</string>
+    <string name="kugou_service_scope">登录后可领取符合资格的酷狗每日 VIP，不会添加酷狗曲库。自动领取默认关闭，仅在 ByMusic 前台运行时生效。</string>
+    <string name="kugou_signed_in">已登录酷狗账号 %1$s</string>
+    <string name="kugou_auto">在前台自动领取</string>
+    <string name="kugou_logout">退出本机登录</string>
+    <string name="kugou_sms_login">短信登录</string>
+    <string name="kugou_qr_login">扫码登录</string>
+    <string name="kugou_mobile">中国大陆手机号</string>
+    <string name="kugou_send_code">发送验证码</string>
+    <string name="kugou_send_again">重新发送（%1$d 秒）</string>
+    <string name="kugou_code">短信验证码</string>
+    <string name="kugou_user_id">账号 %1$s</string>
+    <string name="kugou_sign_in">确认登录</string>
+    <string name="kugou_get_qr">获取登录二维码</string>
+    <string name="kugou_waiting_qr">请用另一台设备的酷狗音乐扫码</string>
+    <string name="kugou_confirm_qr">已扫码，请在酷狗音乐确认</string>
+    <string name="kugou_qr_expired">二维码已过期，请重新获取</string>
+    <string name="kugou_sms_sent">验证码已发送，请查收短信</string>
+    <string name="kugou_choose_account">请选择账号，再点确认登录</string>
+    <string name="kugou_claim">领取每日 VIP</string>
+    <string name="kugou_check_rewards">查询领取记录</string>
+    <string name="kugou_already_claimed">今日已领取</string>
+    <string name="kugou_claimed">今日领取成功</string>
+    <string name="kugou_bad_session">酷狗登录凭据无效，请重新登录</string>
+    <string name="kugou_invalid_qr">酷狗未返回有效的二维码</string>
+    <string name="kugou_invalid_response">酷狗返回的数据格式异常</string>
+    <string name="kugou_http_error">酷狗请求失败（HTTP %1$d）</string>
+    <string name="kugou_network_error">无法连接酷狗，请检查网络和 ByMusic 联网设置后重试</string>
+    <string name="kugou_service_error">%1$s失败（酷狗错误码 %2$d）</string>
+    <string name="kugou_invalid_phone">请输入有效的中国大陆手机号</string>
+    <string name="kugou_invalid_sms">请输入有效的手机号和短信验证码</string>
+    <string name="kugou_no_account_choices">酷狗未返回可选账号，可改用扫码登录</string>
+    <string name="kugou_storage_error">无法访问酷狗账号设置或安全存储，请重试</string>
+</resources>

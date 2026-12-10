@@ -28,6 +28,7 @@ data object LegacyPreferencesKeys {
 
 data object PreferencesKeys {
     val THEME = stringPreferencesKey("theme")
+    val KUGOU_AUTO_CLAIM = booleanPreferencesKey("kugou_auto_claim")
     val BLOCK_APP_NETWORK = booleanPreferencesKey("block_app_network")
     val LIBRARY_BACKGROUND = stringPreferencesKey("library_background")
     val LIBRARY_BACKGROUND_ENABLED = booleanPreferencesKey("library_background_enabled")

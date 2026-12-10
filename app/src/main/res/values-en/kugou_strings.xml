@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kugou_title">KuGou account</string>
+    <string name="kugou_desc">SMS sign-in, QR sign-in and daily VIP</string>
+    <string name="kugou_service_scope">Sign in to claim eligible KuGou daily VIP rewards. This does not add the KuGou catalog. Auto-claim is off by default and only runs while ByMusic is in the foreground.</string>
+    <string name="kugou_signed_in">Signed in to KuGou as %1$s</string>
+    <string name="kugou_auto">Auto-claim in foreground</string>
+    <string name="kugou_logout">Sign out on this device</string>
+    <string name="kugou_sms_login">SMS sign-in</string>
+    <string name="kugou_qr_login">QR sign-in</string>
+    <string name="kugou_mobile">Mainland China mobile number</string>
+    <string name="kugou_send_code">Send code</string>
+    <string name="kugou_send_again">Resend in %1$d s</string>
+    <string name="kugou_code">SMS verification code</string>
+    <string name="kugou_user_id">Account %1$s</string>
+    <string name="kugou_sign_in">Confirm sign-in</string>
+    <string name="kugou_get_qr">Get sign-in QR code</string>
+    <string name="kugou_waiting_qr">Scan with KuGou Music on another device</string>
+    <string name="kugou_confirm_qr">Code scanned. Confirm in KuGou Music.</string>
+    <string name="kugou_qr_expired">QR code expired. Request another one.</string>
+    <string name="kugou_sms_sent">Code sent. Check your SMS messages.</string>
+    <string name="kugou_choose_account">Select an account and confirm sign-in</string>
+    <string name="kugou_claim">Claim daily VIP</string>
+    <string name="kugou_check_rewards">Check reward history</string>
+    <string name="kugou_already_claimed">Already claimed today</string>
+    <string name="kugou_claimed">Daily VIP claimed</string>
+    <string name="kugou_bad_session">Invalid KuGou session. Sign in again.</string>
+    <string name="kugou_invalid_qr">KuGou did not return a valid QR code</string>
+    <string name="kugou_invalid_response">Unexpected response from KuGou</string>
+    <string name="kugou_http_error">KuGou request failed (HTTP %1$d)</string>
+    <string name="kugou_network_error">Could not reach KuGou. Check your connection and ByMusic network settings.</string>
+    <string name="kugou_service_error">%1$s failed (KuGou error %2$d)</string>
+    <string name="kugou_invalid_phone">Enter a valid mainland China mobile number</string>
+    <string name="kugou_invalid_sms">Enter a valid mobile number and SMS code</string>
+    <string name="kugou_no_account_choices">KuGou returned no account choices. Try QR sign-in.</string>
+    <string name="kugou_storage_error">Could not access KuGou settings or secure storage. Try again.</string>
+</resources>

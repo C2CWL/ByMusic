@@ -52,6 +52,8 @@ import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.presentation.util.selfAlignHorizontally
 import c2cw.bymusic.feature.bakery.presentation.BakeryRoot
 import c2cw.bymusic.feature.playing.presentation.expand.LocalPlayerSheet
+import c2cw.bymusic.feature.kugou.presentation.KugouSettings
+import c2cw.bymusic.feature.kugou.presentation.KugouViewModel
 import c2cw.bymusic.feature.plugins.presentation.PluginsRoute
 import c2cw.bymusic.feature.plugins.presentation.PluginsViewModel
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
@@ -216,6 +218,13 @@ fun SettingsScreen(
                 entry<SettingsScreen.Diagnostics> {
                     SettingsSubpage(stringResource(R.string.diag_logs), paddingValues) {
                         SettingsDiagnostics()
+                    }
+                }
+
+                entry<SettingsScreen.Kugou> {
+                    val viewModel = koinViewModel<KugouViewModel>()
+                    SettingsSubpage(stringResource(R.string.kugou_title), paddingValues) {
+                        KugouSettings(viewModel)
                     }
                 }
 
