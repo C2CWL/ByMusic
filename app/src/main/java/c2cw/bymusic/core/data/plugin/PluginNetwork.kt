@@ -67,11 +67,19 @@ object PluginNetwork {
         return raw.toHttpUrlOrNull()?.takeIf { isAllowed(it, allowCleartext) }
     }
 
-    // The pinned plugin identifies this CDN by suffix because the server supplies the host.
-    private const val MEDIA_CDN = "music.126.net"
+    // Approved cleartext audio CDNs. The host comes from a trusted source resolver
+    // (plugin getMediaSource or a built-in source), never from plugin axios requests.
+    // Suffix match only, because the server supplies the host.
+    private val CLEARTEXT_MEDIA_CDNS = listOf(
+        "music.126.net", // Netease CDN used by the pinned plugin
+        "kugou.com", // KuGou's own CDN serves cleartext audio; HTTPS has no matching certificate
+    )
+
+    private fun isApprovedCleartextMediaCdn(host: String): Boolean =
+        CLEARTEXT_MEDIA_CDNS.any { cdn -> host == cdn || host.endsWith(".$cdn") }
 
     private fun isAllowed(url: HttpUrl, allowCleartext: Boolean): Boolean =
-        (url.isHttps || (allowCleartext && (url.host == MEDIA_CDN || url.host.endsWith(".$MEDIA_CDN")))) &&
+        (url.isHttps || (allowCleartext && isApprovedCleartextMediaCdn(url.host))) &&
             url.toString().length <= 8192 &&
             url.username.isEmpty() && url.password.isEmpty() && !PluginHttpPolicy.isBlockedHostName(url.host)
 

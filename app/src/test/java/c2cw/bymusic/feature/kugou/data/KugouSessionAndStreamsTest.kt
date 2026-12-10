@@ -36,23 +36,24 @@ class KugouSessionAndStreamsTest {
     }
 
     @Test
-    fun parsesAndUpgradesCleartextCandidates() {
-        val json = """{"data":{"url":["http://cdn.example/a.mp3"]}}"""
-        assertEquals(listOf("https://cdn.example/a.mp3"), kugouStreamCandidates(json))
+    fun keepsCleartextCandidatesUnchanged() {
+        val json = """{"data":{"url":["http://cdn.example/a.mp3?token=a%2Fb"]}}"""
+        assertEquals(listOf("http://cdn.example/a.mp3?token=a%2Fb"), kugouStreamCandidates(json))
     }
 
     @Test
-    fun upgradesCleartextKuGouLinkToHttpsKeepingSignedQuery() {
-        val raw = "http://cdn.example/track.mp3?token=a%2Fb&exp=1"
-        val upgraded = upgradeKugouStreamUrl(raw)
-        assertEquals("https://cdn.example/track.mp3?token=a%2Fb&exp=1", upgraded)
-        assertEquals(false, OnlineUrlPolicy.isAllowedMedia(raw))
-        assertEquals(true, OnlineUrlPolicy.isAllowedMedia(upgraded))
+    fun cleartextKuGouCdnIsAllowedOnlyForTrustedMediaSource() {
+        val url = "http://fs.youthandroid2.kugou.com/track.mp3?token=a%2Fb"
+        // KuGou CDN has no matching HTTPS certificate; upgrading the scheme breaks playback.
+        assertEquals(false, OnlineUrlPolicy.isAllowedMedia(url))
+        assertEquals(true, OnlineUrlPolicy.isAllowedMedia(url, fromGetMediaSource = true))
     }
 
     @Test
-    fun keepsHttpsAndUnrelatedSchemesUnchanged() {
-        assertEquals("https://cdn.example/track.mp3", upgradeKugouStreamUrl("https://cdn.example/track.mp3"))
-        assertEquals("ftp://cdn.example/track.mp3", upgradeKugouStreamUrl("ftp://cdn.example/track.mp3"))
+    fun cleartextMediaCdnWhitelistIsSuffixExact() {
+        for (host in listOf("kugou.com.example", "notkugou.com", "127.0.0.1", "media.example")) {
+            val url = "http://$host/track.mp3"
+            assertEquals(host, false, OnlineUrlPolicy.isAllowedMedia(url, fromGetMediaSource = true))
+        }
     }
 }
