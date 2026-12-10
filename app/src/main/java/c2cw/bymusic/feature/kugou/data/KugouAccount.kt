@@ -41,8 +41,13 @@ internal class KugouAccount(
     private var session: KgSession? = null
     private var claimedDay: String? = null
     private var retryAt = 0L
-    private val _user = MutableStateFlow<String?>(null)
-    val user = _user.asStateFlow()
+    private val _sessionState = MutableStateFlow(KugouSessionState())
+    val sessionState = _sessionState.asStateFlow()
+
+    // Called under mutex, only after a load/save/logout has succeeded.
+    private fun publishSession() {
+        _sessionState.value = _sessionState.value.replacedBy(session?.user)
+    }
     private val _reward = MutableStateFlow<KugouNotice?>(null)
     val reward = _reward.asStateFlow()
     val auto = context.dataStore.data.map { it[PreferencesKeys.KUGOU_AUTO_CLAIM] ?: false }
@@ -74,7 +79,7 @@ internal class KugouAccount(
                     cipher.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
                     val data = JSONObject(cipher.doFinal(bytes, 12, bytes.size - 12).toString(Charsets.UTF_8))
                     session = KgSession(data.getString("user"), data.getString("token"))
-                    _user.value = session?.user
+                    publishSession()
                 } catch (_: java.io.IOException) {
                     throw KugouError(R.string.kugou_storage_error)
                 } catch (_: Exception) {
@@ -109,7 +114,7 @@ internal class KugouAccount(
             claimedDay = null
             retryAt = 0L
             _reward.value = null
-            _user.value = account.user
+            publishSession()
         }
     }
 
@@ -120,7 +125,7 @@ internal class KugouAccount(
             session = null
             claimedDay = null
             retryAt = 0L
-            _user.value = null
+            publishSession()
             _reward.value = null
         }
     }

@@ -55,7 +55,14 @@ internal fun LazyListScope.kugouShelf(
                 val content = section?.content
                 when {
                     content == null || (content.collections.isEmpty() && content.songs.isEmpty()) ->
-                        KugouSectionStatus(section, onRetry)
+                        KugouSectionStatus(
+                            section = section,
+                            onAccount = onAccount.takeIf {
+                                kind == KugouShelf.PERSONAL &&
+                                    section?.error?.resource == R.string.kugou_personal_rejected
+                            },
+                            onRetry = onRetry,
+                        )
                     content.collections.isNotEmpty() -> LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(content.collections, key = { it.id }) { collection ->
                             Column(Modifier.width(132.dp).clickable(role = Role.Button) { onOpen(collection) },
@@ -105,7 +112,11 @@ internal fun LazyListScope.kugouShelf(
 }
 
 @Composable
-internal fun KugouSectionStatus(section: KugouSection?, onRetry: () -> Unit) {
+internal fun KugouSectionStatus(
+    section: KugouSection?,
+    onAccount: (() -> Unit)? = null,
+    onRetry: () -> Unit,
+) {
     val palette = LocalEditorialColors.current
     val error = section?.error
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(palette.panel).padding(12.dp),
@@ -113,7 +124,12 @@ internal fun KugouSectionStatus(section: KugouSection?, onRetry: () -> Unit) {
         when {
             error != null -> {
                 EditorialText(noticeText(error), 13, color = palette.muted)
-                EditorialAction(stringResource(R.string.online_retry), onClick = onRetry)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EditorialAction(stringResource(R.string.online_retry), onClick = onRetry)
+                    if (onAccount != null) {
+                        EditorialAction(stringResource(R.string.kugou_title), onClick = onAccount)
+                    }
+                }
             }
             section?.content != null -> EditorialText(stringResource(R.string.kugou_catalog_empty), 13, color = palette.muted)
             else -> EditorialText(stringResource(R.string.online_editorial_loading), 13, color = palette.muted)

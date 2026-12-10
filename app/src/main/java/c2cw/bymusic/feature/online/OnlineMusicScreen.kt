@@ -184,13 +184,14 @@ fun SharedTransitionScope.OnlineMusicScreen(
     val sections by kugou.sections.collectAsStateWithLifecycle()
     val detail by kugou.detail.collectAsStateWithLifecycle()
     val hits by kugou.search.collectAsStateWithLifecycle()
-    val account by kugou.user.collectAsStateWithLifecycle()
+    val kugouSession by kugou.sessionState.collectAsStateWithLifecycle()
+    val account = kugouSession.user
     val kugouDetail = detail.takeIf { useKugou }
     var accountReady by remember { mutableStateOf(false) }
     LaunchedEffect(discoverAllowed, useKugou) {
         if (discoverAllowed && useKugou) accountReady = kugou.prepare()
     }
-    LaunchedEffect(discoverAllowed, useKugou, selectedTab, account, accountReady) {
+    LaunchedEffect(discoverAllowed, useKugou, selectedTab, kugouSession, accountReady) {
         if (!discoverAllowed || !useKugou) return@LaunchedEffect
         when (selectedTab) {
             OnlineTab.DISCOVER -> discoveryShelves.forEach { if (!it.needsLogin || (accountReady && account != null)) kugou.load(it) }

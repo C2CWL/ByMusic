@@ -31,23 +31,25 @@ internal class KugouDiscoveryViewModel(private val catalog: KugouCatalog, privat
     val detail = _detail.asStateFlow()
     private val _search = MutableStateFlow<KugouSearch?>(null)
     val search = _search.asStateFlow()
-    val user = account.user
+    val sessionState = account.sessionState
     private val jobs = mutableMapOf<KugouShelf, Job>()
     private val slots = Semaphore(3)
     private var detailJob: Job? = null
     private var searchJob: Job? = null
-    private var currentUser: String? = null
+    private var currentGeneration = sessionState.value.generation
 
     init {
         viewModelScope.launch {
-            user.collect { next ->
-                if (currentUser != next) {
-                    currentUser = next
-                    jobs.keys.filter { it.needsLogin }.forEach { jobs.remove(it)?.cancel() }
-                    _sections.update { map -> map.filterKeys { !it.needsLogin } }
-                }
-            }
+            sessionState.collect { invalidateAccountShelves() }
         }
+    }
+
+    private fun invalidateAccountShelves() {
+        val generation = sessionState.value.generation
+        if (currentGeneration == generation) return
+        currentGeneration = generation
+        jobs.keys.filter { it.needsLogin }.forEach { jobs.remove(it)?.cancel() }
+        _sections.update { map -> map.filterKeys { !it.needsLogin } }
     }
 
     private suspend fun <T> fetch(action: suspend () -> T, onError: (KugouNotice) -> Unit): T? = try {
@@ -65,15 +67,22 @@ internal class KugouDiscoveryViewModel(private val catalog: KugouCatalog, privat
     suspend fun prepare(): Boolean = fetch({ account.load(); true }, {}) == true
 
     fun load(category: KugouShelf, refresh: Boolean = false) {
+        // The screen and the collector can see a new session in either order.
+        invalidateAccountShelves()
+        val generation = currentGeneration
+        fun isCurrent() = !category.needsLogin || generation == sessionState.value.generation
         if (!refresh && category in _sections.value) return
         jobs.remove(category)?.cancel()
         _sections.update { it + (category to KugouSection()) }
         jobs[category] = viewModelScope.launch {
             slots.withPermit {
+                if (!isCurrent()) return@withPermit
                 val content = fetch({ catalog.shelf(category) }) { error ->
-                    _sections.update { it + (category to KugouSection(error = error)) }
+                    if (isCurrent()) _sections.update { it + (category to KugouSection(error = error)) }
                 }
-                if (content != null) _sections.update { it + (category to KugouSection(content)) }
+                if (content != null && isCurrent()) {
+                    _sections.update { it + (category to KugouSection(content)) }
+                }
             }
         }
     }
