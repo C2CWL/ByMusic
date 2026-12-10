@@ -2,13 +2,13 @@
 <resources>
     <!-- 效果图 06：首次使用说明 -->
     <string name="online_disclaimer_title">用在线音乐前，先看这几条</string>
-    <string name="online_disclaimer_1_lead">ByMusic 只是播放器，</string>
-    <string name="online_disclaimer_1_bold">不内置、不提供、不推荐</string>
-    <string name="online_disclaimer_1_tail">任何音源。</string>
-    <string name="online_disclaimer_2">搜索结果、播放地址、歌词全部来自你自己导入的插件，内容是否合法由插件作者和使用者负责。</string>
+    <string name="online_disclaimer_1_lead">ByMusic 在线模式可使用</string>
+    <string name="online_disclaimer_1_bold">酷狗、网易云音乐</string>
+    <string name="online_disclaimer_1_tail">或你自行导入的 MusicFree 插件。</string>
+    <string name="online_disclaimer_2">搜索、推荐和播放由所选服务或插件提供；曲目能否播放由该来源决定。</string>
     <string name="online_disclaimer_3">请尊重版权、支持正版。下载的文件只供个人使用，不要传播。</string>
     <string name="online_disclaimer_4">插件随时可能失效，那是插件的问题，不是 ByMusic 坏了。</string>
-    <string name="online_disclaimer_5">用在线功能时 ByMusic 会联网；不装插件就不会联网。</string>
+    <string name="online_disclaimer_5">在线功能会连接所选音乐服务。可以在设置中关闭 ByMusic 联网，本地音乐仍可听。</string>
     <string name="online_disclaimer_accept">我知道了</string>
     <string name="online_disclaimer_decline">先不用</string>
     <string name="online_disclaimer_settings">在线音乐使用说明</string>

@@ -85,6 +85,7 @@ import org.koin.androidx.compose.koinViewModel
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
+import com.sosauce.chocola.app.App
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import c2cw.bymusic.feature.library.presentation.album.AlbumsScreen
 import c2cw.bymusic.feature.library.presentation.album.AlbumsViewModel
@@ -126,9 +127,33 @@ fun SharedTransitionScope.MainScreen(
     val wallpaper = activeSongsWallpaper(savedWallpaper, wallpaperEnabled, wallpaperAlpha)
     val songsSurface = songsSurfaceColor(MaterialTheme.colorScheme.background, wallpaper)
     var locateTrackId by remember { mutableStateOf<String?>(null) }
-    var section by rememberSaveable { mutableStateOf(LibrarySection.Tracks) }
+    val context = LocalContext.current
+    val networkAccess = (context.applicationContext as App).networkAccess
+    val network by networkAccess.status.collectAsStateWithLifecycle()
+    val online = !network.blocked
+    val disclaimerAccepted = rememberOnlineDisclaimerAccepted()
+    val modeScope = rememberCoroutineScope()
+    var confirmOnline by remember { mutableStateOf(false) }
+    if (confirmOnline) OnlineDisclaimerDialog(
+        onAccept = {
+            confirmOnline = false
+            modeScope.launch {
+                context.acceptOnlineDisclaimer()
+                networkAccess.setBlocked(false)
+            }
+        },
+        onDecline = { confirmOnline = false },
+    )
+    var offlineSection by rememberSaveable { mutableStateOf(LibrarySection.Tracks) }
+    val section = if (online) LibrarySection.Online else offlineSection
     var selectionArmed by remember { mutableStateOf(false) }
     val selecting = selectionArmed || multiSelectState.isInSelectionMode
+    LaunchedEffect(online) {
+        if (online) {
+            selectionArmed = false
+            multiSelectState.clearSelected()
+        }
+    }
 
     // Wait for search clearing and folder expansion to reach the displayed state.
     LaunchedEffect(locateTrackId, state, textFieldState.text.toString()) {
@@ -174,8 +199,8 @@ fun SharedTransitionScope.MainScreen(
         selectionArmed = false
         multiSelectState.clearSelected()
     }
-    BackHandler(enabled = section != LibrarySection.Tracks && !drawerState.backEnabled && !fullPlayerVisible) {
-        section = LibrarySection.Tracks
+    BackHandler(enabled = !online && section != LibrarySection.Tracks && !drawerState.backEnabled && !fullPlayerVisible) {
+        offlineSection = LibrarySection.Tracks
     }
     SwipeModalDrawer(
         drawerState = drawerState,
@@ -187,6 +212,13 @@ fun SharedTransitionScope.MainScreen(
             LibraryDrawerSheet(
                 onClose = drawerCommands::close,
                 selectedSection = section,
+                online = online,
+                modeBusy = network.busy,
+                modeStorageError = network.storageError,
+                onSetOnline = { enabled ->
+                    if (enabled && !online && disclaimerAccepted != true) confirmOnline = true
+                    else networkAccess.setBlocked(!enabled)
+                },
                 groupByFolders = groupByFolders,
                 onGroupByFoldersChange = { groupByFoldersPreference = it },
                 onSelectSection = {
@@ -194,7 +226,7 @@ fun SharedTransitionScope.MainScreen(
                         selectionArmed = false
                         multiSelectState.clearSelected()
                     }
-                    section = it
+                    offlineSection = it
                 },
                 onScan = { libraryViewModel.handleLibraryAction(LibraryActions.ForceRescan) },
                 onNavigate = onNavigate,
@@ -329,7 +361,7 @@ fun SharedTransitionScope.MainScreen(
                         onNavigate = onNavigate,
                         onHandlePlayerAction = onHandlePlayerAction,
                         onOpenDrawer = drawerCommands::open,
-                        onBackToTracks = { section = LibrarySection.Tracks },
+                        onDeclineOnline = { networkAccess.setBlocked(true) },
                     )
                 }
             }
@@ -345,7 +377,7 @@ private fun SharedTransitionScope.LibrarySectionContent(
     onNavigate: (Screen) -> Unit,
     onHandlePlayerAction: (PlayerActions) -> Unit,
     onOpenDrawer: () -> Unit,
-    onBackToTracks: () -> Unit,
+    onDeclineOnline: () -> Unit,
 ) {
     when (section) {
         LibrarySection.Tracks -> Unit
@@ -391,7 +423,7 @@ private fun SharedTransitionScope.LibrarySectionContent(
                 state = mainState,
                 musicState = musicState,
                 onNavigate = onNavigate,
-                onNavigateBack = onBackToTracks,
+                onNavigateBack = onOpenDrawer,
                 onHandlePlayerAction = onHandlePlayerAction,
                 onOpenDrawer = onOpenDrawer,
             )
@@ -406,7 +438,7 @@ private fun SharedTransitionScope.LibrarySectionContent(
             val onlineState by onlineViewModel.state.collectAsStateWithLifecycle()
             OnlineMusicScreen(
                 state = onlineState,
-                onNavigateBack = onBackToTracks,
+                onNavigateBack = onOpenDrawer,
                 onQueryChange = onlineViewModel::setQuery,
                 onSearch = onlineViewModel::search,
                 onDeleteHistoryTerm = onlineViewModel::removeSearchHistory,
@@ -437,6 +469,7 @@ private fun SharedTransitionScope.LibrarySectionContent(
                         )
                     )
                 },
+                onKugouAccount = { onNavigate(Screen.Settings(com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen.Kugou)) },
                 onManagePlugins = {
                     onNavigate(
                         Screen.Settings(
@@ -446,14 +479,14 @@ private fun SharedTransitionScope.LibrarySectionContent(
                 },
                 musicState = musicState,
                 recognitionPlugins = recognitionPlugins.map { it.info },
-                onStartRecognition = { onNavigate(Screen.Recognition(autoStart = true)) },
+                onStartRecognition = { onNavigate(Screen.Recognition(autoStart = false)) },
                 onOpenRecognitionHistory = { onNavigate(Screen.RecognitionHistory) },
                 onOpenDrawer = onOpenDrawer,
             )
             if (disclaimerAccepted == false) {
                 OnlineDisclaimerDialog(
                     onAccept = { disclaimerScope.launch { disclaimerContext.acceptOnlineDisclaimer() } },
-                    onDecline = onBackToTracks,
+                    onDecline = onDeclineOnline,
                 )
             }
         }

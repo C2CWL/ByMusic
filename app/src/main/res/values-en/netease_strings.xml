@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="netease_brand">NetEase Cloud Music</string>
+    <string name="netease_search_hint">Search NetEase Cloud Music for songs or artists</string>
+    <string name="netease_footer">NetEase supplies public playlists, charts and search. ByMusic only plays tracks when a full stream is available. You can also open the official site.</string>
+    <string name="netease_empty">NetEase returned no content</string>
+    <string name="netease_network_error">Could not reach NetEase Cloud Music. Check network settings.</string>
+    <string name="netease_response_error">NetEase did not return a valid response</string>
+    <string name="netease_unavailable">NetEase did not provide a full stream. Open the official site to check.</string>
+    <string name="netease_open_official">Official site</string>
+    <string name="netease_no_browser">No app can open the NetEase link</string>
+</resources>

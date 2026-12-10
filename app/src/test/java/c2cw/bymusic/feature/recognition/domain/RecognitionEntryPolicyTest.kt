@@ -20,7 +20,7 @@ class RecognitionEntryPolicyTest {
     }
 
     @Test
-    fun shippedRegistryIsEmptySoNoEntryIsVisible() {
+    fun emptyRegistryStillHidesEntry() {
         val plugins = EmptyRecognitionPluginRegistry.plugins.value
         assertTrue(plugins.isEmpty())
         assertFalse(RecognitionEntryPolicy.isEntryVisible(plugins.map { it.info }))
@@ -28,9 +28,9 @@ class RecognitionEntryPolicyTest {
     }
 
     @Test
-    fun appWiresTheEmptyRegistry() {
+    fun appWiresTheBuiltInKugouRegistry() {
         val module = locate("src/main/java/c2cw/bymusic/app/di/AppModule.kt").readText()
-        assertTrue(module.contains("single<RecognitionPluginRegistry> { EmptyRecognitionPluginRegistry }"))
+        assertTrue(module.contains("single<RecognitionPluginRegistry> { BuiltInRecognitionRegistry(KugouRecognition(get())) }"))
     }
 
     @Test

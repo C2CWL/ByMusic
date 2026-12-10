@@ -34,7 +34,7 @@ internal class NetworkAccessController(
     fun setBlocked(blocked: Boolean) {
         // Only one update at a time, and do not authorize anything before startup reads disk.
         val previous = state.value
-        if (previous.busy) return
+        if (previous.busy || (previous.blocked == blocked && !previous.storageError)) return
         val updating = previous.copy(blocked = previous.blocked || blocked, busy = true, storageError = false)
         if (!state.compareAndSet(previous, updating)) return
         if (blocked) gate.setAllowed(false)

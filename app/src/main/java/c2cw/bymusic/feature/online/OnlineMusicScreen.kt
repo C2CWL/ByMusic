@@ -46,6 +46,7 @@ import io.github.suqi8.coui.kmp.basic.Button
 import androidx.compose.material3.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -93,6 +94,21 @@ import c2cw.bymusic.core.domain.online.QualityRequest
 import c2cw.bymusic.core.domain.online.QualityTier
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.presentation.components.MiniPlayerBarHost
+import c2cw.bymusic.feature.kugou.data.KUGOU_SOURCE
+import c2cw.bymusic.feature.kugou.data.KugouShelf
+import c2cw.bymusic.feature.kugou.presentation.KugouDiscoveryViewModel
+import c2cw.bymusic.feature.kugou.presentation.KugouSectionStatus
+import c2cw.bymusic.feature.kugou.presentation.discoveryShelves
+import c2cw.bymusic.feature.kugou.presentation.kugouShelf
+import org.koin.androidx.compose.koinViewModel
+import android.content.ActivityNotFoundException
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalUriHandler
+import c2cw.bymusic.feature.netease.NETEASE_SOURCE
+import c2cw.bymusic.feature.netease.NeteaseContent
+import c2cw.bymusic.feature.netease.NeteaseViewModel
+import c2cw.bymusic.feature.netease.neteaseSongLink
 import c2cw.bymusic.feature.recognition.domain.RecognitionPluginInfo
 import c2cw.bymusic.feature.recognition.presentation.RecognitionEntryButton
 import c2cw.bymusic.feature.recognition.presentation.RecognitionEntrySection
@@ -101,7 +117,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class OnlineTab { SEARCH, DISCOVER, CHARTS }
+private enum class OnlineTab { DISCOVER, CHARTS, RADIO, SEARCH }
+private enum class CatalogSource { KUGOU, NETEASE, PLUGINS }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -133,6 +150,7 @@ fun SharedTransitionScope.OnlineMusicScreen(
     onPlay: (track: CuteTrack, queue: List<CuteTrack>) -> Unit,
     musicState: MusicState,
     onManagePlugins: () -> Unit,
+    onKugouAccount: () -> Unit,
     recognitionPlugins: List<RecognitionPluginInfo> = emptyList(),
     onStartRecognition: () -> Unit = {},
     onOpenRecognitionHistory: () -> Unit = {},
@@ -140,18 +158,53 @@ fun SharedTransitionScope.OnlineMusicScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
-    var selectedTab by rememberSaveable { mutableStateOf(OnlineTab.SEARCH) }
+    var selectedTab by rememberSaveable { mutableStateOf(OnlineTab.DISCOVER) }
+    var catalog by rememberSaveable { mutableStateOf(CatalogSource.KUGOU) }
+    var kugouQuery by rememberSaveable { mutableStateOf("") }
+    val useKugou = catalog == CatalogSource.KUGOU
+    val useNetease = catalog == CatalogSource.NETEASE
+    val netease: NeteaseViewModel = koinViewModel()
+    val neteaseDiscover by netease.discover.collectAsStateWithLifecycle()
+    val neteaseCharts by netease.charts.collectAsStateWithLifecycle()
+    val neteaseDetailState by netease.detail.collectAsStateWithLifecycle()
+    val neteaseMatches by netease.search.collectAsStateWithLifecycle()
+    val neteaseDetail = neteaseDetailState.takeIf { useNetease }
+    var neteaseQuery by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(discoverAllowed, useNetease, selectedTab) {
+        if (discoverAllowed && useNetease && (selectedTab == OnlineTab.DISCOVER || selectedTab == OnlineTab.CHARTS)) {
+            netease.load(charts = selectedTab == OnlineTab.CHARTS)
+        }
+    }
+    val kugou: KugouDiscoveryViewModel = koinViewModel()
+    val sections by kugou.sections.collectAsStateWithLifecycle()
+    val detail by kugou.detail.collectAsStateWithLifecycle()
+    val hits by kugou.search.collectAsStateWithLifecycle()
+    val account by kugou.user.collectAsStateWithLifecycle()
+    val kugouDetail = detail.takeIf { useKugou }
+    var accountReady by remember { mutableStateOf(false) }
+    LaunchedEffect(discoverAllowed, useKugou) {
+        if (discoverAllowed && useKugou) accountReady = kugou.prepare()
+    }
+    LaunchedEffect(discoverAllowed, useKugou, selectedTab, account, accountReady) {
+        if (!discoverAllowed || !useKugou) return@LaunchedEffect
+        when (selectedTab) {
+            OnlineTab.DISCOVER -> discoveryShelves.forEach { if (!it.needsLogin || (accountReady && account != null)) kugou.load(it) }
+            OnlineTab.CHARTS -> kugou.load(KugouShelf.CHARTS)
+            OnlineTab.RADIO -> kugou.load(KugouShelf.RADIO)
+            OnlineTab.SEARCH -> Unit
+        }
+    }
     val chartPlugin = state.chartPlugins.firstOrNull { it.id == state.charts.pluginId }
         ?: state.chartPlugins.firstOrNull()
     val discoverPlugin = state.discoverPlugins.firstOrNull { it.id == state.discover.pluginId }
         ?: state.discoverPlugins.firstOrNull()
-    val showCharts = selectedTab == OnlineTab.CHARTS && chartPlugin != null
-    val showDiscover = selectedTab == OnlineTab.DISCOVER && discoverPlugin != null
+    val showCharts = catalog == CatalogSource.PLUGINS && selectedTab == OnlineTab.CHARTS && chartPlugin != null
+    val showDiscover = catalog == CatalogSource.PLUGINS && selectedTab == OnlineTab.DISCOVER && discoverPlugin != null
     val chart = state.charts.chart.takeIf { showCharts }
     val discoverSheet = state.discover.detail?.takeIf { showDiscover }
     val playerOwnsBack = LocalPlayerSheet.current?.ownsBack == true
-    BackHandler(enabled = (chart != null || discoverSheet != null) && !playerOwnsBack) {
-        if (chart != null) onCloseChart() else onCloseDiscoverSheet()
+    BackHandler(enabled = (chart != null || discoverSheet != null || kugouDetail != null || neteaseDetail != null) && !playerOwnsBack) {
+        if (neteaseDetail != null) netease.close() else if (kugouDetail != null) kugou.close() else if (chart != null) onCloseChart() else onCloseDiscoverSheet()
     }
     LaunchedEffect(showCharts, chartsAllowed, chartPlugin?.id) {
         if (showCharts && chartsAllowed && chartPlugin != null) onSelectChartPlugin(chartPlugin.id)
@@ -164,7 +217,11 @@ fun SharedTransitionScope.OnlineMusicScreen(
     val discoverList = rememberLazyListState()
     val chartDetailList = key(chart) { rememberLazyListState() }
     val discoverDetailList = key(discoverSheet?.sheet?.item?.get("id")?.toString()) { rememberLazyListState() }
+    val kugouList = key(selectedTab, kugouDetail?.item?.id) { rememberLazyListState() }
+    val neteaseList = key(selectedTab, neteaseDetail?.playlist?.id) { rememberLazyListState() }
     val listState = when {
+        useNetease -> neteaseList
+        useKugou -> kugouList
         chart != null -> chartDetailList
         discoverSheet != null -> discoverDetailList
         showCharts -> chartsList
@@ -189,14 +246,16 @@ fun SharedTransitionScope.OnlineMusicScreen(
             topBar = {
                 Column(drawer.pushed) {
                     SmallTopAppBar(
-                        title = chart?.title ?: discoverSheet?.title ?: stringResource(R.string.online_music),
+                        title = neteaseDetail?.playlist?.name ?: kugouDetail?.item?.title ?: chart?.title ?: discoverSheet?.title ?: stringResource(R.string.online_music),
                         color = colors.background,
                         showDivider = false,
                         navigationIcon = {
                             val openDrawer = onOpenDrawer
-                            val atRoot = chart == null && discoverSheet == null
+                            val atRoot = chart == null && discoverSheet == null && kugouDetail == null && neteaseDetail == null
                             IconButton(
                                 onClick = when {
+                                    neteaseDetail != null -> netease::close
+                                    kugouDetail != null -> kugou::close
                                     chart != null -> onCloseChart
                                     discoverSheet != null -> onCloseDiscoverSheet
                                     openDrawer != null -> openDrawer
@@ -216,8 +275,21 @@ fun SharedTransitionScope.OnlineMusicScreen(
                             }
                         }
                     )
-                    if (chart == null && discoverSheet == null && (chartPlugin != null || discoverPlugin != null)) {
-                        OnlineTabSelector(selectedTab) { tab ->
+                    if (chart == null && discoverSheet == null && kugouDetail == null && neteaseDetail == null) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = useKugou, onClick = { catalog = CatalogSource.KUGOU },
+                                label = { Text(stringResource(R.string.kugou_brand)) })
+                            FilterChip(selected = useNetease, onClick = {
+                                catalog = CatalogSource.NETEASE
+                                if (selectedTab == OnlineTab.RADIO) selectedTab = OnlineTab.DISCOVER
+                            }, label = { Text(stringResource(R.string.netease_brand)) })
+                            FilterChip(selected = catalog == CatalogSource.PLUGINS, onClick = {
+                                catalog = CatalogSource.PLUGINS
+                                if (selectedTab == OnlineTab.RADIO) selectedTab = OnlineTab.DISCOVER
+                            }, label = { Text(stringResource(R.string.kugou_plugin_sources)) })
+                        }
+                        OnlineTabSelector(selectedTab, hasRadio = useKugou) { tab ->
                             if (tab != OnlineTab.SEARCH) focus.clearFocus()
                             selectedTab = tab
                         }
@@ -245,7 +317,91 @@ fun SharedTransitionScope.OnlineMusicScreen(
                 ),
                 verticalArrangement = Arrangement.Top
             ) {
-                when (selectedTab) {
+                if (useKugou) {
+                    if (!discoverAllowed) return@LazyColumn
+                    when {
+                        kugouDetail != null -> {
+                            val tracks = kugouDetail.section.content?.songs.orEmpty()
+                            if (tracks.isEmpty()) item {
+                                KugouSectionStatus(kugouDetail.section) { kugou.open(kugouDetail.kind, kugouDetail.item) }
+                            } else items(tracks, key = { it.mediaId }) { song ->
+                                TrackRow(song, song.mediaId == activeId) { onPlay(song, tracks) }
+                            }
+                        }
+                        selectedTab == OnlineTab.SEARCH -> {
+                            item {
+                                Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(kugouQuery, { kugouQuery = it.take(100) }, Modifier.fillMaxWidth(),
+                                        label = { Text(stringResource(R.string.kugou_search_hint)) }, singleLine = true)
+                                    androidx.compose.material3.Button(enabled = kugouQuery.isNotBlank(), onClick = {
+                                        focus.clearFocus()
+                                        kugou.search(kugouQuery)
+                                    }) { Text(stringResource(R.string.online_search)) }
+                                }
+                            }
+                            hits?.let { result ->
+                                val tracks = result.section.content?.songs.orEmpty()
+                                if (tracks.isEmpty()) item { KugouSectionStatus(result.section) { kugou.search(result.term) } }
+                                else items(tracks, key = { it.mediaId }) { song ->
+                                    TrackRow(song, song.mediaId == activeId) { onPlay(song, tracks) }
+                                }
+                            }
+                        }
+                        else -> {
+                            val shelves = when (selectedTab) {
+                                OnlineTab.CHARTS -> listOf(KugouShelf.CHARTS)
+                                OnlineTab.RADIO -> listOf(KugouShelf.RADIO)
+                                else -> discoveryShelves
+                            }
+                            shelves.filter { !it.needsLogin || account != null || it == KugouShelf.DAILY }.forEach { shelf ->
+                                kugouShelf(shelf, sections[shelf], account != null, onKugouAccount,
+                                    { kugou.load(shelf, refresh = true) }, { kugou.open(shelf, it) }, onPlay)
+                            }
+                        }
+                    }
+                } else if (useNetease) {
+                    if (!discoverAllowed) return@LazyColumn
+                    when {
+                        neteaseDetail != null -> neteaseTracksSection(neteaseDetail.content, activeId,
+                            { netease.open(neteaseDetail.playlist) }, onPlay)
+                        selectedTab == OnlineTab.SEARCH -> {
+                            item {
+                                Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(neteaseQuery, { neteaseQuery = it.take(100) }, Modifier.fillMaxWidth(),
+                                        label = { Text(stringResource(R.string.netease_search_hint)) }, singleLine = true,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                        keyboardActions = KeyboardActions(onSearch = {
+                                            focus.clearFocus()
+                                            netease.search(neteaseQuery)
+                                        }))
+                                    androidx.compose.material3.Button(enabled = neteaseQuery.isNotBlank(), onClick = {
+                                        focus.clearFocus()
+                                        netease.search(neteaseQuery)
+                                    }) { Text(stringResource(R.string.online_search)) }
+                                }
+                            }
+                            neteaseMatches?.let { result ->
+                                neteaseTracksSection(result.content, activeId, { netease.search(result.query) }, onPlay)
+                            }
+                        }
+                        else -> {
+                            val charts = selectedTab == OnlineTab.CHARTS
+                            val content = if (charts) neteaseCharts else neteaseDiscover
+                            val playlists = content?.items.orEmpty()
+                            if (playlists.isEmpty()) item {
+                                NeteaseStatus(content) { netease.load(charts, refresh = true) }
+                            }
+                            else items(playlists, key = { it.id }) { playlist ->
+                                Row(Modifier.fillMaxWidth().clickable { netease.open(playlist) }.padding(vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    ListArtwork(playlist.cover, null, Modifier.size(52.dp), 52.dp)
+                                    Text(playlist.name, style = MaterialTheme.typography.titleSmall)
+                                }
+                            }
+                        }
+                    }
+                } else when (selectedTab) {
+                    OnlineTab.RADIO -> Unit
                     OnlineTab.CHARTS -> {
                         if (chartPlugin != null) {
                             if (chartsAllowed) {
@@ -399,7 +555,10 @@ fun SharedTransitionScope.OnlineMusicScreen(
                 item(contentType = "footer") {
                     Text(
                         stringResource(
-                            if (selected == null && selectedTab == OnlineTab.SEARCH) R.string.plugins_statement else R.string.online_footer
+                            if (useKugou) R.string.kugou_footer
+                            else if (useNetease) R.string.netease_footer
+                            else if (selected == null && selectedTab == OnlineTab.SEARCH) R.string.plugins_statement
+                            else R.string.online_footer
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
@@ -652,7 +811,7 @@ private fun LazyListScope.chartItems(
 }
 
 @Composable
-private fun OnlineTabSelector(selectedTab: OnlineTab, onSelect: (OnlineTab) -> Unit) {
+private fun OnlineTabSelector(selectedTab: OnlineTab, hasRadio: Boolean, onSelect: (OnlineTab) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(15.dp)
     Row(
@@ -664,11 +823,12 @@ private fun OnlineTabSelector(selectedTab: OnlineTab, onSelect: (OnlineTab) -> U
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        for (tab in OnlineTab.entries) {
+        for (tab in OnlineTab.entries.filter { hasRadio || it != OnlineTab.RADIO }) {
             val label = when (tab) {
                 OnlineTab.SEARCH -> R.string.online_search
                 OnlineTab.DISCOVER -> R.string.online_discover
                 OnlineTab.CHARTS -> R.string.online_charts
+                OnlineTab.RADIO -> R.string.kugou_radio
             }
             val active = selectedTab == tab
             Box(
@@ -1035,7 +1195,48 @@ private fun TrackRow(
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val id = remember(track.mediaId) { OnlineMediaId.parse(track.mediaId) }
-            if (id != null) TrackDownloadButton(track, id)
+            if (id != null && id.pluginId != KUGOU_SOURCE && id.pluginId != NETEASE_SOURCE) TrackDownloadButton(track, id)
+        }
+    }
+}
+
+private fun LazyListScope.neteaseTracksSection(
+    content: NeteaseContent<CuteTrack>, activeId: String?, onRetry: () -> Unit,
+    onPlay: (CuteTrack, List<CuteTrack>) -> Unit,
+) {
+    val tracks = content.items.orEmpty()
+    if (tracks.isEmpty()) item { NeteaseStatus(content, onRetry) }
+    else items(tracks, key = { it.mediaId }) { track ->
+        val id = remember(track.mediaId) { OnlineMediaId.parse(track.mediaId) }
+        val link = id?.let(::neteaseSongLink)
+        val uriHandler = LocalUriHandler.current
+        val context = LocalContext.current
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { TrackRow(track, track.mediaId == activeId) { onPlay(track, tracks) } }
+            if (link != null) TextButton(onClick = {
+                try {
+                    uriHandler.openUri(link)
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(context, R.string.netease_no_browser, Toast.LENGTH_SHORT).show()
+                } catch (_: IllegalArgumentException) {
+                    Toast.makeText(context, R.string.netease_no_browser, Toast.LENGTH_SHORT).show()
+                }
+            }) { Text(stringResource(R.string.netease_open_official)) }
+        }
+    }
+}
+
+@Composable
+private fun NeteaseStatus(content: NeteaseContent<*>?, onRetry: () -> Unit) {
+    val error = content?.error
+    Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when {
+            error != null -> {
+                Text(stringResource(error))
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.online_retry)) }
+            }
+            content?.items == null -> CircularProgressIndicator()
+            else -> Text(stringResource(R.string.netease_empty))
         }
     }
 }

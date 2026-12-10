@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.sosauce.chocola.app.App
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -52,6 +53,8 @@ import com.sosauce.chocola.core.presentation.navigation.Screen
 import c2cw.bymusic.core.presentation.util.selfAlignHorizontally
 import c2cw.bymusic.feature.bakery.presentation.BakeryRoot
 import c2cw.bymusic.feature.playing.presentation.expand.LocalPlayerSheet
+import c2cw.bymusic.feature.kugou.presentation.KugouSettings
+import c2cw.bymusic.feature.kugou.presentation.KugouViewModel
 import c2cw.bymusic.feature.plugins.presentation.PluginsRoute
 import c2cw.bymusic.feature.plugins.presentation.PluginsViewModel
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsScreen
@@ -216,6 +219,15 @@ fun SettingsScreen(
                 entry<SettingsScreen.Diagnostics> {
                     SettingsSubpage(stringResource(R.string.diag_logs), paddingValues) {
                         SettingsDiagnostics()
+                    }
+                }
+
+                entry<SettingsScreen.Kugou> {
+                    val access = (LocalContext.current.applicationContext as App).networkAccess
+                    val network by access.status.collectAsStateWithLifecycle()
+                    SettingsSubpage(stringResource(R.string.kugou_title), paddingValues) {
+                        if (network.blocked) Text(stringResource(R.string.app_network_blocked))
+                        else KugouSettings(koinViewModel<KugouViewModel>())
                     }
                 }
 

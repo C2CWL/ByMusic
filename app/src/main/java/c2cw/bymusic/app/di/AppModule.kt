@@ -1,6 +1,7 @@
 package c2cw.bymusic.app.di
 
 import androidx.room.Room
+import c2cw.bymusic.R
 import com.sosauce.chocola.app.App
 import com.sosauce.chocola.core.data.audio.EqualizerManager
 import c2cw.bymusic.core.data.auto.AndroidAutoHelper
@@ -32,6 +33,7 @@ import c2cw.bymusic.core.data.plugin.PluginOnlineMediaResolver
 import c2cw.bymusic.core.data.plugin.PluginStore
 import c2cw.bymusic.core.domain.online.OnlineLyricsProvider
 import c2cw.bymusic.core.domain.online.OnlineMediaResolver
+import c2cw.bymusic.core.domain.online.ResolveRequest
 import c2cw.bymusic.core.data.search.OnlineSearchHistoryStore
 import c2cw.bymusic.feature.online.OnlineSearchViewModel
 import c2cw.bymusic.feature.plugins.presentation.PluginsViewModel
@@ -53,7 +55,8 @@ import c2cw.bymusic.feature.recognition.data.AndroidAudioRecorder
 import c2cw.bymusic.feature.recognition.data.RecognitionAudioFiles
 import c2cw.bymusic.feature.recognition.data.RecognitionHistoryStore
 import c2cw.bymusic.feature.recognition.data.RecognitionSession
-import c2cw.bymusic.feature.recognition.domain.EmptyRecognitionPluginRegistry
+import c2cw.bymusic.feature.kugou.data.BuiltInRecognitionRegistry
+import c2cw.bymusic.feature.kugou.data.KugouRecognition
 import c2cw.bymusic.feature.recognition.domain.RecognitionPluginRegistry
 import c2cw.bymusic.feature.recognition.presentation.RecognitionViewModel
 import c2cw.bymusic.feature.settings.presentation.BackupViewModel
@@ -69,6 +72,15 @@ import org.koin.android.ext.koin.androidApplication
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import c2cw.bymusic.feature.kugou.data.KugouAccount
+import c2cw.bymusic.feature.kugou.data.KugouApi
+import c2cw.bymusic.feature.kugou.data.KugouCatalog
+import c2cw.bymusic.feature.kugou.data.KUGOU_SOURCE
+import c2cw.bymusic.feature.netease.NETEASE_SOURCE
+import c2cw.bymusic.feature.netease.NeteaseCatalog
+import c2cw.bymusic.feature.netease.NeteaseViewModel
+import c2cw.bymusic.feature.kugou.presentation.KugouDiscoveryViewModel
+import c2cw.bymusic.feature.kugou.presentation.KugouViewModel
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -102,8 +114,7 @@ val appModule = module {
             .readTimeout(30, TimeUnit.SECONDS)
         access.createClient(builder)
     }
-    // MusicFree-format plugins imported by the user. ByMusic ships no plugin and no source;
-    // without an imported plugin nothing here makes a network request.
+    // MusicFree-format plugins are imported by the user, separately from built-in sources.
     single<PluginHttpClient> { OkHttpPluginHttpClient(get()) }
     single {
         val app = androidApplication()
@@ -130,9 +141,35 @@ val appModule = module {
     single { PluginMusicService(get(), get()) }
     single { OnlineDownloadPipeline(androidApplication(), get(), DownloadTransfer(get()), get(), get()) }
     // getMediaSource from the track's plugin, highest quality first, one tier down at a time.
-    single<OnlineMediaResolver> { PluginOnlineMediaResolver(get(), androidApplication()::getString) }
+    single<OnlineMediaResolver> {
+        val plugins = PluginOnlineMediaResolver(get(), androidApplication()::getString)
+        val kugou = get<KugouCatalog>()
+        val netease = get<NeteaseCatalog>()
+        val neteaseUnavailable = androidApplication().getString(R.string.netease_unavailable)
+        object : OnlineMediaResolver {
+            override suspend fun resolve(request: ResolveRequest) =
+                when (request.id.pluginId) {
+                    NETEASE_SOURCE -> netease.resolve(request.id, neteaseUnavailable)
+                    KUGOU_SOURCE -> {
+                        try {
+                            kugou.resolve(request.id)
+                        } catch (_: c2cw.bymusic.feature.kugou.data.KugouError) {
+                            throw c2cw.bymusic.core.domain.online.OnlineResolveException("KuGou rejected the playback request")
+                        }
+                    }
+                    else -> plugins.resolve(request)
+                }
+        }
+    }
     single<OnlineLyricsProvider> { PluginOnlineLyricsProvider(get()) }
     viewModelOf(::PluginsViewModel)
+    single { KugouApi(get()) }
+    single { KugouAccount(androidApplication(), (androidApplication() as App).networkAccess, get()) }
+    viewModelOf(::KugouViewModel)
+    single { KugouCatalog(get(), get()) }
+    viewModelOf(::KugouDiscoveryViewModel)
+    single { NeteaseCatalog(get()) }
+    viewModelOf(::NeteaseViewModel)
     single { OnlineSearchHistoryStore(androidApplication(), get()) }
     viewModelOf(::OnlineSearchViewModel)
 
@@ -171,7 +208,7 @@ val appModule = module {
 
     // Song recognition: plugin-provided only. No plugin runtime yet, so the registry is
     // empty and no entry is shown. No built-in service, no keys.
-    single<RecognitionPluginRegistry> { EmptyRecognitionPluginRegistry }
+    single<RecognitionPluginRegistry> { BuiltInRecognitionRegistry(KugouRecognition(get())) }
     single {
         RecognitionHistoryStore(
             java.io.File(androidApplication().filesDir, RecognitionHistoryStore.FILE_NAME)

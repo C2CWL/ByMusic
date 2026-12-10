@@ -43,6 +43,9 @@ sealed class SettingsScreen : NavKey {
     @Serializable
     data object Diagnostics : SettingsScreen()
 
+    @Serializable
+    data object Kugou : SettingsScreen()
+
     /** MusicFree-format plugin manager. */
     @Serializable
     data object Plugins : SettingsScreen()

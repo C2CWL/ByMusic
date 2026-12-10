@@ -1,6 +1,7 @@
 package com.sosauce.chocola.app
 
 import android.os.Bundle
+import c2cw.bymusic.feature.kugou.data.KugouAccount
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -32,6 +33,7 @@ import org.koin.androidx.compose.koinViewModel
 
 class MainActivity : ComponentActivity() {
 
+    private val kugouAccount by inject<KugouAccount>()
     private val playlistCleanup by inject<PlaylistCleanup>()
     private val foldersClassifier by inject<FoldersClassifier>()
 
@@ -75,6 +77,7 @@ class MainActivity : ComponentActivity() {
                             lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                                 launch { playlistCleanup.startCleanup() }
                                 launch { foldersClassifier.start() }
+                                launch { kugouAccount.runForeground() }
                                 launch {
                                     // recheck has permissions when app comes back to foreground
                                     canProceedToApp = hasMusicPermission()
