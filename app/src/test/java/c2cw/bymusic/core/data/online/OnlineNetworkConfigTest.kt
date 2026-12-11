@@ -29,8 +29,9 @@ class OnlineNetworkConfigTest {
         assertTrue(config.contains("<base-config cleartextTrafficPermitted=\"false\">"))
         assertEquals(1, Regex("<domain-config").findAll(config).count())
         assertTrue(config.contains("<domain-config cleartextTrafficPermitted=\"true\">"))
-        assertEquals(1, Regex("<domain ").findAll(config).count())
+        assertEquals(2, Regex("<domain ").findAll(config).count())
         assertTrue(config.contains("<domain includeSubdomains=\"true\">music.126.net</domain>"))
+        assertTrue(config.contains("<domain includeSubdomains=\"true\">kugou.com</domain>"))
         assertTrue(config.contains("src=\"system\""))
         assertFalse(config.contains("src=\"user\""))
     }
