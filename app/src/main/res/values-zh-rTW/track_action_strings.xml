@@ -1,4 +1,10 @@
 <resources>
     <string name="track_action_details">歌曲詳情</string>
     <string name="track_action_share">分享歌曲</string>
+    <string name="track_copy_info">複製歌曲資訊</string>
+    <string name="track_copy_title">複製歌名</string>
+    <string name="track_copy_artist">複製歌手名稱</string>
+    <string name="track_copy_title_artist">複製歌名和歌手名稱</string>
+    <string name="track_copy_album">複製專輯名稱</string>
+    <string name="track_copy_done">已複製到剪貼簿</string>
 </resources>

@@ -205,7 +205,14 @@ internal fun NowPlayingTrackDropdownMenu(
     val (pageStyle, setPageStyle) = rememberPlaybackPageStyle()
     var showPagePicker by remember { mutableStateOf(false) }
     if (showPagePicker) PlaybackPagePicker(pageStyle, setPageStyle) { showPagePicker = false }
+    val copyTrackInfo = rememberTrackInfoCopyAction(track)
     val trackOptions = listOf(
+        MoreOptions(
+            text = { stringResource(R.string.track_copy_info) },
+            onClick = { copyTrackInfo?.invoke() },
+            icon = R.drawable.track_copy,
+            enabled = copyTrackInfo != null,
+        ),
         MoreOptions(
             text = { stringResource(R.string.playback_page_style) },
             onClick = { showPagePicker = true },
