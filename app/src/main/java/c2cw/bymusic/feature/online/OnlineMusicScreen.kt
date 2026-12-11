@@ -1218,7 +1218,7 @@ private fun TrackRow(
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val id = remember(track.mediaId) { OnlineMediaId.parse(track.mediaId) }
-            if (id != null && id.pluginId != KUGOU_SOURCE && id.pluginId != NETEASE_SOURCE) TrackDownloadButton(track, id)
+            if (id != null && id.pluginId != NETEASE_SOURCE) TrackDownloadButton(track, id)
         }
     }
 }
