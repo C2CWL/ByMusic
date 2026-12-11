@@ -36,6 +36,7 @@ import c2cw.bymusic.core.data.datastore.PreferencesKeys.LYRICS_SHOW_TRANSLATION
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.MATCH_CASE_FILTER
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.MIN_TRACK_DURATION
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.NEW_FOLDER_POLICY
+import c2cw.bymusic.core.data.datastore.PreferencesKeys.ONLINE_FAVORITES
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.ONLINE_QUALITY
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.NOW_PLAYING_HIDDEN_BUTTONS
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.NOW_PLAYING_SHAPE_MORPH
@@ -397,3 +398,7 @@ internal fun rememberAudioOutputMode() = rememberPreference(
 @Composable
 fun rememberOnlineQuality(): MutableState<String> =
     rememberPreference(ONLINE_QUALITY, OnlineQualityPreference.AUTO.key)
+
+@Composable
+fun rememberOnlineFavorites(): MutableState<Set<String>> =
+    rememberPreference(ONLINE_FAVORITES, emptySet())

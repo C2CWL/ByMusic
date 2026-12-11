@@ -122,6 +122,7 @@ data object PreferencesKeys {
     // Online music (user-imported plugins only): mockup 06 accepted
     val ONLINE_DISCLAIMER_ACCEPTED = booleanPreferencesKey("ONLINE_DISCLAIMER_ACCEPTED")
     val ONLINE_QUALITY = stringPreferencesKey("online_quality")
+    val ONLINE_FAVORITES = stringSetPreferencesKey("online_favorites")
 
 }
 

@@ -544,4 +544,10 @@
     <string name="online_quality_title">在线播放音质</string>
     <string name="online_quality_description">选择在线歌曲的播放档位，失败时自动回退</string>
     <string name="online_quality_label">音质：%1$s</string>
+    <string name="online_favorite_add">收藏在线歌曲</string>
+    <string name="online_favorite_remove">取消收藏在线歌曲</string>
+    <string name="online_favorites_title">在线收藏</string>
+    <string name="online_favorites_empty">还没有在线收藏</string>
+    <string name="online_favorite_added">已加入在线收藏</string>
+    <string name="online_favorite_removed">已取消在线收藏</string>
 </resources>
