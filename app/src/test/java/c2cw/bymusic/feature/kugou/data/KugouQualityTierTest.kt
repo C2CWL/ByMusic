@@ -4,7 +4,6 @@ import c2cw.bymusic.core.domain.online.QualityRequest
 import c2cw.bymusic.core.domain.online.QualityTier
 import c2cw.bymusic.core.domain.online.tryInOrder
 import kotlinx.coroutines.runBlocking
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -31,19 +30,19 @@ class KugouQualityTierTest {
 
     @Test
     fun parsesServedTierFromResponseFields() {
-        assertEquals(QualityTier.LOSSY_128, JSONObject().put("quality", "128").toString().kugouServedTier())
-        assertEquals(QualityTier.LOSSY_320, JSONObject().put("bitrate", 320).toString().kugouServedTier())
-        assertEquals(QualityTier.LOSSLESS, JSONObject().put("format", "FLAC").toString().kugouServedTier())
-        assertEquals(QualityTier.HIRES, JSONObject().put("quality", "hi_res").toString().kugouServedTier())
-        assertNull(JSONObject().put("quality", "unknown").toString().kugouServedTier())
+        assertEquals(QualityTier.LOSSY_128, """{"quality":"128"}""".kugouServedTier())
+        assertEquals(QualityTier.LOSSY_320, """{"bitrate":320}""".kugouServedTier())
+        assertEquals(QualityTier.LOSSLESS, """{"format":"FLAC"}""".kugouServedTier())
+        assertEquals(QualityTier.HIRES, """{"quality":"hi_res"}""".kugouServedTier())
+        assertNull("""{"quality":"unknown"}""".kugouServedTier())
     }
 
     @Test
     fun rejectsOnlyResponsesBelowTheRequestedTier() {
-        assertTrue(JSONObject().put("quality", "320").toString().kugouServedTierAtLeast(QualityTier.LOSSY_192))
-        assertTrue(JSONObject().put("quality", "flac").toString().kugouServedTierAtLeast(QualityTier.LOSSLESS))
-        assertTrue(JSONObject().put("quality", "unknown").toString().kugouServedTierAtLeast(QualityTier.HIRES))
-        assertEquals(false, JSONObject().put("quality", "128").toString().kugouServedTierAtLeast(QualityTier.LOSSY_192))
+        assertTrue("""{"quality":"320"}""".kugouServedTierAtLeast(QualityTier.LOSSY_192))
+        assertTrue("""{"quality":"flac"}""".kugouServedTierAtLeast(QualityTier.LOSSLESS))
+        assertTrue("""{"quality":"unknown"}""".kugouServedTierAtLeast(QualityTier.HIRES))
+        assertEquals(false, """{"quality":"128"}""".kugouServedTierAtLeast(QualityTier.LOSSY_192))
     }
 
     @Test
