@@ -9,6 +9,7 @@ import c2cw.bymusic.core.domain.online.OnlineTracks
 import c2cw.bymusic.core.domain.online.OnlineUrlPolicy
 import c2cw.bymusic.core.domain.online.QualityRequest
 import c2cw.bymusic.core.domain.online.QualityTier
+import c2cw.bymusic.core.domain.online.tryInOrder
 import c2cw.bymusic.core.domain.online.ResolvedMedia
 import org.json.JSONArray
 import org.json.JSONObject
@@ -150,7 +151,7 @@ internal class KugouCatalog(private val api: KugouApi, private val account: Kugo
         val session = account.currentSession()
         val album = fields.getOrNull(1)?.takeIf(numberPattern::matches) ?: "0"
         val audio = fields.getOrNull(2)?.takeIf(numberPattern::matches) ?: "0"
-        val outcome = quality.tryInOrder { tier -> resolveTier(hash, album, audio, session, tier) }
+        val outcome = quality.tryInOrder<String> { tier -> resolveTier(hash, album, audio, session, tier) }
             ?: run {
                 DiagLogger.w("KugouCatalog", "stage=playback_resolve result=no_usable_url signedIn=${session != null} tiers=${quality.chain.joinToString(",")}")
                 throw KugouError(R.string.kugou_play_no_stream)
@@ -205,7 +206,7 @@ internal fun String.kugouServedTierAtLeast(tier: QualityTier): Boolean {
 
 /** Reads the tier actually reported by /v5/url, if present. */
 internal fun String.kugouServedTier(): QualityTier? {
-    val raw = Regex("\"(?:quality|bitrate|format)\"\s*:\s*\"?([0-9a-zA-Z_]+)").find(this)?.groupValues?.get(1)
+    val raw = Regex("""(?:quality|bitrate|format)"\s*:\s*"?([0-9a-zA-Z_]+)""").find(this)?.groupValues?.get(1)
         ?: return null
     return when (raw.lowercase()) {
         "64" -> QualityTier.LOSSY_LOW
