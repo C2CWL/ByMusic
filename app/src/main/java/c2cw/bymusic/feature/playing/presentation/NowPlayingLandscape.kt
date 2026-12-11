@@ -177,7 +177,8 @@ internal fun NowPlayingLandscapeBody(
                     musicState.track.mediaId.toLongOrNull()
                         ?.let { onHandlePlayerActions(PlayerActions.ToggleFavorite(it)) }
                 },
-                hiddenButtons = hiddenButtons
+                hiddenButtons = hiddenButtons,
+                showOnlineQuality = musicState.track.isOnline
             )
             Spacer(Modifier.height(24.dp))
             CuteSlider(

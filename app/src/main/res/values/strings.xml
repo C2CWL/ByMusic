@@ -541,4 +541,7 @@
     <string name="audio_output_reason_audiotrack_init">优先配置下无法初始化 AudioTrack</string>
     <string name="audio_output_reason_explicit_route">系统要求切换到指定音频路由</string>
     <string name="audio_output_usb_volume_warning">USB 直出可能绕过系统音量和音效。播放前请调低 DAC 或功放音量。</string>
+    <string name="online_quality_title">在线播放音质</string>
+    <string name="online_quality_description">选择在线歌曲的播放档位，失败时自动回退</string>
+    <string name="online_quality_label">音质：%1$s</string>
 </resources>

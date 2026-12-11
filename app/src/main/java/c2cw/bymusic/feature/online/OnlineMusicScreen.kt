@@ -97,10 +97,13 @@ import c2cw.bymusic.R
 import com.sosauce.chocola.core.data.download.OnlineDownloadWorker
 import c2cw.bymusic.core.domain.model.CuteTrack
 import c2cw.bymusic.core.domain.online.OnlineMediaId
+import c2cw.bymusic.core.domain.online.OnlineQualityPreference
 import c2cw.bymusic.core.domain.online.QualityRequest
 import c2cw.bymusic.core.domain.online.QualityTier
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.presentation.components.MiniPlayerBarHost
+import c2cw.bymusic.core.presentation.components.qualityLabelRes
+import c2cw.bymusic.core.presentation.preferences.rememberOnlineQuality
 import c2cw.bymusic.feature.kugou.data.KUGOU_SOURCE
 import c2cw.bymusic.feature.kugou.data.KugouShelf
 import c2cw.bymusic.feature.kugou.presentation.KugouDiscoveryViewModel
@@ -1197,6 +1200,9 @@ private fun TrackRow(
                 if (sub.isNotEmpty()) {
                     EditorialText(sub, 12, color = colors.muted, maxLines = 1)
                 }
+                val storedQuality by rememberOnlineQuality()
+                val qualityLabel = stringResource(OnlineQualityPreference.fromKey(storedQuality).qualityLabelRes())
+                EditorialText(stringResource(R.string.online_quality_label, qualityLabel), 11, color = colors.muted, maxLines = 1)
             }
             if (track.durationMillis > 0) {
                 Spacer(Modifier.width(8.dp))

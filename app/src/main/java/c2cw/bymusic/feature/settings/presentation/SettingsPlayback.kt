@@ -55,7 +55,10 @@ import c2cw.bymusic.core.presentation.preferences.rememberReplayGainMode
 import c2cw.bymusic.core.presentation.preferences.rememberLocalCrossfade
 import c2cw.bymusic.core.presentation.preferences.rememberLocalGaplessPreload
 import c2cw.bymusic.core.presentation.preferences.rememberPauseOnMute
+import c2cw.bymusic.core.presentation.preferences.rememberOnlineQuality
 import c2cw.bymusic.core.presentation.preferences.rememberSeekButtonsDuration
+import c2cw.bymusic.core.domain.online.OnlineQualityPreference
+import c2cw.bymusic.core.presentation.components.qualityLabelRes
 import com.sosauce.chocola.feature.settings.presentation.components.SelectableTile
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsRowDivider
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSection
@@ -140,6 +143,7 @@ fun ColumnScope.SettingsPlayback(
     }
 
     AudioOutputSettings()
+    OnlineQualitySettings()
     ReplayGainSettings()
 
     SettingsSection(title = stringResource(R.string.equalizer)) {
@@ -412,4 +416,27 @@ private fun OutputNote(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 4.dp),
     )
+}
+
+@Composable
+private fun OnlineQualitySettings() {
+    var stored by rememberOnlineQuality()
+    val selected = OnlineQualityPreference.fromKey(stored)
+    SettingsSection(title = stringResource(R.string.online_quality_title)) {
+        Text(
+            text = stringResource(R.string.online_quality_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+        SettingsPicker {
+            items(OnlineQualityPreference.visibleEntries) { option ->
+                SelectableTile(
+                    selected = selected == option,
+                    onClick = { stored = option.key },
+                    label = stringResource(option.qualityLabelRes())
+                ) {}
+            }
+        }
+    }
 }
