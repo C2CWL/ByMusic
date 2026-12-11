@@ -2,6 +2,7 @@ package c2cw.bymusic.feature.kugou.data
 
 import c2cw.bymusic.core.domain.online.QualityRequest
 import c2cw.bymusic.core.domain.online.QualityTier
+import c2cw.bymusic.core.domain.online.tryInOrder
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -47,7 +48,7 @@ class KugouQualityTierTest {
 
     @Test
     fun qualityChainFallsBackToTheNextUsableTier() = runBlocking {
-        val outcome = QualityRequest.preferred(QualityTier.LOSSY_320).tryInOrder { tier ->
+        val outcome = QualityRequest.preferred(QualityTier.LOSSY_320).tryInOrder<String> { tier: QualityTier ->
             if (tier == QualityTier.LOSSY_320) null else "url:${tier.name}"
         }!!
         assertEquals(QualityTier.LOSSY_192, outcome.tier)
