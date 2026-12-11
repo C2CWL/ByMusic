@@ -55,6 +55,7 @@ import c2cw.bymusic.core.presentation.preferences.rememberSeekButtonsDuration
 import c2cw.bymusic.core.presentation.preferences.rememberShowAlbumName
 import c2cw.bymusic.feature.playing.presentation.components.QuickActionsRow
 import c2cw.bymusic.feature.playing.presentation.components.hasVisibleQuickActions
+import c2cw.bymusic.feature.playing.presentation.components.rememberTrackInfoCopyAction
 
 internal data class ImmersiveOverlayAlphas(val top: Float, val middle: Float, val bottom: Float)
 
@@ -192,7 +193,16 @@ private fun ImmersiveTitle(musicState: MusicState) {
     val align = if (centerTitle) TextAlign.Center else TextAlign.Start
     val subtitle = listOf(track.artist, track.album.takeIf { showAlbumName }).filterNotNull()
         .filter(String::isNotBlank).joinToString(" · ")
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val copyTrackInfo = rememberTrackInfoCopyAction(track)
+    val titleModifier = if (copyTrackInfo == null) Modifier else Modifier.clickable(
+        role = Role.Button,
+        onClickLabel = stringResource(R.string.track_copy_info),
+        onClick = copyTrackInfo,
+    )
+    Column(
+        Modifier.fillMaxWidth().then(titleModifier),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Text(
             text = track.title,
             style = MaterialTheme.typography.headlineMedium,

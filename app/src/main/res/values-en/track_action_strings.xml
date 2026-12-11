@@ -1,4 +1,10 @@
 <resources>
     <string name="track_action_details">Song details</string>
     <string name="track_action_share">Share song</string>
+    <string name="track_copy_info">Copy song info</string>
+    <string name="track_copy_title">Copy song title</string>
+    <string name="track_copy_artist">Copy artist name</string>
+    <string name="track_copy_title_artist">Copy title and artist</string>
+    <string name="track_copy_album">Copy album name</string>
+    <string name="track_copy_done">Copied to clipboard</string>
 </resources>
