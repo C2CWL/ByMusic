@@ -7,7 +7,9 @@ import c2cw.bymusic.core.domain.online.OnlineMediaId
 import c2cw.bymusic.core.domain.online.OnlineResolveException
 import c2cw.bymusic.core.domain.online.OnlineTracks
 import c2cw.bymusic.core.domain.online.OnlineUrlPolicy
+import c2cw.bymusic.core.domain.online.QualityRequest
 import c2cw.bymusic.core.domain.online.QualityTier
+import c2cw.bymusic.core.domain.online.tryInOrder
 import c2cw.bymusic.core.domain.online.ResolvedMedia
 import org.json.JSONArray
 import org.json.JSONObject
@@ -143,15 +145,26 @@ internal class KugouCatalog(private val api: KugouApi, private val account: Kugo
         mapOf("keyword" to query, "page" to "1", "pagesize" to "40", "platform" to "AndroidFilter", "iscorrection" to "1"),
         router = "complexsearch.kugou.com"))
 
-    suspend fun resolve(id: OnlineMediaId): ResolvedMedia {
+    suspend fun resolve(id: OnlineMediaId, quality: QualityRequest = kugouDefaultQuality()): ResolvedMedia {
         val fields = id.trackId.split(':')
         val hash = fields.firstOrNull()?.takeIf(hashPattern::matches) ?: throw OnlineResolveException("Invalid KuGou track")
         val session = account.currentSession()
         val album = fields.getOrNull(1)?.takeIf(numberPattern::matches) ?: "0"
         val audio = fields.getOrNull(2)?.takeIf(numberPattern::matches) ?: "0"
+        val outcome = quality.tryInOrder<String> { tier -> resolveTier(hash, album, audio, session, tier) }
+            ?: run {
+                DiagLogger.w("KugouCatalog", "stage=playback_resolve result=no_usable_url signedIn=${session != null} tiers=${quality.chain.joinToString(",")}")
+                throw KugouError(R.string.kugou_play_no_stream)
+            }
+        // The URL comes from KuGou's own resolver, so treat it like a trusted getMediaSource
+        // result: approved cleartext CDNs stay usable for playback, download and redirects.
+        return ResolvedMedia(outcome.value, servedTier = outcome.tier, attempts = outcome.attempts, fromGetMediaSource = true)
+    }
+
+    private suspend fun resolveTier(hash: String, album: String, audio: String, session: KgSession?, tier: QualityTier): String? {
         val response = request("/v5/url", mapOf("hash" to hash.lowercase(), "album_id" to album, "album_audio_id" to audio,
             "area_code" to "1", "ssa_flag" to "is_fromtrack", "version" to "11430", "page_id" to "967177915",
-            "quality" to "128", "behavior" to "play", "pid" to "411", "cmd" to "26", "pidversion" to "3001",
+            "quality" to tier.kugouQuality(), "behavior" to "play", "pid" to "411", "cmd" to "26", "pidversion" to "3001",
             "IsFreePart" to "0", "ppage_id" to "356753938,823673182,967485191", "cdnBackup" to "1", "module" to "",
             "clientver" to "11430", "key" to md5Hex("${hash.lowercase()}185672dd44712f60bb1736df5a377e823116$mid${session?.user ?: "0"}")),
             router = "trackercdn.kugou.com", session = session)
@@ -159,17 +172,53 @@ internal class KugouCatalog(private val api: KugouApi, private val account: Kugo
         val url = candidates.firstOrNull { OnlineUrlPolicy.isAllowedMedia(it, fromGetMediaSource = true) } ?: run {
             val https = candidates.count { it.startsWith("https://", ignoreCase = true) }
             val http = candidates.count { it.startsWith("http://", ignoreCase = true) }
-            DiagLogger.w("KugouCatalog", "stage=playback_resolve result=no_usable_url signedIn=${session != null} candidates=${candidates.size} https=$https http=$http")
-            throw KugouError(R.string.kugou_play_no_stream)
-        }
-        // The URL comes from KuGou's own resolver, so treat it like a trusted getMediaSource
-        // result: approved cleartext CDNs stay usable for playback, download and redirects.
-        return ResolvedMedia(url, servedTier = QualityTier.LOSSY_128, fromGetMediaSource = true)
+            DiagLogger.w("KugouCatalog", "stage=playback_resolve result=no_usable_url tier=${tier.name} signedIn=${session != null} candidates=${candidates.size} https=$https http=$http")
+            null
+        } ?: return null
+        // A tier can answer with a lower-quality file; trust the response only when it is
+        // at least the tier we asked for, otherwise let the chain try the next one.
+        return url.takeIf { response.toString().kugouServedTierAtLeast(tier) }
     }
 }
 
 internal fun personalFmUserId(user: String): Long = user.toLongOrNull()?.takeIf { it > 0 }
     ?: throw KugouError(R.string.kugou_bad_session)
+
+/** KuGou has no quality-discovery endpoint; keep the known-good 128k as the default. */
+internal fun kugouDefaultQuality(): QualityRequest = QualityRequest.preferred(QualityTier.LOSSY_128, allowDowngrade = false)
+
+/** KuGou /v5/url quality values; aligned with the tiers used by playback and download. */
+internal fun QualityTier.kugouQuality(): String = when (this) {
+    QualityTier.LOSSY_LOW -> "64"
+    QualityTier.LOSSY_128 -> "128"
+    QualityTier.LOSSY_192 -> "192"
+    QualityTier.LOSSY_320 -> "320"
+    QualityTier.LOSSLESS -> "flac"
+    QualityTier.HIRES -> "hires"
+    QualityTier.SPATIAL -> "spatial"
+}
+
+/** A response may omit quality metadata; in that case keep the requested tier. */
+internal fun String.kugouServedTierAtLeast(tier: QualityTier): Boolean {
+    val served = kugouServedTier() ?: return true
+    return served >= tier
+}
+
+/** Reads the tier actually reported by /v5/url, if present. */
+internal fun String.kugouServedTier(): QualityTier? {
+    val raw = Regex("""(?:quality|bitrate|format)"\s*:\s*"?([0-9a-zA-Z_]+)""").find(this)?.groupValues?.get(1)
+        ?: return null
+    return when (raw.lowercase()) {
+        "64" -> QualityTier.LOSSY_LOW
+        "128" -> QualityTier.LOSSY_128
+        "192" -> QualityTier.LOSSY_192
+        "320" -> QualityTier.LOSSY_320
+        "flac", "lossless" -> QualityTier.LOSSLESS
+        "hires", "hi_res" -> QualityTier.HIRES
+        "spatial" -> QualityTier.SPATIAL
+        else -> null
+    }
+}
 
 internal fun kugouTrack(hash: String?, title: String?, artist: String?, album: String? = null,
     artwork: String? = null, duration: Long = 0, albumId: String? = null, audioId: String? = null): CuteTrack? {
