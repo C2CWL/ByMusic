@@ -36,6 +36,7 @@ import c2cw.bymusic.core.data.datastore.PreferencesKeys.LYRICS_SHOW_TRANSLATION
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.MATCH_CASE_FILTER
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.MIN_TRACK_DURATION
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.NEW_FOLDER_POLICY
+import c2cw.bymusic.core.data.datastore.PreferencesKeys.ONLINE_QUALITY
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.NOW_PLAYING_HIDDEN_BUTTONS
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.NOW_PLAYING_SHAPE_MORPH
 import c2cw.bymusic.core.data.datastore.PreferencesKeys.NUMBER_OF_ALBUM_GRIDS
@@ -77,6 +78,7 @@ import c2cw.bymusic.core.designsystem.NewFolderPolicy
 import c2cw.bymusic.core.designsystem.NowPlayingButton
 import c2cw.bymusic.core.designsystem.ThumbStyle
 import c2cw.bymusic.core.designsystem.TrackStyle
+import c2cw.bymusic.core.domain.online.OnlineQualityPreference
 import c2cw.bymusic.core.designsystem.toHiddenNowPlayingButtons
 import c2cw.bymusic.core.domain.player.ReplayGainMode
 import c2cw.bymusic.feature.splash.BrandSplashStyle
@@ -391,3 +393,7 @@ internal fun rememberAudioOutputMode() = rememberPreference(
     key = c2cw.bymusic.core.data.datastore.PreferencesKeys.AUDIO_OUTPUT_MODE,
     defaultValue = com.sosauce.chocola.core.data.audio.AudioOutputMode.SYSTEM.storedValue,
 )
+
+@Composable
+fun rememberOnlineQuality(): MutableState<String> =
+    rememberPreference(ONLINE_QUALITY, OnlineQualityPreference.AUTO.key)

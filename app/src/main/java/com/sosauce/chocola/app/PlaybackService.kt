@@ -47,7 +47,9 @@ import com.sosauce.chocola.core.data.audio.PlaybackRenderersFactory
 import com.sosauce.chocola.core.data.audio.ReplayGainAudioProcessor
 import com.sosauce.chocola.core.data.audio.ReplayGainBinding
 import c2cw.bymusic.core.data.diagnostics.DiagLogger
+import c2cw.bymusic.core.data.datastore.PreferencesKeys.ONLINE_QUALITY
 import c2cw.bymusic.core.data.online.OnlineDataSourceResolver
+import c2cw.bymusic.core.domain.online.OnlineQualityPreference
 import c2cw.bymusic.core.data.online.OnlineDataSources
 import c2cw.bymusic.core.data.online.OnlinePlaybackCache
 import c2cw.bymusic.core.domain.online.OnlineMediaResolver
@@ -531,13 +533,26 @@ class PlaybackService : MediaLibraryService(), KoinComponent {
         false
     }
 
+    private fun requestedOnlineQuality() = try {
+        runBlocking(Dispatchers.IO) {
+            OnlineQualityPreference.fromKey(
+                applicationContext.dataStore.data.first()[ONLINE_QUALITY]
+            ).qualityRequest()
+        }
+    } catch (_: IOException) {
+        OnlineQualityPreference.AUTO.qualityRequest()
+    }
+
     @OptIn(ExperimentalApi::class)
     @UnstableApi
     override fun onCreate() {
         super.onCreate()
         _launchPlayback.value = LaunchPlayback.Pending
         DiagLogger.i("PlaybackService", "onCreate")
-        val resolver = OnlineDataSourceResolver(resolverProvider = { onlineMediaResolver })
+        val resolver = OnlineDataSourceResolver(
+            resolverProvider = { onlineMediaResolver },
+            qualityProvider = ::requestedOnlineQuality
+        )
         val dataSourceFactory = OnlineDataSources.create(
             context = applicationContext,
             resolver = resolver,

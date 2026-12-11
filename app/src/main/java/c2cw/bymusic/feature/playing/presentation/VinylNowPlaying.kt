@@ -296,7 +296,8 @@ internal fun VinylLandscapeBody(
                         musicState.track.mediaId.toLongOrNull()
                             ?.let { onHandlePlayerActions(PlayerActions.ToggleFavorite(it)) }
                     },
-                    hiddenButtons = hiddenButtons
+                    hiddenButtons = hiddenButtons,
+                    showOnlineQuality = musicState.track.isOnline
                 )
                 Spacer(Modifier.weight(1f))
                 CuteSlider(

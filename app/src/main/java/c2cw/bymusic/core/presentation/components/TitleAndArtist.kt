@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.NowPlayingButton
+import c2cw.bymusic.core.domain.online.OnlineQualityPreference
+import c2cw.bymusic.core.presentation.preferences.rememberOnlineQuality
 import c2cw.bymusic.core.presentation.preferences.rememberCenterTitle
 import c2cw.bymusic.core.presentation.preferences.rememberShowAlbumName
 
@@ -47,11 +49,13 @@ fun TitleAndArtist(
     onToggleFavorite: () -> Unit,
     artist: String,
     album: String,
-    hiddenButtons: Set<NowPlayingButton> = emptySet()
+    hiddenButtons: Set<NowPlayingButton> = emptySet(),
+    showOnlineQuality: Boolean = false
 ) {
 
     val showAlbumName by rememberShowAlbumName()
     val centerTitle by rememberCenterTitle()
+    val storedQuality = rememberOnlineQuality().value
     val textAlignment = if (centerTitle) TextAlign.Center else TextAlign.Start
 
     TitleAndActionLayout(centerTitle = centerTitle, titleContent = {
@@ -95,6 +99,19 @@ fun TitleAndArtist(
                     modifier = Modifier
                         .fillMaxWidth()
                         .basicMarquee()
+                )
+            }
+            AnimatedVisibility(visible = showOnlineQuality) {
+                Text(
+                    text = stringResource(
+                        R.string.online_quality_label,
+                        stringResource(OnlineQualityPreference.fromKey(storedQuality).qualityLabelRes())
+                    ),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = MaterialTheme.colorScheme.secondary,
+                        textAlign = textAlignment
+                    ),
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
