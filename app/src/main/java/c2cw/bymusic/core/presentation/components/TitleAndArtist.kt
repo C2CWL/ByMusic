@@ -127,8 +127,9 @@ fun TitleAndArtist(
             enter = fadeIn() + expandHorizontally(),
             exit = fadeOut() + shrinkHorizontally()
         ) {
+            val effectiveFavorite = onlineTrack?.let { OnlineFavorites.contains(favoriteValues.value, it.mediaId) } ?: isFavorite
             ToggleButton(
-                checked = onlineTrack?.let { OnlineFavorites.contains(favoriteValues.value, it.mediaId) } ?: isFavorite,
+                checked = effectiveFavorite,
                 onCheckedChange = {
                     if (onlineTrack != null) {
                         favoriteValues.value = OnlineFavorites.toggle(favoriteValues.value, onlineTrack)
@@ -142,8 +143,8 @@ fun TitleAndArtist(
                 )
             ) {
                 Icon(
-                    painter = painterResource(if (isFavorite) R.drawable.favorite_filled else R.drawable.favorite_filled),
-                    contentDescription = stringResource(if (isFavorite) R.string.remove_favorite else R.string.add_favorite)
+                    painter = painterResource(if (effectiveFavorite) R.drawable.favorite_filled else R.drawable.favorite),
+                    contentDescription = stringResource(if (effectiveFavorite) R.string.remove_favorite else R.string.add_favorite)
                 )
             }
         }
