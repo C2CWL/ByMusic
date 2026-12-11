@@ -96,6 +96,7 @@ import c2cw.bymusic.core.data.plugin.MusicFreeSheetItem
 import c2cw.bymusic.R
 import com.sosauce.chocola.core.data.download.OnlineDownloadWorker
 import c2cw.bymusic.core.domain.model.CuteTrack
+import c2cw.bymusic.core.domain.online.OnlineFavorites
 import c2cw.bymusic.core.domain.online.OnlineMediaId
 import c2cw.bymusic.core.domain.online.OnlineQualityPreference
 import c2cw.bymusic.core.domain.online.QualityRequest
@@ -103,6 +104,7 @@ import c2cw.bymusic.core.domain.online.QualityTier
 import c2cw.bymusic.core.domain.player.MusicState
 import c2cw.bymusic.core.presentation.components.MiniPlayerBarHost
 import c2cw.bymusic.core.presentation.components.qualityLabelRes
+import c2cw.bymusic.core.presentation.preferences.rememberOnlineFavorites
 import c2cw.bymusic.core.presentation.preferences.rememberOnlineQuality
 import c2cw.bymusic.feature.kugou.data.KUGOU_SOURCE
 import c2cw.bymusic.feature.kugou.data.KugouShelf
@@ -1219,6 +1221,27 @@ private fun TrackRow(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val id = remember(track.mediaId) { OnlineMediaId.parse(track.mediaId) }
             if (id != null && id.pluginId != NETEASE_SOURCE) TrackDownloadButton(track, id)
+        }
+        val context = LocalContext.current
+        val favoriteValues = rememberOnlineFavorites()
+        val isOnlineFavorite = remember(favoriteValues.value, track.mediaId) {
+            OnlineFavorites.contains(favoriteValues.value, track.mediaId)
+        }
+        IconButton(
+            onClick = {
+                favoriteValues.value = OnlineFavorites.toggle(favoriteValues.value, track)
+                Toast.makeText(
+                    context,
+                    if (isOnlineFavorite) R.string.online_favorite_removed else R.string.online_favorite_added,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        ) {
+            Icon(
+                painter = painterResource(if (isOnlineFavorite) R.drawable.favorite_filled else R.drawable.favorite),
+                contentDescription = stringResource(if (isOnlineFavorite) R.string.online_favorite_remove else R.string.online_favorite_add),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

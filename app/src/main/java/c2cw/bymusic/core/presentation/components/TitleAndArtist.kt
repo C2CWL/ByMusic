@@ -35,7 +35,10 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import c2cw.bymusic.R
 import c2cw.bymusic.core.designsystem.NowPlayingButton
+import c2cw.bymusic.core.domain.model.CuteTrack
+import c2cw.bymusic.core.domain.online.OnlineFavorites
 import c2cw.bymusic.core.domain.online.OnlineQualityPreference
+import c2cw.bymusic.core.presentation.preferences.rememberOnlineFavorites
 import c2cw.bymusic.core.presentation.preferences.rememberOnlineQuality
 import c2cw.bymusic.core.presentation.preferences.rememberCenterTitle
 import c2cw.bymusic.core.presentation.preferences.rememberShowAlbumName
@@ -50,12 +53,14 @@ fun TitleAndArtist(
     artist: String,
     album: String,
     hiddenButtons: Set<NowPlayingButton> = emptySet(),
-    showOnlineQuality: Boolean = false
+    showOnlineQuality: Boolean = false,
+    onlineTrack: CuteTrack? = null
 ) {
 
     val showAlbumName by rememberShowAlbumName()
     val centerTitle by rememberCenterTitle()
     val storedQuality = rememberOnlineQuality().value
+    val favoriteValues = rememberOnlineFavorites()
     val textAlignment = if (centerTitle) TextAlign.Center else TextAlign.Start
 
     TitleAndActionLayout(centerTitle = centerTitle, titleContent = {
@@ -123,8 +128,14 @@ fun TitleAndArtist(
             exit = fadeOut() + shrinkHorizontally()
         ) {
             ToggleButton(
-                checked = isFavorite,
-                onCheckedChange = { onToggleFavorite() },
+                checked = onlineTrack?.let { OnlineFavorites.contains(favoriteValues.value, it.mediaId) } ?: isFavorite,
+                onCheckedChange = {
+                    if (onlineTrack != null) {
+                        favoriteValues.value = OnlineFavorites.toggle(favoriteValues.value, onlineTrack)
+                    } else {
+                        onToggleFavorite()
+                    }
+                },
                 colors = ToggleButtonDefaults.colors(
                     checkedContainerColor = MaterialTheme.colorScheme.error,
                     checkedContentColor = contentColorFor(MaterialTheme.colorScheme.error)
