@@ -75,6 +75,7 @@ import org.koin.dsl.module
 import c2cw.bymusic.feature.kugou.data.KugouAccount
 import c2cw.bymusic.feature.kugou.data.KugouApi
 import c2cw.bymusic.feature.kugou.data.KugouCatalog
+import c2cw.bymusic.feature.kugou.data.KugouOnlineLyricsProvider
 import c2cw.bymusic.feature.kugou.data.KUGOU_SOURCE
 import c2cw.bymusic.feature.netease.NETEASE_SOURCE
 import c2cw.bymusic.feature.netease.NeteaseCatalog
@@ -161,7 +162,14 @@ val appModule = module {
                 }
         }
     }
-    single<OnlineLyricsProvider> { PluginOnlineLyricsProvider(get()) }
+    single<OnlineLyricsProvider> {
+        val plugins = PluginOnlineLyricsProvider(get())
+        val kugou = KugouOnlineLyricsProvider(get())
+        object : OnlineLyricsProvider {
+            override suspend fun lyrics(id: c2cw.bymusic.core.domain.online.OnlineMediaId) =
+                if (id.pluginId == KUGOU_SOURCE) kugou.lyrics(id) else plugins.lyrics(id)
+        }
+    }
     viewModelOf(::PluginsViewModel)
     single { KugouApi(get()) }
     single { KugouAccount(androidApplication(), (androidApplication() as App).networkAccess, get()) }
