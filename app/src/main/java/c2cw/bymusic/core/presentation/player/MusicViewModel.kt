@@ -60,7 +60,6 @@ import c2cw.bymusic.core.domain.player.PlaySource
 import c2cw.bymusic.core.domain.player.PlayerActions
 import c2cw.bymusic.core.domain.player.SetPlaybackOrder
 import c2cw.bymusic.core.domain.player.playOrPause
-import c2cw.bymusic.core.domain.util.copyMutate
 import c2cw.bymusic.core.domain.player.PlaybackOrder
 import c2cw.bymusic.core.presentation.util.pauseWithFadeOut
 import c2cw.bymusic.core.presentation.util.playRandom
@@ -99,6 +98,7 @@ class MusicViewModel(
     ).setListener(object : MediaController.Listener {
         override fun onDisconnected(controller: MediaController) {
             if (mediaController !== controller) return
+            mediaController = null
             _isControllerConnected.value = false
             stopPositionUpdates()
         }
@@ -158,6 +158,11 @@ class MusicViewModel(
                 _musicState.update { it.copy(isPlayerReady = true) }
 
                 syncTrack(mediaItem)
+                mediaController?.let { controller ->
+                    _musicState.update { state ->
+                        state.copy(mediaIndex = state.queueIndices.indexOf(controller.currentMediaItemIndex).coerceAtLeast(0))
+                    }
+                }
             }
 
             // timeline = queue/playlist, window = 1 song: that's easier to remember
@@ -175,7 +180,7 @@ class MusicViewModel(
 
                 viewModelScope.launch {
                     val shouldMuteOnPause = userPreferences.getPauseOnMute().first()
-                    if ((muted || volume == 0) && shouldMuteOnPause) mediaController!!.pause()
+                    if ((muted || volume == 0) && shouldMuteOnPause) mediaController?.pause()
                 }
             }
 
@@ -222,7 +227,7 @@ class MusicViewModel(
                         shuffle = shuffleModeEnabled
                     )
                 }
-                updateLoadedMedias(mediaController!!.currentTimeline)
+                mediaController?.let { updateLoadedMedias(it.currentTimeline) }
             }
 
             override fun onRepeatModeChanged(repeatMode: Int) {
@@ -295,24 +300,27 @@ class MusicViewModel(
     }
 
     private fun updateLoadedMedias(timeline: Timeline) {
+        val controller = mediaController ?: return
+        val indices = ArrayList<Int>(timeline.windowCount)
         val allTracks = tracks.value
         val byId = allTracks.associateBy { it.mediaId }
         val window = Timeline.Window()
         val newTracks = buildList(timeline.windowCount) {
 
             var currentWindowIndex =
-                timeline.getFirstWindowIndex(mediaController!!.shuffleModeEnabled)
+                timeline.getFirstWindowIndex(controller.shuffleModeEnabled)
 
             while (currentWindowIndex != C.INDEX_UNSET) {
                 timeline.getWindow(currentWindowIndex, window)
 
+                indices.add(currentWindowIndex)
                 val mediaItem = window.mediaItem
                 add(resolveTrack(mediaItem, byId[mediaItem.mediaId]))
 
                 currentWindowIndex = timeline.getNextWindowIndex(
                     currentWindowIndex,
                     Player.REPEAT_MODE_OFF,
-                    mediaController!!.shuffleModeEnabled
+                    controller.shuffleModeEnabled
                 )
             }
         }
@@ -320,7 +328,8 @@ class MusicViewModel(
         _musicState.update {
             it.copy(
                 loadedMedias = newTracks,
-                mediaIndex = newTracks.indexOf(it.track),
+                queueIndices = indices,
+                mediaIndex = indices.indexOf(controller.currentMediaItemIndex).coerceAtLeast(0),
             )
         }
     }
@@ -582,32 +591,36 @@ class MusicViewModel(
 
     @androidx.annotation.OptIn(UnstableApi::class)
     fun handlePlayerActions(action: PlayerActions) {
+        val connected = mediaController?.takeIf { it.isConnected }
         when (action) {
-            is PlayerActions.RestartSong -> mediaController!!.seekTo(0)
-            is PlayerActions.PlayRandom -> mediaController!!.playRandom()
-            is PlayerActions.PlayOrPause -> mediaController?.playOrPause()
+            is PlayerActions.RestartSong -> connected?.seekTo(0)
+            is PlayerActions.PlayRandom -> connected?.playRandom()
+            is PlayerActions.PlayOrPause -> connected?.playOrPause()
             is PlayerActions.SeekToNextMusic -> {
-                if (mediaController?.restartCurrentTrackIfRepeatOne() != true) {
-                    mediaController?.seekToNextMediaItem()
+                if (connected?.restartCurrentTrackIfRepeatOne() != true) {
+                    connected?.seekToNextMediaItem()
                 }
             }
             is PlayerActions.SeekToPreviousMusic -> {
-                if (mediaController?.restartCurrentTrackIfRepeatOne() != true) {
-                    mediaController?.seekToPreviousMediaItem()
+                if (connected?.restartCurrentTrackIfRepeatOne() != true) {
+                    connected?.seekToPreviousMediaItem()
                 }
             }
-            is PlayerActions.SeekTo -> mediaController!!.seekTo(mediaController!!.currentPosition + action.position)
-            is PlayerActions.SeekToSlider -> mediaController!!.seekTo(action.position)
+            is PlayerActions.SeekTo -> connected?.run { seekTo(currentPosition + action.position) }
+            is PlayerActions.SeekToSlider -> connected?.seekTo(action.position)
             is PlayerActions.SeekToAndPlay -> {
-                val controller = mediaController!!
+                val controller = connected ?: return
                 controller.seekTo(action.position)
                 if (!controller.isPlaying) controller.play()
             }
-            is PlayerActions.RewindTo -> mediaController!!.seekTo(mediaController!!.currentPosition - action.position)
+            is PlayerActions.RewindTo -> connected?.run { seekTo(currentPosition - action.position) }
             is PlayerActions.PlayTrack -> {
-                val controller = mediaController ?: return
+                val controller = connected ?: return
                 val targetMediaId = action.track.mediaId
-                val existingIndex = (0 until controller.mediaItemCount).firstOrNull { index ->
+                val existingIndex = action.queueIndex?.let { index ->
+                    if (!controller.matchesItem(index, targetMediaId)) return
+                    index
+                } ?: (0 until controller.mediaItemCount).firstOrNull { index ->
                     controller.getMediaItemAt(index).mediaId == targetMediaId
                 }
                 if (existingIndex != null) {
@@ -617,11 +630,12 @@ class MusicViewModel(
                     controller.addMediaItem(appendIndex, action.track.toMediaItem())
                     controller.seekTo(appendIndex, 0)
                 }
+                if (controller.playbackState == Player.STATE_IDLE) controller.prepare()
                 controller.play()
             }
 
             is PlayerActions.StopPlayback -> {
-                mediaController?.run {
+                connected?.run {
                     stop()
                     clearMediaItems()
                     seekTo(0)
@@ -629,30 +643,34 @@ class MusicViewModel(
 
                 _musicState.update {
                     it.copy(
+                        queueIndices = emptyList(),
+                        mediaIndex = 0,
                         loadedMedias = emptyList(),
                         isPlayerReady = false
                     )
                 }
             }
 
-            is PlayerActions.Shuffle -> mediaController?.let { controller ->
+            is PlayerActions.Shuffle -> connected?.let { controller ->
                 val mode = PlaybackOrder.from(controller.repeatMode, controller.shuffleModeEnabled)
                 (if (mode == PlaybackOrder.SHUFFLE) PlaybackOrder.SEQUENTIAL else PlaybackOrder.SHUFFLE)
                     .applyTo(controller)
             }
 
-            is SetPlaybackOrder -> mediaController?.let { controller ->
+            is SetPlaybackOrder -> connected?.let { controller ->
                 action.order.applyTo(controller)
             }
 
-            is PlayerActions.ChangeRepeatMode, is PlayerActions.CyclePlaybackOrder -> mediaController?.let { controller ->
+            is PlayerActions.ChangeRepeatMode, is PlayerActions.CyclePlaybackOrder -> connected?.let { controller ->
                 PlaybackOrder.from(controller.repeatMode, controller.shuffleModeEnabled).next().applyTo(controller)
             }
-            is PlayerActions.SetSpeed -> mediaController!!.playbackParameters =
-                mediaController!!.playbackParameters.withSpeed(action.speed)
+            is PlayerActions.SetSpeed -> connected?.run {
+                playbackParameters = playbackParameters.withSpeed(action.speed)
+            }
 
-            is PlayerActions.SetPitch -> mediaController!!.playbackParameters =
-                mediaController!!.playbackParameters.withPitch(action.pitch)
+            is PlayerActions.SetPitch -> connected?.run {
+                playbackParameters = playbackParameters.withPitch(action.pitch)
+            }
 
             is PlayerActions.CancelSleepTimer -> {
                 SleepAtTrackEnd.cancel()
@@ -666,8 +684,8 @@ class MusicViewModel(
             }
 
             is PlayerActions.PlayFromSource -> {
-                val controller = mediaController
-                if (controller == null || !controller.isConnected) {
+                val controller = connected
+                if (controller == null) {
                     if (OnlineMediaId.isOnline(action.mediaId)) {
                         Toast.makeText(application, R.string.online_player_not_ready, Toast.LENGTH_SHORT).show()
                     }
@@ -763,69 +781,36 @@ class MusicViewModel(
                 sleepCountdownTimer?.start()
             }
 
-            // Cannot be called when shuffle is on
             is PlayerActions.ReArrangeQueue -> {
-                mediaController!!.moveMediaItem(
-                    action.from,
-                    action.to
-                )
-                val loadedMedias = musicState.value.loadedMedias.copyMutate {
-                    val itemToMove = this[action.from]
-                    removeAt(action.from)
-                    add(action.to, itemToMove)
-                }
-
-
-                _musicState.update {
-                    it.copy(
-                        loadedMedias = loadedMedias
-                    )
-                }
+                val controller = connected ?: return
+                if (controller.shuffleModeEnabled || action.to !in 0 until controller.mediaItemCount ||
+                    !controller.matchesItem(action.from, action.mediaId)
+                ) return
+                controller.moveMediaItem(action.from, action.to)
             }
 
-            // Cannot be called when shuffle is on
             is PlayerActions.RemoveFromQueue -> {
-                val index = musicState.value.loadedMedias.indexOf(action.track)
-                if (index != -1) {
-                    mediaController?.removeMediaItem(index)
+                val controller = connected ?: return
+                if (!controller.shuffleModeEnabled && controller.matchesItem(action.index, action.track.mediaId)) {
+                    controller.removeMediaItem(action.index)
                 }
             }
 
             is PlayerActions.AddToQueue -> {
-                val newUniqueTracks =
-                    action.cuteTracks.fastFilter { it !in musicState.value.loadedMedias }
-
-
-                if (newUniqueTracks.isNotEmpty()) {
-                    _musicState.update {
-                        it.copy(
-                            loadedMedias = it.loadedMedias + newUniqueTracks
-                        )
-                    }
-
-                    mediaController?.addMediaItems(
-                        newUniqueTracks.fastMap { it.toMediaItem() }
-                    )
-                }
+                val controller = connected ?: return
+                val additions = queueAdditions(controller.queueIds(), action.cuteTracks)
+                if (additions.isNotEmpty()) controller.addMediaItems(additions.fastMap { it.toMediaItem() })
             }
 
             is PlayerActions.PlayNext -> {
-                val mediaController = mediaController!!
-
-                mediaController.shuffleModeEnabled = false
-
-                val isCurrentlyPlayingMedia =
-                    mediaController.currentMediaItem?.mediaId == action.cuteTrack.mediaId
-                if (!isCurrentlyPlayingMedia) {
-                    // Removes the requested track from the playing list before adding it back to prevent duplicate
-                    tracks.value.indexOf(action.cuteTrack).takeIf { it != -1 }
-                        ?.let { oldTrackIndex ->
-                            mediaController.removeMediaItem(oldTrackIndex)
-                        }
-                    mediaController.addMediaItem(
-                        mediaController.nextMediaItemIndex,
-                        action.cuteTrack.toMediaItem()
-                    )
+                val controller = connected ?: return
+                val plan = planNext(controller.queueIds(), controller.currentMediaItemIndex, action.cuteTrack.mediaId)
+                    ?: return
+                controller.shuffleModeEnabled = false
+                if (plan.from == null) {
+                    controller.addMediaItem(plan.to, action.cuteTrack.toMediaItem())
+                } else if (plan.from != plan.to) {
+                    controller.moveMediaItem(plan.from, plan.to)
                 }
             }
 
@@ -872,7 +857,7 @@ class MusicViewModel(
             }
 
             is PlayerActions.StartPlaylist -> {
-                mediaController!!.shuffleModeEnabled = false
+                val controller = connected ?: return
                 val currentTracks = tracks.value
 
 
@@ -885,8 +870,11 @@ class MusicViewModel(
                     is PlaySource.ExplicitTracks -> source.tracks
                 }
 
-                mediaController!!.setMediaItems(targetTracks.fastMap { it.toMediaItem() }, 0, 0)
-                mediaController!!.play()
+                if (targetTracks.isEmpty()) return
+                controller.shuffleModeEnabled = false
+                controller.setMediaItems(targetTracks.fastMap { it.toMediaItem() }, 0, 0)
+                if (controller.playbackState == Player.STATE_IDLE) controller.prepare()
+                controller.play()
             }
         }
     }

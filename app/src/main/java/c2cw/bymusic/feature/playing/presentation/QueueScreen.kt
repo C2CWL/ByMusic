@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalUuidApi::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package c2cw.bymusic.feature.playing.presentation
 
@@ -19,7 +19,6 @@ import io.github.suqi8.coui.kmp.basic.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -27,7 +26,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastMap
 import c2cw.bymusic.R
 import c2cw.bymusic.core.domain.model.CuteTrack
 import c2cw.bymusic.core.domain.player.MusicState
@@ -38,8 +36,6 @@ import c2cw.bymusic.core.presentation.util.selfAlignHorizontally
 import com.sosauce.nekobites.animations.AnimatedFab
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import kotlin.random.Random
-import kotlin.uuid.ExperimentalUuidApi
 
 @Composable
 fun QueueScreen(
@@ -50,24 +46,23 @@ fun QueueScreen(
 
     val hapticFeedback = LocalHapticFeedback.current
     val lazyListState = rememberLazyListState()
-    val activeTrackId = remember(musicState.track) { musicState.track.mediaId }
-    val queueItems = remember {
-        musicState.loadedMedias.fastMap {
+    val queueItems = remember(musicState.loadedMedias, musicState.queueIndices) {
+        val occurrences = mutableMapOf<String, Int>()
+        musicState.loadedMedias.mapIndexed { index, track ->
+            val occurrence = occurrences.getOrDefault(track.mediaId, 0)
+            occurrences[track.mediaId] = occurrence + 1
             QueueItem(
-                id = Random.nextInt(),
-                track = it
+                id = "$occurrence:${track.mediaId}",
+                index = musicState.queueIndices.getOrElse(index) { index },
+                track = track
             )
-        }.toMutableStateList()
+        }
     }
 
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        onHandlePlayerAction(
-            PlayerActions.ReArrangeQueue(from.index, to.index)
-        )
-        val itemToMove = queueItems[from.index]
-        queueItems.removeAt(from.index)
-        queueItems.add(to.index, itemToMove)
-
+        val source = queueItems.getOrNull(from.index) ?: return@rememberReorderableLazyListState
+        if (source.id != from.key) return@rememberReorderableLazyListState
+        onHandlePlayerAction(PlayerActions.ReArrangeQueue(from.index, to.index, source.track.mediaId))
         hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
 
     }
@@ -114,16 +109,15 @@ fun QueueScreen(
                         track = item.track,
                         onShortClick = {
                             onHandlePlayerAction(
-                                PlayerActions.PlayTrack(item.track)
+                                PlayerActions.PlayTrack(item.track, item.index)
                             )
                         },
-                        isActive = item.track.mediaId == activeTrackId,
+                        isActive = item.index == musicState.queueIndices.getOrNull(musicState.mediaIndex),
                         trailingContent = {
                             if (!musicState.shuffle) {
                                 IconButton(
                                     onClick = {
-                                        onHandlePlayerAction(PlayerActions.RemoveFromQueue(item.track))
-                                        queueItems.remove(item)
+                                        onHandlePlayerAction(PlayerActions.RemoveFromQueue(item.track, item.index))
                                     },
                                     shapes = IconButtonDefaults.shapes()
                                 ) {
@@ -152,7 +146,8 @@ fun QueueScreen(
 }
 
 
-data class QueueItem(
-    val id: Int,
+private data class QueueItem(
+    val id: String,
+    val index: Int,
     val track: CuteTrack
 )

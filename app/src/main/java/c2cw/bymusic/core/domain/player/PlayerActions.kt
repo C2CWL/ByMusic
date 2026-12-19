@@ -15,7 +15,7 @@ sealed interface PlayerActions {
     data object CyclePlaybackOrder : PlayerActions
     data object CancelSleepTimer : PlayerActions
     data class SeekTo(val position: Long) : PlayerActions
-    data class PlayTrack(val track: CuteTrack) : PlayerActions
+    data class PlayTrack(val track: CuteTrack, val queueIndex: Int? = null) : PlayerActions
     data class SeekToSlider(val position: Long) : PlayerActions
     /** Jump to [position] and make sure playback runs (tap on a lyric). */
     data class SeekToAndPlay(val position: Long) : PlayerActions
@@ -42,11 +42,13 @@ sealed interface PlayerActions {
 
     data class ReArrangeQueue(
         val from: Int,
-        val to: Int
+        val to: Int,
+        val mediaId: String
     ) : PlayerActions
 
     data class RemoveFromQueue(
-        val track: CuteTrack
+        val track: CuteTrack,
+        val index: Int
     ) : PlayerActions
 
     data class AddToQueue(
