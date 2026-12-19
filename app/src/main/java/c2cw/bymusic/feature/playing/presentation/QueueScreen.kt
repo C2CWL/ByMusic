@@ -51,7 +51,11 @@ fun QueueScreen(
         musicState.loadedMedias.mapIndexed { index, track ->
             val occurrence = occurrences.getOrDefault(track.mediaId, 0)
             occurrences[track.mediaId] = occurrence + 1
-            QueueItem("$occurrence:${track.mediaId}", track, musicState.queueIndices.getOrElse(index) { index })
+            QueueItem(
+                id = "$occurrence:${track.mediaId}",
+                index = musicState.queueIndices.getOrElse(index) { index },
+                track = track
+            )
         }
     }
 
