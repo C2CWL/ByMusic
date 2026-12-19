@@ -26,6 +26,7 @@ data class MusicState(
     val mediaIndex: Int = 0,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val shuffle: Boolean = false,
+    @Transient val queueIndices: List<Int> = emptyList(),
     val loadedMedias: List<CuteTrack> = emptyList(),
     val audioSessionAudio: Int = 0,
     val lyrics: List<Lyrics> = emptyList(),
