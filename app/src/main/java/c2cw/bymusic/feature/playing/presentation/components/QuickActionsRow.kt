@@ -10,13 +10,17 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -85,7 +89,7 @@ fun QuickActionsRow(
         ) {
             if (NowPlayingButton.FAVORITE !in hiddenButtons) {
                 CompactPlayerAction(
-                    icon = R.drawable.favorite_filled,
+                    icon = if (musicState.track.isFavorite) R.drawable.favorite_filled else R.drawable.favorite,
                     label = if (musicState.track.isFavorite) R.string.remove_favorite else R.string.add_favorite,
                     active = musicState.track.isFavorite,
                     enabled = musicState.track.mediaId.toLongOrNull() != null,
@@ -97,9 +101,10 @@ fun QuickActionsRow(
                 PlaybackOrderControl(
                     order = order,
                     onAction = onHandlePlayerActions,
-                    modifier = Modifier.size(48.dp),
-                    tint = if (orderActive) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(48.dp).quickActionSurface(orderActive),
+                    tint = if (orderActive) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurface,
+                    iconSize = 24,
                 )
             }
             if (NowPlayingButton.SPEED !in hiddenButtons) {
@@ -232,18 +237,34 @@ private fun CompactPlayerAction(
 ) {
     val colors = MaterialTheme.colorScheme
     val tint = when {
-        !enabled -> colors.onSurfaceVariant.copy(alpha = .38f)
-        active -> colors.primary
-        else -> colors.onSurfaceVariant
+        !enabled -> colors.onSurface.copy(alpha = .38f)
+        active -> colors.onPrimary
+        else -> colors.onSurface
     }
-    IconButton(onClick = onClick, enabled = enabled) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).quickActionSurface(active && enabled),
+        shape = CircleShape,
+    ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(painterResource(icon), stringResource(label), modifier = Modifier.size(22.dp), tint = tint)
+            Icon(painterResource(icon), stringResource(label), modifier = Modifier.size(24.dp), tint = tint)
             if (detail != null) {
                 Text(detail, color = tint, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
     }
+}
+
+/** Use opaque theme roles so the blurred artwork cannot wash out player controls. */
+@Composable
+private fun Modifier.quickActionSurface(active: Boolean): Modifier {
+    val colors = MaterialTheme.colorScheme
+    val surface = background(
+        color = if (active) colors.primary else colors.surfaceContainerHigh,
+        shape = CircleShape,
+    )
+    return if (active) surface else surface.border(1.dp, colors.outline, CircleShape)
 }
 
 private val quickActionsGroup = listOf(
