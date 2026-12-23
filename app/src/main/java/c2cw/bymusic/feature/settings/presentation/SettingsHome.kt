@@ -7,12 +7,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,7 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.colorResource
@@ -53,13 +51,13 @@ import com.sosauce.chocola.feature.settings.presentation.components.SettingsScre
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSection
 import com.sosauce.chocola.feature.settings.presentation.components.SettingsSwitch
 
-private enum class TileAccent(@ColorRes val light: Int, @ColorRes val dark: Int) {
-    BLUE(R.color.settings_badge_blue_light, R.color.settings_badge_blue_dark),
-    TEAL(R.color.settings_badge_teal_light, R.color.settings_badge_teal_dark),
-    GREEN(R.color.settings_badge_green_light, R.color.settings_badge_green_dark),
-    VIOLET(R.color.settings_badge_violet_light, R.color.settings_badge_violet_dark),
-    PINK(R.color.settings_badge_pink_light, R.color.settings_badge_pink_dark),
-    AMBER(R.color.settings_badge_amber_light, R.color.settings_badge_amber_dark),
+private enum class TileAccent(@ColorRes val background: Int) {
+    BLUE(R.color.settings_badge_blue),
+    TEAL(R.color.settings_badge_teal),
+    GREEN(R.color.settings_badge_green),
+    VIOLET(R.color.settings_badge_violet),
+    PINK(R.color.settings_badge_pink),
+    AMBER(R.color.settings_badge_amber),
 }
 
 private data class SettingsTile(
@@ -119,12 +117,12 @@ internal fun SettingsHome(
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(COUITheme.colorScheme.backgroundWithCard).statusBarsPadding(),
         contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
+            start = 12.dp,
+            end = 12.dp,
             top = 12.dp,
             bottom = contentPadding.calculateBottomPadding() + 16.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "title") {
             Text(
@@ -135,19 +133,19 @@ internal fun SettingsHome(
             )
         }
         item(key = "about") { SettingsAboutCard() }
-        item(key = "statistics") { TileGroup(null, listOf(statisticsTile), open) }
+        item(key = "statistics") { TileGroup(listOf(statisticsTile), open) }
         item(key = "appearance") {
-            TileGroup(R.string.settings_appearance_heading, appearanceTiles, open)
+            TileGroup(appearanceTiles, open)
         }
         item(key = "playback") {
-            TileGroup(R.string.settings_playback_heading, playbackTiles, open)
+            TileGroup(playbackTiles, open)
         }
         item(key = "library") {
-            TileGroup(R.string.settings_library_heading, libraryTiles, open)
+            TileGroup(libraryTiles, open)
         }
         item(key = "network_access") { NetworkAccessSection() }
         item(key = "data") {
-            TileGroup(R.string.settings_data_heading, dataTiles, open)
+            TileGroup(dataTiles, open)
         }
     }
 
@@ -161,18 +159,11 @@ internal fun SettingsHome(
 
 @Composable
 private fun TileGroup(
-    @StringRes title: Int?,
     tiles: List<SettingsTile>,
     onOpen: (SettingsTile) -> Unit,
 ) {
-    SettingsSection(title?.let { stringResource(it) }) {
-        tiles.forEachIndexed { index, tile ->
-            if (index != 0) {
-                Box(
-                    Modifier.fillMaxWidth().padding(start = 62.dp, end = 14.dp)
-                        .height(1.dp).background(COUITheme.colorScheme.press)
-                )
-            }
+    SettingsSection {
+        tiles.forEach { tile ->
             SettingsHomeRow(tile, onClick = { onOpen(tile) })
         }
     }
@@ -181,37 +172,34 @@ private fun TileGroup(
 @Composable
 private fun SettingsHomeRow(tile: SettingsTile, onClick: () -> Unit) {
     val colors = COUITheme.colorScheme
-    val darkPage = colors.backgroundWithCard.luminance() < 0.35f
-    val iconTint = colorResource(if (darkPage) tile.accent.dark else tile.accent.light)
+    val clickLabel = stringResource(tile.description)
     val arrowScaleX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     Row(
         modifier = Modifier.fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(34.dp)
-                .background(iconTint.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
+            modifier = Modifier.size(28.dp)
+                .background(colorResource(tile.accent.background), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(tile.icon),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = iconTint,
+                tint = Color.White,
             )
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(tile.title), style = COUITheme.textStyles.bodyM, color = colors.labelPrimary)
-            Text(
-                stringResource(tile.description),
-                style = COUITheme.textStyles.caption,
-                color = colors.labelSecondary,
-            )
-        }
+        Text(
+            text = stringResource(tile.title),
+            modifier = Modifier.weight(1f),
+            style = COUITheme.textStyles.bodyM,
+            color = colors.labelPrimary,
+        )
         Icon(
             painter = painterResource(R.drawable.arrow_right),
             contentDescription = null,
