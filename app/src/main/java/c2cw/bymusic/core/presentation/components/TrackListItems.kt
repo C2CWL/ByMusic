@@ -115,7 +115,7 @@ fun LazyListScope.trackItems(
                             onHandlePlayerActions = onHandlePlayerAction,
                             extraOptions = extraOptions(track),
                             showAddToQueueButton = showAddToQueueButton,
-                            useCompactPlusIcon = localSongs,
+                            localSongRow = localSongs,
                         )
                     }
                 }

@@ -9,6 +9,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import c2cw.bymusic.feature.library.presentation.main.components.LibrarySegments
+import c2cw.bymusic.feature.library.presentation.main.components.SongIndexRail
+import c2cw.bymusic.feature.library.presentation.main.components.rememberSongIndex
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
@@ -248,6 +252,11 @@ fun SharedTransitionScope.MainScreen(
                     textFieldState = textFieldState,
                     onOpenDrawer = drawerCommands::open,
                 )
+                LibrarySegments(playlists = false) {
+                    selectionArmed = false
+                    multiSelectState.clearSelected()
+                    offlineSection = LibrarySection.Playlists
+                }
                 LibraryListToolbar(
                     trackCount = state.tracks.size,
                     onShuffle = { onHandlePlayerAction(PlayerActions.PlayFromSource(null, PlaySource.All)) },
@@ -361,6 +370,7 @@ fun SharedTransitionScope.MainScreen(
                         onNavigate = onNavigate,
                         onHandlePlayerAction = onHandlePlayerAction,
                         onOpenDrawer = drawerCommands::open,
+                        onShowTracks = { offlineSection = LibrarySection.Tracks },
                         onDeclineOnline = { networkAccess.setBlocked(true) },
                     )
                 }
@@ -377,6 +387,7 @@ private fun SharedTransitionScope.LibrarySectionContent(
     onNavigate: (Screen) -> Unit,
     onHandlePlayerAction: (PlayerActions) -> Unit,
     onOpenDrawer: () -> Unit,
+    onShowTracks: () -> Unit,
     onDeclineOnline: () -> Unit,
 ) {
     when (section) {
@@ -409,6 +420,7 @@ private fun SharedTransitionScope.LibrarySectionContent(
             val viewModel = koinViewModel<PlaylistViewModel>()
             val state by viewModel.state.collectAsStateWithLifecycle()
             PlaylistsScreen(
+                onShowTracks = onShowTracks,
                 state = state,
                 textFieldState = viewModel.textFieldState,
                 onHandlePlaylistAction = viewModel::handlePlaylistActions,
@@ -508,74 +520,85 @@ private fun LibraryTrackList(
     onArmedSelection: () -> Unit,
 ) {
     val groupByFolders = state.groupByFolders
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        state = lazyState,
-        contentPadding = PaddingValues(
-            top = paddingValues.calculateTopPadding(),
-            bottom = paddingValues.calculateBottomPadding() + 72.dp
-        )
-    ) {
-        if (state.tracks.isEmpty()) {
-            item(key = "empty", contentType = "empty") {
-                if (textFieldState.text.isEmpty()) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        NoXFound(
-                            headlineText = R.string.no_music_title,
-                            bodyText = R.string.no_music_desc,
-                            icon = R.drawable.music_note
-                        )
-                        Spacer(15.dp)
-                        Text(
-                            text = stringResource(R.string.no_music_tip),
-                            style = MaterialTheme.typography.bodySmallEmphasized.copy(
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+    val index = rememberSongIndex(state.tracks, groupByFolders)
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(end = if (index.isEmpty()) 0.dp else 24.dp),
+            state = lazyState,
+            contentPadding = PaddingValues(
+                top = paddingValues.calculateTopPadding(),
+                bottom = paddingValues.calculateBottomPadding() + 72.dp
+            )
+        ) {
+            if (state.tracks.isEmpty()) {
+                item(key = "empty", contentType = "empty") {
+                    if (textFieldState.text.isEmpty()) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            NoXFound(
+                                headlineText = R.string.no_music_title,
+                                bodyText = R.string.no_music_desc,
+                                icon = R.drawable.music_note
                             )
+                            Spacer(15.dp)
+                            Text(
+                                text = stringResource(R.string.no_music_tip),
+                                style = MaterialTheme.typography.bodySmallEmphasized.copy(
+                                    textAlign = TextAlign.Center,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                        }
+                    } else {
+                        NoResult()
+                    }
+                }
+            }
+            if (groupByFolders) {
+                state.categories.fastForEach { category ->
+                    item(key = category.path, contentType = "folder") {
+                        FolderHeader(
+                            category = category,
+                            isHidden = category.isHidden,
+                            onToggleVisibility = { onFolderToggle(category.path) },
+                            onHandlePlayerAction = onHandlePlayerAction
                         )
                     }
-                } else {
-                    NoResult()
+                    if (!category.isHidden) {
+                        trackItems(
+                            tracks = category.tracks,
+                            multiSelectState = multiSelectState,
+                            activeTrackId = activeTrackId,
+                            source = PlaySource.ExplicitTracks(category.tracks),
+                            onNavigate = onNavigate,
+                            onHandlePlayerAction = onHandlePlayerAction,
+                            selectionArmed = selectionArmed,
+                            onArmedSelection = onArmedSelection,
+                            songsBadge = { LocalSongQualityBadge(it) },
+                        )
+                    }
                 }
+            } else {
+                trackItems(
+                    tracks = state.tracks,
+                    multiSelectState = multiSelectState,
+                    activeTrackId = activeTrackId,
+                    source = PlaySource.All,
+                    onNavigate = onNavigate,
+                    onHandlePlayerAction = onHandlePlayerAction,
+                    selectionArmed = selectionArmed,
+                    onArmedSelection = onArmedSelection,
+                    songsBadge = { LocalSongQualityBadge(it) },
+                )
             }
         }
-        if (groupByFolders) {
-            state.categories.fastForEach { category ->
-                item(key = category.path, contentType = "folder") {
-                    FolderHeader(
-                        category = category,
-                        isHidden = category.isHidden,
-                        onToggleVisibility = { onFolderToggle(category.path) },
-                        onHandlePlayerAction = onHandlePlayerAction
-                    )
-                }
-                if (!category.isHidden) {
-                    trackItems(
-                        tracks = category.tracks,
-                        multiSelectState = multiSelectState,
-                        activeTrackId = activeTrackId,
-                        source = PlaySource.ExplicitTracks(category.tracks),
-                        onNavigate = onNavigate,
-                        onHandlePlayerAction = onHandlePlayerAction,
-                        showAddToQueueButton = true,
-                        selectionArmed = selectionArmed,
-                        onArmedSelection = onArmedSelection,
-                        songsBadge = { LocalSongQualityBadge(it) },
-                    )
-                }
-            }
-        } else {
-            trackItems(
-                tracks = state.tracks,
-                multiSelectState = multiSelectState,
-                activeTrackId = activeTrackId,
-                source = PlaySource.All,
-                onNavigate = onNavigate,
-                onHandlePlayerAction = onHandlePlayerAction,
-                showAddToQueueButton = true,
-                selectionArmed = selectionArmed,
-                onArmedSelection = onArmedSelection,
-                songsBadge = { LocalSongQualityBadge(it) },
+        if (index.isNotEmpty()) {
+            SongIndexRail(
+                index = index,
+                modifier = Modifier.align(Alignment.CenterEnd).padding(
+                    top = paddingValues.calculateTopPadding(),
+                    bottom = paddingValues.calculateBottomPadding() + 64.dp,
+                ),
+                onJump = { lazyState.requestScrollToItem(it) },
             )
         }
     }

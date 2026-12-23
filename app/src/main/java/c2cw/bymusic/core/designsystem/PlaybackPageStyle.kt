@@ -4,7 +4,8 @@ package c2cw.bymusic.core.designsystem
 enum class PlaybackPageStyle(val id: String) {
     CLASSIC("classic"),
     VINYL("vinyl"),
-    IMMERSIVE("immersive");
+    IMMERSIVE("immersive"),
+    COVER("cover");
 
     companion object {
         fun restore(id: String?, oldTurntable: Boolean?): PlaybackPageStyle =

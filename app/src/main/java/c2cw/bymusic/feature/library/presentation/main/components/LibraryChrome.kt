@@ -150,10 +150,10 @@ fun LibraryTopBar(
                     )
                 }
                 Text(
-                    text = stringResource(R.string.tracks),
+                    text = stringResource(R.string.library_heading),
                     modifier = Modifier.weight(1f),
                     color = colors.onSurface,
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.headlineLarge,
                     maxLines = 1,
                 )
                 MaterialIconButton(

@@ -18,6 +18,9 @@ import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -112,6 +115,15 @@ fun NowPlayingLayout(
                 onNavigate = onNavigate,
                 onShrinkToSearchbar = onShrinkToSearchbar,
             )
+        } else if (style == PlaybackPageStyle.COVER) {
+            CoverNowPlaying(
+                modifier = modifier,
+                musicState = musicState,
+                hiddenButtons = hiddenButtons,
+                onHandlePlayerActions = onHandlePlayerActions,
+                onNavigate = onNavigate,
+                onClose = onShrinkToSearchbar,
+            )
         } else if (useTurntable) {
             VinylNowPlayingContent(
                 modifier = modifier,
@@ -134,7 +146,15 @@ fun NowPlayingLayout(
         }
 
     }
-    if (immersive) {
+    if (style == PlaybackPageStyle.COVER) {
+        MaterialTheme(colorScheme = darkColorScheme(
+            background = Color.Black, primary = Color.White, onPrimary = Color.Black,
+        )) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                ImmersivePlaybackBackdrop(musicState.track.artUri, content, coverPage = true)
+            }
+        }
+    } else if (immersive) {
         ImmersivePlaybackBackdrop(musicState.track.artUri, content)
     } else if (LocalArtworkSlot.current != null) {
         content()

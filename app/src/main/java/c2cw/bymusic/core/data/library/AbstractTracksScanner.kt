@@ -11,6 +11,7 @@ import androidx.compose.ui.util.fastForEach
 import androidx.core.net.toUri
 import c2cw.bymusic.core.data.content.observe
 import c2cw.bymusic.core.data.datastore.UserPreferences
+import c2cw.bymusic.core.domain.library.groupBySongInitial
 import c2cw.bymusic.core.domain.library.sortByAlbum
 import c2cw.bymusic.core.domain.model.CuteTrack
 import c2cw.bymusic.core.domain.model.TrackSort
@@ -82,7 +83,8 @@ class AbstractTracksScanner(
             val filtered = rawTracks.fastFilter { track ->
                 whitelistedFolders.contains(track.folder)
             } + saf
-            if (tracksSettings.sort == TrackSort.ALBUM && tracksSettings.ascending) filtered.sortByAlbum()
+            if (tracksSettings.sort == TrackSort.TITLE) filtered.groupBySongInitial(tracksSettings.ascending)
+            else if (tracksSettings.sort == TrackSort.ALBUM && tracksSettings.ascending) filtered.sortByAlbum()
             else if (tracksSettings.sort == TrackSort.ALBUM) filtered.sortByAlbum().asReversed()
             else filtered
         }.flowOn(Dispatchers.IO)

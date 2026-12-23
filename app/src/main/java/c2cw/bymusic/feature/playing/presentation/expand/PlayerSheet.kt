@@ -160,13 +160,15 @@ internal fun PlayerSheet(
     val vinyl = pageStyle == PlaybackPageStyle.VINYL
     val immersive = pageStyle == PlaybackPageStyle.IMMERSIVE
     val artworkShape by rememberArtworkShape()
-    val shapeMorph by rememberNowPlayingShapeMorph()
+    val morphEnabled by rememberNowPlayingShapeMorph()
+    val coverPage = pageStyle == PlaybackPageStyle.COVER
+    val shapeMorph = morphEnabled && !coverPage
     val rotateCover by rememberPlaybackCoverRotation()
     val (swipeMode) = rememberPlaybackSwipeMode()
     val landscape = rememberIsLandscape()
     val portraitVinyl = vinyl && !landscape
     val coverSelection = if (portraitVinyl) portraitVinylCoverSelection(artworkShape) else artworkShape
-    val selectedMask = rememberPlaybackArtworkShape(
+    val selectedMask = if (coverPage) RoundedCornerShape(14.dp) else rememberPlaybackArtworkShape(
         coverSelection, shapeMorph, musicState.isPlaying, systemAnimationsDisabled(), portraitVinyl = portraitVinyl,
     )
     val coverMask = remember(selectedMask, portraitVinyl) {
@@ -254,7 +256,7 @@ internal fun PlayerSheet(
         }
     }
     val darkBackdrop by remember(state) { derivedStateOf { state.progress >= .75f } }
-    val darkSheet = (vinyl || immersive) && darkBackdrop && hostedEntry != null
+    val darkSheet = (vinyl || immersive || coverPage) && darkBackdrop && hostedEntry != null
     DisposableEffect(activityWindow, darkSheet) {
         val controller = activityWindow?.let { WindowCompat.getInsetsController(it, it.decorView) }
         val status = controller?.isAppearanceLightStatusBars

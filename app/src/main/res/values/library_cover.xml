@@ -1,0 +1,7 @@
+<resources>
+    <string name="library_heading">曲库</string>
+    <string name="library_local_tab">本地</string>
+    <string name="library_playlist_tab">歌单</string>
+    <string name="playback_page_cover">封面</string>
+    <string name="playback_page_cover_desc">居中歌名、圆角大封面与渐暗的专辑背景</string>
+</resources>
