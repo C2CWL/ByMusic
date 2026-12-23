@@ -69,6 +69,7 @@ fun ColumnScope.SettingsNowPlaying() {
                 PlaybackPageStyle.CLASSIC -> R.string.playback_page_classic_desc
                 PlaybackPageStyle.VINYL -> R.string.playback_page_vinyl_desc
                 PlaybackPageStyle.IMMERSIVE -> R.string.playback_page_immersive_desc
+                PlaybackPageStyle.COVER -> R.string.playback_page_cover_desc
             }
             SettingsChoiceRow(
                 title = stringResource(style.label),

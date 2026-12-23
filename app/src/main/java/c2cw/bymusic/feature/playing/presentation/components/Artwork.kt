@@ -114,18 +114,20 @@ fun Artwork(
     }
 
     val (swipeMode) = rememberPlaybackSwipeMode()
-    val useCarousel = swipeMode == PlaybackSwipeMode.TRACKS
+    val style = currentPlaybackPageStyle()
+    val coverPage = style == PlaybackPageStyle.COVER
+    val useCarousel = swipeMode == PlaybackSwipeMode.TRACKS && !coverPage
     var artworkShape by rememberArtworkShape()
     val shapeMorph by rememberNowPlayingShapeMorph()
-    val style = currentPlaybackPageStyle()
     val useTurntable = style == PlaybackPageStyle.VINYL
     val immersive = style == PlaybackPageStyle.IMMERSIVE
 
     val label = stringResource(R.string.lyrics)
     val scale by animateFloatAsState(
-        targetValue = if (useTurntable || musicState.isPlaying) 1f else 0.9f
+        targetValue = if (coverPage || useTurntable || musicState.isPlaying) 1f else 0.9f
     )
-    val animatedShape = if (immersive) androidx.compose.foundation.shape.CircleShape else if (shapeMorph) {
+    val animatedShape = if (coverPage) androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+    else if (immersive) androidx.compose.foundation.shape.CircleShape else if (shapeMorph) {
         rememberAnimatedShape(
             condition = musicState.isPlaying,
             shapeA = MaterialShapes.Circle,

@@ -1,5 +1,7 @@
 package c2cw.bymusic.feature.playing.presentation.components
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +27,7 @@ internal val PlaybackPageStyle.label: Int
         PlaybackPageStyle.CLASSIC -> R.string.playback_page_classic
         PlaybackPageStyle.VINYL -> R.string.playback_page_vinyl
         PlaybackPageStyle.IMMERSIVE -> R.string.playback_page_immersive
+        PlaybackPageStyle.COVER -> R.string.playback_page_cover
     }
 
 private val PlaybackPageStyle.description: Int
@@ -32,6 +35,7 @@ private val PlaybackPageStyle.description: Int
         PlaybackPageStyle.CLASSIC -> R.string.playback_page_classic_desc
         PlaybackPageStyle.VINYL -> R.string.playback_page_vinyl_desc
         PlaybackPageStyle.IMMERSIVE -> R.string.playback_page_immersive_desc
+        PlaybackPageStyle.COVER -> R.string.playback_page_cover_desc
     }
 
 @Composable
@@ -44,7 +48,7 @@ internal fun PlaybackPagePicker(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.playback_page_style)) },
         text = {
-            Column(Modifier.selectableGroup()) {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
                 PlaybackPageStyle.entries.forEach { style ->
                     Row(
                         Modifier.fillMaxWidth()

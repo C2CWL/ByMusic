@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.Column
+import c2cw.bymusic.feature.library.presentation.main.components.LibrarySegments
+import c2cw.bymusic.feature.library.presentation.main.components.LibraryTopBar
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -80,6 +83,7 @@ fun SharedTransitionScope.PlaylistsScreen(
     onNavigate: (Screen) -> Unit,
     onHandlePlayerAction: (PlayerActions) -> Unit,
     onOpenDrawer: (() -> Unit)? = null,
+    onShowTracks: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -121,7 +125,16 @@ fun SharedTransitionScope.PlaylistsScreen(
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            if (onOpenDrawer != null) {
+            if (onOpenDrawer != null && onShowTracks != null) {
+                Column(drawer.pushed) {
+                    LibraryTopBar(
+                        handleBack = true,
+                        textFieldState = textFieldState,
+                        onOpenDrawer = onOpenDrawer,
+                    )
+                    LibrarySegments(playlists = true, onSwitch = onShowTracks)
+                }
+            } else if (onOpenDrawer != null) {
                 SmallTopAppBar(
                     modifier = drawer.pushed,
                     title = stringResource(R.string.playlists),

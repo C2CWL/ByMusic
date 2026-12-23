@@ -65,9 +65,10 @@ internal fun immersiveOverlayAlphas(dark: Boolean, oled: Boolean): ImmersiveOver
 
 /** Retain artwork while blending into the actual light, dark or OLED background. */
 @Composable
-internal fun ImmersivePlaybackBackdrop(artUri: String?, content: @Composable () -> Unit) {
+internal fun ImmersivePlaybackBackdrop(artUri: String?, content: @Composable () -> Unit, coverPage: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    val overlay = immersiveOverlayAlphas(LocalEffectiveDarkTheme.current, LocalOledPageTheme.current)
+    val overlay = if (coverPage) ImmersiveOverlayAlphas(.42f, .66f, .97f)
+        else immersiveOverlayAlphas(LocalEffectiveDarkTheme.current, LocalOledPageTheme.current)
     Box(Modifier.fillMaxSize().background(colors.background)) {
         if (!artUri.isNullOrBlank()) {
             AsyncImage(
@@ -185,13 +186,13 @@ private fun ImmersiveSeekButton(seconds: Int, forward: Boolean, onClick: () -> U
 }
 
 @Composable
-private fun ImmersiveTitle(musicState: MusicState) {
+internal fun ImmersiveTitle(musicState: MusicState, coverPage: Boolean = false) {
     val showAlbumName by rememberShowAlbumName()
     val centerTitle by rememberCenterTitle()
     val track = musicState.track
     val colors = MaterialTheme.colorScheme
-    val align = if (centerTitle) TextAlign.Center else TextAlign.Start
-    val subtitle = listOf(track.artist, track.album.takeIf { showAlbumName }).filterNotNull()
+    val align = if (coverPage || centerTitle) TextAlign.Center else TextAlign.Start
+    val subtitle = listOf(track.artist, track.album.takeIf { showAlbumName && !coverPage }).filterNotNull()
         .filter(String::isNotBlank).joinToString(" · ")
     val copyTrackInfo = rememberTrackInfoCopyAction(track)
     val titleModifier = if (copyTrackInfo == null) Modifier else Modifier.clickable(
@@ -200,12 +201,12 @@ private fun ImmersiveTitle(musicState: MusicState) {
         onClick = copyTrackInfo,
     )
     Column(
-        Modifier.fillMaxWidth().then(titleModifier),
+        Modifier.fillMaxWidth().padding(horizontal = if (coverPage) 48.dp else 0.dp).then(titleModifier),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             text = track.title,
-            style = MaterialTheme.typography.headlineMedium,
+            style = if (coverPage) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
             color = colors.onBackground,
             maxLines = 1,
             textAlign = align,
@@ -213,7 +214,7 @@ private fun ImmersiveTitle(musicState: MusicState) {
         )
         Text(
             text = subtitle,
-            style = MaterialTheme.typography.titleMedium,
+            style = if (coverPage) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
             color = colors.onSurfaceVariant,
             maxLines = 1,
             textAlign = align,

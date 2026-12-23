@@ -77,6 +77,7 @@ fun ActionButtonsRow(
     onHandlePlayerActions: (PlayerActions) -> Unit,
     hiddenButtons: Set<NowPlayingButton> = emptySet(),
     quietChrome: Boolean = false,
+    unfilled: Boolean = false,
 ) {
 
     val interactionSources = List(5) { rememberInteractionSource() }
@@ -93,10 +94,12 @@ fun ActionButtonsRow(
         val index = actionButtonsGroup.indexOf(item.key)
         val colors = MaterialTheme.colorScheme
         fun buttonColor(default: Color) = when {
+            unfilled -> Color.Transparent
             !quietChrome || item.key == NowPlayingButton.PLAY_PAUSE -> default
             else -> colors.surfaceContainerHigh
         }
         fun iconColor(default: Color) = when {
+            unfilled -> colors.onSurface
             !quietChrome -> colors.contentColorFor(default)
             item.key == NowPlayingButton.PLAY_PAUSE -> colors.onPrimary
             else -> colors.onSurface
@@ -150,10 +153,17 @@ fun ActionButtonsRow(
                     interactionSource = interactionSources[index],
                     modifier = buttonModifier.semantics { contentDescription = actionLabel }
                 ) {
-                    AnimatedDrawable(
-                        drawable = AnimatedDrawableFile.PLAY,
-                        atEnd = musicState.showPauseButton
-                    )
+                    androidx.compose.foundation.layout.Box(Modifier.graphicsLayer {
+                        if (unfilled) {
+                            scaleX = 1.45f
+                            scaleY = 1.45f
+                        }
+                    }) {
+                        AnimatedDrawable(
+                            drawable = AnimatedDrawableFile.PLAY,
+                            atEnd = musicState.showPauseButton
+                        )
+                    }
                 }
             }
 

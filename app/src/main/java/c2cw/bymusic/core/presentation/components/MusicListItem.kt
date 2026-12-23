@@ -88,16 +88,16 @@ fun MusicListItem(
     }
 
     val colors = MaterialTheme.colorScheme
-    val coverSize = if (songsRow) 48.dp else 50.dp
+    val coverSize = if (songsRow) 42.dp else 50.dp
     CuteListItem(
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             },
-        verticalPadding = 3.dp,
-        horizontalPadding = 10.dp,
-        textInset = if (songsRow) 8.dp else 12.dp,
+        verticalPadding = if (songsRow) 7.dp else 3.dp,
+        horizontalPadding = if (songsRow) 14.dp else 10.dp,
+        textInset = if (songsRow) 10.dp else 12.dp,
         pinTrailingActions = songsRow,
         onClick = onShortClick,
         shape = shape,
@@ -110,7 +110,7 @@ fun MusicListItem(
                 Box(
                     modifier = Modifier
                         .size(coverSize)
-                        .clip(RoundedCornerShape(if (songsRow) 5.dp else 9.dp))
+                        .clip(if (songsRow) CircleShape else RoundedCornerShape(9.dp))
                         .background(if (songsRow) colors.onSurface.copy(alpha = .08f) else colors.surfaceContainerHigh),
                     contentAlignment = Alignment.Center
                 ) {
@@ -165,7 +165,7 @@ fun DefaultMusicListItemTrailingContent(
     onHandlePlayerActions: (PlayerActions) -> Unit,
     extraOptions: List<MoreOptions> = emptyList(),
     showAddToQueueButton: Boolean = false,
-    useCompactPlusIcon: Boolean = false,
+    localSongRow: Boolean = false,
 ) {
 
     val currentScreen = LocalScreen.current
@@ -185,37 +185,31 @@ fun DefaultMusicListItemTrailingContent(
     }
 
 
+    if (localSongRow && track.durationMillis > 0) {
+        Text(
+            text = remember(track.durationMillis) {
+                android.text.format.DateUtils.formatElapsedTime(track.durationMillis / 1000)
+            },
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = .58f),
+            maxLines = 1,
+        )
+    }
     if (showAddToQueueButton) {
-        IconButton(
-            onClick = { onHandlePlayerActions(PlayerActions.AddToQueue(listOf(track))) },
-            modifier = if (useCompactPlusIcon) Modifier.size(48.dp) else Modifier,
-        ) {
-            if (useCompactPlusIcon) {
-                val ink = MaterialTheme.colorScheme.onSurface
-                Box(
-                    Modifier.size(18.dp).background(ink.copy(alpha = .06f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.add), stringResource(R.string.add_queue),
-                        modifier = Modifier.size(12.dp), tint = ink.copy(alpha = .65f),
-                    )
-                }
-            } else {
-                Icon(painterResource(R.drawable.add_to_queue), stringResource(R.string.add_queue))
-            }
+        IconButton(onClick = { onHandlePlayerActions(PlayerActions.AddToQueue(listOf(track))) }) {
+            Icon(painterResource(R.drawable.add_to_queue), stringResource(R.string.add_queue))
         }
     }
     IconButton(
         onClick = { isDropDownExpanded = true },
-        modifier = if (useCompactPlusIcon) Modifier.size(48.dp) else Modifier,
+        modifier = if (localSongRow) Modifier.size(48.dp) else Modifier,
         shapes = IconButtonDefaults.shapes()
     ) {
         Icon(
             painterResource(R.drawable.more_vert),
             stringResource(R.string.more_options),
-            modifier = if (useCompactPlusIcon) Modifier.size(18.dp) else Modifier,
-            tint = if (useCompactPlusIcon) MaterialTheme.colorScheme.onSurface.copy(alpha = .62f)
+            modifier = if (localSongRow) Modifier.size(18.dp) else Modifier,
+            tint = if (localSongRow) MaterialTheme.colorScheme.onSurface.copy(alpha = .62f)
                 else LocalContentColor.current,
         )
     }
