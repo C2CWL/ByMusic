@@ -9,30 +9,33 @@ import c2cw.bymusic.core.domain.model.SearchSettings
 import c2cw.bymusic.core.domain.util.compactMusicSearchText
 import c2cw.bymusic.core.domain.util.regex
 import c2cw.bymusic.core.domain.util.thenIf
+import java.text.Normalizer
 import java.util.regex.PatternSyntaxException
+
+private val accentsRegex = Regex("\\p{InCombiningDiacriticalMarks}+")
+
+internal fun String.unaccent() =
+    Normalizer.normalize(this, Normalizer.Form.NFD).replace(accentsRegex, "")
+
+private fun matcher(query: String, regex: Boolean, matchCase: Boolean, compact: Boolean): (String) -> Boolean {
+    fun clean(text: String) = text.unaccent().let { if (compact) it.compactMusicSearchText() else it }
+    val cleanQuery = clean(query)
+    if (!regex) return { clean(it).contains(cleanQuery, ignoreCase = !matchCase) }
+
+    val pattern = try {
+        cleanQuery.regex(matchCase)
+    } catch (_: PatternSyntaxException) {
+        return { false }
+    }
+    return { pattern.containsMatchIn(clean(it)) }
+}
 
 fun List<CuteTrack>.search(
     query: String,
     searchSettings: SearchSettings,
 ): List<CuteTrack> {
-    val regexPattern = try {
-        query.regex(searchSettings.matchCase)
-    } catch (_: PatternSyntaxException) {
-        Regex("")
-    }
-    val compactQuery = if (searchSettings.regex) query else query.compactMusicSearchText()
-    return filter { track ->
-        if (searchSettings.regex) {
-            regexPattern.containsMatchIn(track.title) || regexPattern.containsMatchIn(track.artist)
-        } else {
-            try {
-                track.title.compactMusicSearchText().contains(compactQuery, !searchSettings.matchCase)
-                        || track.artist.compactMusicSearchText().contains(compactQuery, !searchSettings.matchCase)
-            } catch (_: PatternSyntaxException) {
-                false
-            }
-        }
-    }
+    val matches = matcher(query, searchSettings.regex, searchSettings.matchCase, compact = !searchSettings.regex)
+    return filter { track -> matches(track.title) || matches(track.artist) }
 }
 
 
@@ -43,30 +46,13 @@ fun List<Album>.ordered(
     ascending: Boolean,
     query: String
 ): List<Album> {
-    val regexPattern = try {
-        query.regex(matchCase)
-    } catch (_: PatternSyntaxException) {
-        Regex("")
-    }
+    val matches = matcher(query, regex, matchCase, compact = false)
 
-    val filtered = this.filter { track ->
-        if (regex) {
-            regexPattern.containsMatchIn(track.name) || regexPattern.containsMatchIn(track.artist)
-        } else {
-            try {
-                track.name.contains(query, !matchCase)
-                        || track.artist.contains(query, !matchCase)
-            } catch (_: PatternSyntaxException) {
-                false
-            }
-        }
-    }
-
-    return filtered
+    return filter { track -> matches(track.name) || matches(track.artist) }
         .sortedBy {
             when (sort) {
-                AlbumSort.NAME -> it.name
-                AlbumSort.ARTIST -> it.artist
+                AlbumSort.NAME -> it.name.unaccent()
+                AlbumSort.ARTIST -> it.artist.unaccent()
             }
         }.thenIf(!ascending) { asReversed() }
 }
@@ -78,31 +64,15 @@ fun List<Artist>.ordered(
     ascending: Boolean,
     query: String
 ): List<Artist> {
-    val regexPattern = try {
-        query.regex(matchCase)
-    } catch (_: PatternSyntaxException) {
-        Regex("")
-    }
-
-    val filtered = this.filter { track ->
-        if (regex) {
-            regexPattern.containsMatchIn(track.name)
-        } else {
-            try {
-                track.name.contains(query, !matchCase)
-            } catch (_: PatternSyntaxException) {
-                false
-            }
-        }
-    }
+    val matches = matcher(query, regex, matchCase, compact = false)
+    val filtered = filter { matches(it.name) }
 
     return when (sort) {
-        ArtistSort.NAME -> filtered.sortedBy { it.name }
+        ArtistSort.NAME -> filtered.sortedBy { it.name.unaccent() }
         ArtistSort.NB_ALBUMS -> filtered.sortedBy { it.numberAlbums }
         ArtistSort.NB_TRACKS -> filtered.sortedBy { it.tracks.size }
     }.thenIf(!ascending) { asReversed() }
 }
-
 
 fun List<CuteTrack>.orderAlbumTrackNumber(): List<CuteTrack> {
     return sortedWith(
